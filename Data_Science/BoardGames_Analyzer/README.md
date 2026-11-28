@@ -20,20 +20,22 @@ You can start from games you already like, from traits you want (co-op, tile pla
 
 ## How well it works
 
-| Mode | Signal | Recall@10 | NDCG@10 | Recall@10, long tail |
-|---|---|---|---|---|
-| **Title-Based** | TF-IDF + MiniLM embeddings + sentiment + popularity | 0.0233 | 0.0174 | 0.0151 |
-| **Trait-Based** | Category / mechanic / family / publisher overlap | 0.0200 | 0.0171 | 0.0183 |
-| **Combined** | Title similarity + trait filtering (hybrid) | **0.0367** | **0.0235** | **0.0215** |
-| *Popularity baseline* | Most-rated games, ignoring the seeds | *0.2300* | *0.1595* | *0.0000* |
-| *Content-only baseline* | Title mode without sentiment and popularity | *0.0122* | *0.0100* | *0.0151* |
-| *Title-Based, no sentiment* | Ablation | *0.0244* | *0.0178* | *0.0151* |
+| Mode | Signal | Recall@10 | NDCG@10 | Recall@10, long tail | Catalog coverage |
+|---|---|---|---|---|---|
+| **Title-Based** | TF-IDF + MiniLM embeddings + sentiment + popularity | 0.056 | 0.067 | 0.037 | 24.1% |
+| **Trait-Based** | Category / mechanic / family / publisher overlap | 0.058 | 0.061 | 0.033 | 15.2% |
+| **Combined** | Title similarity + trait filtering (hybrid) | **0.071** | **0.081** | **0.043** | 22.9% |
+| *Popularity baseline* | Most-rated games, ignoring the seeds | *0.254* | *0.264* | *0.000* | *0.06% (13 games)* |
+| *Content-only baseline* | Title mode without sentiment and popularity | *0.042* | *0.053* | *0.034* | *25.2%* |
+| *Title-Based, no sentiment* | Ablation | *0.054* | *0.066* | *0.036* | *24.5%* |
 
-The popularity baseline wins this test by a wide margin. Notebook 09 takes 300 users, uses each user's first 3 rated games as seeds, and holds out the next 3. The ratings file lists the most-rated games first, so 63% of the held-out games are top-100 blockbusters, and a list of popular games guesses many of them.
+Notebook 09 picks 2,000 BoardGameGeek users at random. For each one, three games they rated 7 or higher are the query, and every other game they rated 7 or higher counts as a hit. Each number comes with a 95% bootstrap confidence interval, and model comparisons are paired tests.
 
-The long-tail column counts only held-out games outside the top 100 (155 of the 300 users have one). There, popularity scores zero and the three modes find a few. That fits what the app is for: explainable discovery beyond the obvious picks, not predicting the next popular game someone rates.
+The popularity baseline still wins on accuracy by a wide margin. Only about a quarter of the liked games are top-100 hits, but almost everyone likes a few of them, so the same ten popular games score for most users. Combined is the best of the three modes, and its lead over the other two is statistically significant.
 
-Older versions of this README showed Title-Based Recall@10 = 0.20. That number came from a data bug, where sentiment and embeddings covered only 20 popular games, and I've withdrawn it. The full tables are in `CLAUDE.md` Section 7 and in the paper.
+The long-tail column counts only liked games outside the top 100. There, popularity scores zero and the three modes find some. Across all 2,000 users the modes recommend thousands of different games, mostly outside the top 100, while the popularity baseline shows the same 13. That fits what the app is for: explainable discovery beyond the obvious picks. Sentiment adds a small, statistically detectable gain.
+
+The full tables (all cut-offs, intervals, novelty and diversity) are in `CLAUDE.md` Section 7 and in the paper. Older versions of this README showed other numbers from earlier protocols and a data bug; they're withdrawn.
 
 ---
 
@@ -241,7 +243,7 @@ Plain-language pages about what the app does with your input: no accounts, and w
 | `06_Hybrid_Model` | Builds the hybrid score |
 | `07_Evaluation_Metrics` | Early metric experiments (superseded by `09`) |
 | `08_Discovery_Engine` | Full recommendation engine |
-| `09_Evaluation` | Recall@K / NDCG@K of the deployed engine, baselines and a no-sentiment ablation |
+| `09_Evaluation` | Recall@K / NDCG@K with confidence intervals, coverage, novelty and diversity of the deployed engine, baselines and a no-sentiment ablation |
 
 ---
 
@@ -266,7 +268,7 @@ The full paper is at `Reports/paper.tex`, compiled to `Reports/paper.pdf`.
 
 **Title:** *An Explainable Multi-Mode Board Game Recommendation System Using Content Similarity, Sentiment Analysis, and Popularity Signals*
 
-The paper describes the three modes and how each one scores games, then tests them against popularity and content-only baselines on BoardGameGeek ratings with Recall@K and NDCG@K. It reports the result as it came out: popularity wins the main test, the modes reach a few less popular games that popularity never does, and sentiment adds nothing measurable.
+The paper describes the three modes and how each one scores games, then tests them against popularity and content-only baselines on 2,000 BoardGameGeek users with Recall@K and NDCG@K, bootstrap confidence intervals, and measures of coverage, novelty and diversity. It reports the result as it came out: popularity wins on accuracy, the modes reach liked games beyond the top 100 that popularity never does and cover far more of the catalog, and sentiment adds only a small gain.
 
 ---
 
@@ -277,7 +279,7 @@ The paper describes the three modes and how each one scores games, then tests th
 - Sentiment comes from at most 10 comments per game, so a single game's value is noisy.
 - Every mode loses to the popularity baseline offline. Showing that the discovery side helps people would take a user study.
 - Game names are part of the embedded text, so games with similar names get a small boost.
-- The evaluation is a single run, with no p-values or confidence intervals.
+- The evaluation is offline, with a random split (the ratings have no dates) and no collaborative filtering baseline.
 
 ---
 
@@ -285,7 +287,9 @@ The paper describes the three modes and how each one scores games, then tests th
 
 - The legal pages list the GitHub repo as the only contact and say there's no published software license. Both pages need updating if a license or a contact email is added.
 - The paper and the code matched up again on 2026-10-01: real per-mode formulas, baselines, an ablation, a long-tail analysis, and the system's own explanations.
-- Suggested next steps, not yet approved: add bootstrap confidence intervals, shorten the publisher lists in explanations, embed descriptions only, and add a second evaluation that leans less on popular games. See `CLAUDE.md` Section 12.
+- The paper's Figure 1 is now drawn in TikZ (`Reports/images/architecture.tex`), and the paper cites both Kaggle datasets and has a data and code availability section.
+- The evaluation was redone on 2026-11-27: 2,000 random users, liked games (rated 7+) as hits, confidence intervals, and coverage, novelty and diversity.
+- Suggested next steps, not yet approved: shorten the publisher lists in explanations, embed descriptions only, and add a user study or a collaborative filtering baseline. See `CLAUDE.md` Section 12.
 - The root single-page app (`app.py` / `recommender.py`) is a reference copy. It doesn't have the 404 page, meta tags or loading spinners that `App/` has.
 - Image compression was considered and skipped: the app has no static images, since every chart is drawn live. See `CLAUDE.md`.
 

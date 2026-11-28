@@ -1,0 +1,58 @@
+% Fig. 1: overview of the framework. Drawn in TikZ so it is vector, uses the
+% paper's own font, and fits one column. Included from paper.tex with \input.
+\begin{tikzpicture}[
+    font=\scriptsize,
+    box/.style={draw=black!70, rounded corners=1.5pt, fill=black!4, align=center,
+                inner sep=2.5pt, text width=#1},
+    box/.default=1.45cm,
+    data/.style={box=#1, fill=white},
+    mode/.style={box=1.6cm, fill=white},
+    arr/.style={-{Stealth[length=3.2pt]}, draw=black!70, line width=0.5pt},
+    group/.style={draw=black!70, rounded corners=2pt, fill=black!4, inner sep=4pt},
+]
+
+% Row 1: data
+\node[data=4.6cm, minimum height=0.95cm] (meta) at (2.45, 0)
+    {\textbf{BGG game metadata} (21,631 games)\\description, categories, mechanics, themes,\\families, publishers, weight, rating statistics};
+\node[data=2.85cm, minimum height=0.95cm] (rev) at (7.05, 0)
+    {\textbf{BGG review comments}\\up to 10 sampled per game};
+
+% Row 2: signals
+\begin{scope}[every node/.style={box, minimum height=0.95cm, anchor=north}]
+\node (T) at (0.80, -0.95) {\textbf{Keyword} $T$\\TF-IDF and attributes};
+\node (E) at (2.55, -0.95) {\textbf{Semantic} $E$\\MiniLM embeddings};
+\node (O) at (4.30, -0.95) {\textbf{Traits} $O$\\attribute overlap};
+\node (P) at (6.05, -0.95) {\textbf{Popularity}\\$P$, $R$, $V$\\from ratings};
+\node (S) at (7.80, -0.95) {\textbf{Sentiment} $S$\\DistilBERT P(positive)};
+\end{scope}
+
+\foreach \n in {T, E, O, P} \draw[arr] (meta.south -| \n.north) ++(0,0) -- (\n.north);
+\draw[arr] (rev.south -| S.north) -- (S.north);
+
+% Row 3: user query and the three modes
+\node[data=1.7cm, minimum height=1.05cm] (query) at (0.95, -3.35)
+    {\textbf{User query}\\seed titles and/or traits, optional difficulty};
+
+\node[mode] (mtitle) at (3.55, -3.35) {\textbf{Title-based}\\$S_{title}$};
+\node[mode] (mtrait) at (5.45, -3.35) {\textbf{Trait-based}\\$S_{trait}$, $R$, $V$, $S$};
+\node[mode] (mcomb)  at (7.35, -3.35) {\textbf{Combined}\\$S_{comb}$};
+\begin{scope}[on background layer]
+\node[group, fit=(mtitle)(mtrait)(mcomb), label={[font=\scriptsize\itshape, anchor=south east, inner sep=1pt]north east:Fixed-weight scoring}] (modes) {};
+\end{scope}
+
+% Signals merge into the scoring block
+\coordinate (bus) at (0, -2.30);
+\foreach \n in {T, E, O, P, S} \draw[draw=black!70, line width=0.5pt] (\n.south) -- (\n.south |- bus);
+\draw[draw=black!70, line width=0.5pt] (T.south |- bus) -- (S.south |- bus);
+\draw[arr] (modes.north |- bus) -- (modes.north);
+\draw[arr] (query.east) -- (modes.west |- query.east);
+
+% Row 4: post-ranking rules and output
+\node[box=8.45cm, minimum height=0.6cm, anchor=north] (rules) at (4.30, -4.35)
+    {\textbf{Post-ranking rules:} same-series cap (at most 2 per seed's series) and optional difficulty filter};
+\node[box=8.45cm, minimum height=0.6cm, anchor=north, fill=white, line width=0.8pt] (out) at (4.30, -5.15)
+    {\textbf{Ranked games with explanations:} the categories, mechanics, families, and publishers each game shares with the query};
+\draw[arr] (modes.south -| rules.north) -- (rules.north);
+\draw[arr] (rules.south) -- (out.north);
+
+\end{tikzpicture}

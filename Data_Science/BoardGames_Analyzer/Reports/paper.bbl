@@ -77,4 +77,43 @@ T.~Sakai and N.~Kando, ``On information retrieval metrics designed for
   evaluation with incomplete relevance assessments,'' \emph{Information
   Retrieval}, vol.~11, no.~5, pp. 447--470, 2008.
 
+\bibitem{cremonesi2010performance}
+P.~Cremonesi, Y.~Koren, and R.~Turrin, ``Performance of recommender algorithms
+  on top-{N} recommendation tasks,'' in \emph{Proceedings of the fourth ACM
+  conference on Recommender systems}, 2010, pp. 39--46.
+
+\bibitem{steck2011item}
+H.~Steck, ``Item popularity and recommendation accuracy,'' in \emph{Proceedings
+  of the fifth ACM conference on Recommender systems}, 2011, pp. 125--132.
+
+\bibitem{vargas2011rank}
+S.~Vargas and P.~Castells, ``Rank and relevance in novelty and diversity
+  metrics for recommender systems,'' in \emph{Proceedings of the fifth ACM
+  conference on Recommender systems}, 2011, pp. 109--116.
+
+\bibitem{ziegler2005improving}
+C.-N. Ziegler, S.~M. McNee, J.~A. Konstan, and G.~Lausen, ``Improving
+  recommendation lists through topic diversification,'' in \emph{Proceedings of
+  the 14th international conference on World Wide Web}, 2005, pp. 22--32.
+
+\bibitem{vanelteren2025bgg}
+J.~van Elteren, ``{BoardGameGeek} reviews,'' Kaggle dataset, version 4.
+  \url{https://www.kaggle.com/datasets/jvanelteren/boardgamegeek-reviews},
+  2025.
+
+\bibitem{wadkins2022bgg}
+J.~Wadkins, ``Board game database from {BoardGameGeek},'' Kaggle dataset,
+  version 4.
+  \url{https://www.kaggle.com/datasets/threnjen/board-games-database-from-boardgamegeek},
+  2022.
+
+\bibitem{liang2018variational}
+D.~Liang, R.~G. Krishnan, M.~D. Hoffman, and T.~Jebara, ``Variational
+  autoencoders for collaborative filtering,'' in \emph{Proceedings of the 2018
+  World Wide Web Conference}, 2018, pp. 689--698.
+
+\bibitem{efron1993introduction}
+B.~Efron and R.~J. Tibshirani, \emph{An Introduction to the Bootstrap}.\hskip
+  1em plus 0.5em minus 0.4em\relax Chapman \& Hall/CRC, 1993.
+
 \end{thebibliography}

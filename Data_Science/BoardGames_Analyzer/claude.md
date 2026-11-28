@@ -142,10 +142,14 @@ BoardGames_Analyzer/
 │   ├── references.bib
 │   ├── paper.pdf                   ← Compiled output
 │   ├── eval_metrics_results.csv    ← Legacy NB07 output (pre-NDCG-fix; not used anywhere)
-│   ├── notebook09_summary_metrics.csv ← paper Table II numbers (3 modes + 2 baselines + sentiment ablation); long-tail Table III is notebook09_longtail_metrics.csv
-│   ├── notebook09_user_level_results.csv
+│   ├── notebook09_summary_metrics.csv ← paper Table II (3 modes + 2 baselines + sentiment ablation); _ci.csv adds 95% bootstrap CIs
+│   ├── notebook09_longtail_metrics.csv / notebook09_longtail_ci.csv ← paper Table III
+│   ├── notebook09_paired_differences.csv ← paper Table IV (paired bootstrap differences at K=10)
+│   ├── notebook09_discovery_metrics.csv  ← paper Table V (coverage, long-tail share, novelty, diversity)
+│   ├── notebook09_user_level_results.csv ← one row per evaluated user (2,000)
 │   └── images/
-│       ├── architecture.png
+│       ├── architecture.tex       ← Fig. 1, drawn in TikZ and \input by paper.tex (since 2026-11-27)
+│       ├── architecture.png       ← old Fig. 1 (web-style mockup); no longer used by the paper
 │       └── performance_chart.png
 │
 ├── app.py                          ← Original single-page Streamlit app (root)
@@ -227,7 +231,7 @@ Static legal pages, styled with the existing `.section-title` / `.info-box` them
 Main recommendation system notebook.
 
 ### `Notebooks/09_Evaluation.ipynb`
-Evaluation notebook with Recall@K and NDCG@K results. Since 2026-10-01 it **imports `App/recommender.py`** instead of carrying its own copy of the engine, so the numbers describe the deployed app. Also evaluates a popularity baseline, a content-only baseline and a no-sentiment ablation, saves the CSVs in `Reports/`, prints the verbatim case-study explanations used in the paper's Table I, and regenerates `Reports/images/performance_chart.png` from the computed numbers.
+Evaluation notebook, the source of every number in the paper. It **imports `App/recommender.py`** (since 2026-10-01), so the numbers describe the deployed app. Since 2026-11-27 it runs protocol v2 (Section 7): 2,000 random users, random seeds, rating ≥ 7 as relevant, Recall@K / NDCG@K with 95% bootstrap CIs, paired bootstrap differences, and four discovery measures (coverage, long-tail share, novelty, intra-list diversity). It also evaluates a popularity baseline, a content-only baseline and a no-sentiment ablation, saves the CSVs in `Reports/`, prints the verbatim case-study explanations used in the paper's Table I, and regenerates `Reports/images/performance_chart.png` (with CI error bars). It checkpoints every 100 users to `Dataset/Processed/nb09_eval_checkpoint_seed2026_n{N}.parquet` (gitignored), so an interrupted run resumes; delete that file to start fresh. `NB09_N_USERS` overrides the sample size (handy for a 20-user smoke test). The pre-v2 notebook is in git at `27ac547`.
 
 ### `Notebooks/02b_sentiment_full_coverage.py` / `Notebooks/05b_embeddings_full_coverage.py`
 Standalone, resumable scripts (run from the project root with the venv's python) that rebuild `sentiment_summary.csv` and `emb_topk_csr.joblib`. They exist because Notebooks 02 and 05 built both signals from a 500,000-row slice of the reviews file that covered only 20 games (see Bugs 14 and 15). The docstring at the top of each explains the method.
@@ -258,7 +262,7 @@ streamlit run app.py
 # Rebuild the MiniLM embedding similarity (~20 min on CPU)
 .venv\Scripts\python.exe Notebooks\05b_embeddings_full_coverage.py
 
-# Re-run the evaluation (~30 min; writes Reports/notebook09_*.csv + performance_chart.png)
+# Re-run the evaluation (~1.5 h for 2,000 users; resumable; writes Reports/notebook09_*.csv + performance_chart.png)
 cd Notebooks
 ..\.venv\Scripts\jupyter.exe nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 09_Evaluation.ipynb
 
@@ -351,19 +355,19 @@ BAD:  # Add popularity score
 ## Recommendation modes
 
 ### 1. Title-Based
-- Recall@10 0.0233, NDCG@10 0.0174 (see Section 7 for why this is far below the old 0.20)
+- Recall@10 0.0557, NDCG@10 0.0674 (Section 7, protocol v2)
 - Uses TF-IDF description + mechanic/theme attribute similarity (averaged into `text_sim`) and MiniLM name+description embedding similarity
 - Seed game → similarity scored against all 21K+ games, then the same-series cap
 - Hybrid signal: `0.35 * text_sim + 0.35 * emb_sim + 0.10 * sentiment + 0.20 * popularity`
 
 ### 2. Trait-Based
-- Exploratory mode (Recall@10 0.0200, NDCG@10 0.0171)
+- Exploratory mode (Recall@10 0.0580, NDCG@10 0.0605)
 - Uses category, mechanic, family, publisher overlap scoring: `0.40 cat + 0.35 mech + 0.15 fam + 0.10 pub`, then `0.70 * score_trait + 0.15 * rating + 0.10 * log-votes + 0.05 * sentiment`
 - Trait expansion: e.g. "strategy" → expands to ["economic", "puzzle", "tile placement", ...]
 - Designed for exploratory discovery, not ranking
 
 ### 3. Combined
-- Guided discovery; best of the three modes on every metric (Recall@10 0.0367, NDCG@10 0.0235)
+- Guided discovery; best of the three modes on every metric, significantly (Recall@10 0.0712, NDCG@10 0.0811)
 - Outer-joins title similarity with trait filtering
 - Final score: `0.65 * score_like + 0.35 * score_trait + 0.08 * rating + 0.04 * votes + 0.03 * sentiment`
 
@@ -429,35 +433,61 @@ If a new slow operation (cached loader, heavy compute) is added, give it an expl
 
 # 7. Evaluation results
 
-Source: `Notebooks/09_Evaluation.ipynb` (evaluates the deployed `App/recommender.py`), saved to `Reports/notebook09_summary_metrics.csv`. Re-run 2026-10-01 after Bugs 14–16 and the same-series cap.
+Source: `Notebooks/09_Evaluation.ipynb` (evaluates the deployed `App/recommender.py`), saved to `Reports/notebook09_*.csv`. **Protocol v2**, run 2026-11-27 (Felix asked to redo the evaluation; the old 300-user protocol is described at the end of this section).
+
+**Protocol v2 (accurate description):** ratings from `large_user_ratings.csv` on catalog games, one per user and game (18,712,428 ratings, 410,471 users; 67.8% are ≥ 7). A game is *liked* if rated ≥ 7 (BGG's "good"). Eligible users have ≥ 6 liked games and ≥ 3 liked games with a **unique name** (248,198 users); 773 catalog games share a name, and the engine takes seeds as titles, so seeds come only from the 20,858 unique-name games, which guarantees every seed resolves to the rated game (checked: all 2,000 users resolve). 2,000 users are sampled with RNG seed 2026; each user's 3 seeds are random liked unique-name games (`np.random.default_rng([2026, user_index])`), and **all** other liked games are targets (median 22, mean 47.9, min 3, max 876). The data has no timestamps, so the split is random. Trait query for Trait/Combined = the seeds' 2 most frequent categories + 2 most frequent mechanics. Every model returns 20 games excluding the seeds. Recall@K = hits / min(K, |T|) (Liang et al. 2018); IDCG uses min(K, |T|). 24.3% of targets are top-100 most-rated games (63.0% under the old protocol); 93.8% of users have at least one.
+
+**Statistics:** 95% percentile bootstrap CIs over users (2,000 resamples); model comparisons use paired bootstrap differences, "significant" = the interval excludes zero.
+
+**Main protocol** (`notebook09_summary_metrics.csv`, CIs in `notebook09_summary_ci.csv`). At K=10 the CI half-widths are ≤ 0.006, and 0.011 for popularity.
 
 | Model | Recall@5 | NDCG@5 | Recall@10 | NDCG@10 | Recall@20 | NDCG@20 |
 |---|---|---|---|---|---|---|
-| Title-Based | 0.0133 | 0.0128 | 0.0233 | 0.0174 | 0.0411 | 0.0236 |
-| Trait-Based | 0.0133 | 0.0140 | 0.0200 | 0.0171 | 0.0444 | 0.0256 |
-| Combined | 0.0222 | 0.0168 | 0.0367 | 0.0235 | 0.0556 | 0.0302 |
-| Popularity baseline | 0.1400 | 0.1190 | 0.2300 | 0.1595 | 0.3622 | 0.2068 |
-| Content-only baseline | 0.0111 | 0.0095 | 0.0122 | 0.0100 | 0.0167 | 0.0116 |
-| Title-Based, no sentiment | 0.0133 | 0.0128 | 0.0244 | 0.0178 | 0.0367 | 0.0222 |
+| Title-Based | 0.0728 | 0.0828 | 0.0557 | 0.0674 | 0.0470 | 0.0571 |
+| Trait-Based | 0.0619 | 0.0643 | 0.0580 | 0.0605 | 0.0574 | 0.0577 |
+| Combined | 0.0851 | 0.0946 | 0.0712 | 0.0811 | 0.0665 | 0.0733 |
+| Popularity baseline | 0.2688 | 0.2793 | 0.2539 | 0.2636 | 0.2550 | 0.2555 |
+| Content-only baseline | 0.0595 | 0.0685 | 0.0422 | 0.0533 | 0.0335 | 0.0436 |
+| Title-Based, no sentiment | 0.0721 | 0.0825 | 0.0536 | 0.0659 | 0.0463 | 0.0565 |
 
-**Long-tail analysis** (`Reports/notebook09_longtail_metrics.csv`): the same lists, scored only on held-out games outside the 100 most-rated catalog games (155 of 300 users have one; the cut-off was fixed before looking at results).
+A popularity top-10 hits at least one target for 75.6% of users; Combined for 42.0%, Title 34.8%, Trait 33.2%, Content-only 27.8%.
 
-| Model | Recall@10 | NDCG@10 | Recall@20 | NDCG@20 |
+**Long tail** (`notebook09_longtail_metrics.csv` / `_ci.csv`): the same lists scored only on targets outside the 100 most-rated games, for the 1,975 users who have one (cut-off fixed before looking at results).
+
+| Model | Recall@5 | NDCG@5 | Recall@10 | NDCG@10 | Recall@20 | NDCG@20 |
+|---|---|---|---|---|---|---|
+| Title-Based | 0.0459 | 0.0502 | 0.0366 | 0.0420 | 0.0320 | 0.0364 |
+| Trait-Based | 0.0313 | 0.0313 | 0.0333 | 0.0319 | 0.0380 | 0.0332 |
+| Combined | 0.0505 | 0.0549 | 0.0433 | 0.0475 | 0.0424 | 0.0439 |
+| Popularity baseline | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| Content-only baseline | 0.0434 | 0.0489 | 0.0343 | 0.0402 | 0.0300 | 0.0347 |
+| Title-Based, no sentiment | 0.0454 | 0.0500 | 0.0355 | 0.0412 | 0.0319 | 0.0361 |
+
+**Paired differences at K=10** (`notebook09_paired_differences.csv`, paper Table IV; * = CI excludes zero):
+
+| Comparison | Main Recall@10 | Main NDCG@10 | Long-tail Recall@10 | Long-tail NDCG@10 |
 |---|---|---|---|---|
-| Title-Based | 0.0151 | 0.0092 | 0.0258 | 0.0124 |
-| Trait-Based | 0.0183 | 0.0093 | 0.0344 | 0.0141 |
-| Combined | 0.0215 | 0.0110 | 0.0398 | 0.0166 |
-| Popularity baseline | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
-| Content-only baseline | 0.0151 | 0.0100 | 0.0215 | 0.0122 |
-| Title-Based, no sentiment | 0.0151 | 0.0091 | 0.0280 | 0.0129 |
+| Combined − Title | +0.0156* | +0.0137* | +0.0067* | +0.0055* |
+| Combined − Trait | +0.0132* | +0.0206* | +0.0100* | +0.0156* |
+| Title − Trait | −0.0024 | +0.0068* | +0.0033 | +0.0101* |
+| Title − Content-only | +0.0135* | +0.0141* | +0.0023* | +0.0017* |
+| Title − No sentiment | +0.0021* | +0.0014* | +0.0011* | +0.0008 |
+| Popularity − Combined | +0.1826* | +0.1825* | −0.0433* | −0.0475* |
 
-**Protocol (accurate description):** ratings from `large_user_ratings.csv` on catalog games (18,744,924); 259,737 users have ≥ 6 rated games; the **first 300** in `groupby` order are evaluated; each user's first 3 ratings **in file order** are seeds and the next 3 are held out; any rated game counts as relevant. The file is grouped by game, most-rated first, so 63.0% of held-out games are top-100 most-rated games. That's why the popularity baseline dominates.
+**Discovery measures of the top-10 lists** (`notebook09_discovery_metrics.csv`, paper Table V). Coverage = share of the 21,631 catalog games in at least one user's list; long-tail share = share outside the top 100 by `usersrated`; novelty = mean −log2((raters+1)/(users+1)); diversity = mean pairwise Jaccard distance of category + mechanic sets.
 
-**Why the old numbers (Title Recall@10 0.2033) are gone:** they came from the 20-game embedding/sentiment bug. Those 20 blockbusters recommended each other for every seed, which matched this popularity-skewed protocol. Don't quote 0.20 anywhere.
+| Model | Coverage (games) | Long-tail share | Novelty (bits) | Diversity |
+|---|---|---|---|---|
+| Title-Based | 24.1% (5,216) | 0.917 | 8.96 | 0.799 |
+| Trait-Based | 15.2% (3,285) | 0.810 | 6.67 | 0.698 |
+| Combined | 22.9% (4,943) | 0.877 | 8.01 | 0.749 |
+| Popularity baseline | 0.06% (13) | 0.000 | 2.32 | 0.917 |
+| Content-only baseline | 25.2% (5,458) | 0.956 | 9.38 | 0.793 |
+| Title-Based, no sentiment | 24.5% (5,302) | 0.919 | 9.00 | 0.796 |
 
-**Content-only and the no-sentiment ablation** use `title_variant()` in NB09, which applies the same series cap and pool depth as `discover()` (verified to reproduce the deployed title mode exactly when given the deployed weights), so they differ from Title-Based only in their weights.
+**What the paper concludes from this:** popularity still wins accuracy by a wide margin; Combined is the best mode, significantly, on main and long-tail targets; Title vs Trait don't differ in Recall@10; the popularity term buys accuracy at the cost of novelty (content-only is least accurate and most novel); sentiment adds a small but significant gain (+0.002 Recall@10, about one extra hit per 50 users); the popularity lists are the most *diverse* (popular games span genres), and Trait is the least. Don't reframe any of this as a win over popularity.
 
----
+**The old protocol (2026-10-01, replaced):** the first 300 users in `groupby` order, each user's first 3 ratings in file order as seeds and the next 3 held out, any rating relevant, no CIs. The file is sorted most-rated game first, so 63.0% of held-out games were top-100 games (Combined Recall@10 0.0367, popularity 0.2300). Before that, a Title Recall@10 of 0.2033 came from the 20-game embedding/sentiment bug (Bugs 14–15). Don't quote either set anywhere.
 
 # 8. Current progress
 
@@ -472,11 +502,13 @@ Source: `Notebooks/09_Evaluation.ipynb` (evaluates the deployed `App/recommender
 
 ### Evaluation
 - Recall@K and NDCG@K evaluation of the deployed engine, with popularity / content-only baselines, a no-sentiment ablation and a long-tail analysis (2026-10-01)
-- Holdout-based evaluation implemented
+- 2026-11-27: protocol v2 (2,000 random users, random seeds, rating ≥ 7 relevant), bootstrap CIs, paired differences, and coverage / novelty / diversity measures (Section 7)
 
 ### Research paper
 - IEEE paper structure complete
 - 2026-10-01: methodology rewritten to match the code (per-mode formulas, real feature construction, sentiment sampling, post-ranking rules, accurate protocol); results, discussion and conclusion rewritten around the new numbers (popularity baseline wins the main protocol); the explanation table (Table I) now shows verbatim system output; PDF recompiled
+- 2026-11-27: evaluation section rewritten for protocol v2. Tables: I explanations, II main results, III long tail, IV paired differences with CIs (a two-column `table*`; its source sits right after Table III so it's numbered IV and lands next to its text), V discovery measures. Fig. 2 has CI error bars. Related Work gained a paragraph on popularity bias in test sets and on novelty/diversity metrics; six references added (Cremonesi 2010, Steck 2011, Liang 2018, Vargas 2011, Ziegler 2005, Efron 1993). Abstract, discussion, limitations, future work and conclusion rewritten around the new numbers. The architecture figure is now `\columnwidth` (it was 6pt too wide). Compiles to 7 pages with no overfull boxes
+- 2026-11-27 (later the same day, Felix said yes to the presentation fixes): Fig. 1 redrawn in TikZ (`Reports/images/architecture.tex`, vector, the paper's own font, one column; it shows the real pipeline: metadata and reviews → the five signals T, E, O, P/R/V, S → the three fixed-weight modes plus the user query → post-ranking rules → the explained list). The old `architecture.png` had an in-figure title, no embeddings or traits and listed evaluation as a pipeline stage. Added a "Data and Code Availability" section (GitHub folder, live demo, NB09 reproduces Section IV with a fixed seed, which data the repo holds) and cited both Kaggle sources in Dataset Description: Jesse van Elteren, "BoardGameGeek Reviews" (version 4, 2025: `games_detailed_info.csv`, `bgg-26m-reviews.csv`, the dated rank snapshots) and Jen Wadkins, "Board Game Database from BoardGameGeek" (version 4, 2022, CC BY-SA 3.0: `user_ratings.csv` = our `large_user_ratings.csv`, mechanics, themes, subcategories, `games.csv`). `\hypersetup{hidelinks}` removes the coloured link boxes; `\UrlBreaks` lets long URLs wrap (`xurl` isn't installed, and MiKTeX hung trying to install it, so don't add it). The author block still shows the personal Gmail address; Felix hasn't given a university email
 
 ### App
 - Multi-page Streamlit app (`App/`) complete with Home, Recommendation, and Analytics pages
@@ -590,7 +622,7 @@ Found by an engine stress test (17 normal and edge-case queries), driving the re
 ## Bug 16: Notebook 09 evaluated a copy of the engine, not the deployed one
 **What was wrong:** NB09 re-implemented the engine in notebook cells and computed popularity from `large_user_ratings.csv` rating counts, while the app uses `usersrated`. The published numbers didn't describe the deployed ranking.
 
-**Fix:** NB09 now `import`s `App/recommender.py`. Same 300-user protocol; adds popularity / content-only baselines and a no-sentiment ablation; regenerates `performance_chart.png` from the computed numbers instead of hard-coded ones.
+**Fix:** NB09 now `import`s `App/recommender.py`. Same 300-user protocol (replaced by protocol v2 on 2026-11-27); adds popularity / content-only baselines and a no-sentiment ablation; regenerates `performance_chart.png` from the computed numbers instead of hard-coded ones.
 
 ## Bug 17: Notebook 07: `np.asfarray` and inflated NDCG
 **What was wrong:** `np.asfarray` was removed in NumPy 2.0. `ndcg_at_k` computed the ideal DCG by sorting the *retrieved* relevance list, so one hit at rank 1 scored NDCG = 1.0 even with 20 held-out items (visible in `Reports/eval_metrics_results.csv`: Recall 0.15 with NDCG 0.97).
@@ -686,13 +718,13 @@ Keep dependencies lightweight and justified.
 # 11. Known research limitations
 
 ### All modes lose to popularity offline
-On the NB09 protocol, every mode is far below the popularity baseline (best mode Combined: Recall@10 0.037 vs 0.230), because the held-out games are mostly blockbusters. In the long-tail analysis, the popularity baseline gets 0 while the modes get a small share. The paper reports this candidly. Don't reframe it as a win.
+Even under protocol v2 (random split, rating ≥ 7, only 24.3% of targets in the top 100), every mode is far below the popularity baseline (best mode Combined: Recall@10 0.071 vs 0.254), because almost every user likes some blockbusters. On long-tail targets the popularity baseline gets 0 while Combined gets 0.043. The paper reports this candidly. Don't reframe it as a win.
 
 ### Trait-Based recommendation weakness
-Trait-based mode is positioned as an exploratory filtering tool, not a strong ranking model (Recall@10 0.020). Acknowledged in the paper.
+Trait-based mode is positioned as an exploratory filtering tool, not a strong ranking model (Recall@10 0.058, lowest NDCG@10 and lowest diversity of the three modes). In the evaluation its traits come from the seeds, not from a real user. Acknowledged in the paper.
 
-### Sentiment is sampled and adds little measurable value
-At most 10 comments per game are scored, so per-game values are noisy. The no-sentiment ablation is within noise of the full title mode (Section 7).
+### Sentiment is sampled and adds little value
+At most 10 comments per game are scored, so per-game values are noisy. Under protocol v2 removing sentiment lowers Title Recall@10 by 0.002 (CI 0.001–0.003): significant but small (Section 7).
 
 ### Name in the embedding text
 `05b` embeds `name + description`, so similarly-named games get a small boost (Gloomhaven → "Fairytale Gloom"; catan → Catan editions). Embedding the description alone would remove it (≈25 min rebuild + NB09 re-run).
@@ -700,8 +732,8 @@ At most 10 comments per game are scored, so per-game values are noisy. The no-se
 ### No personalization
 The system does not maintain user profiles, implement collaborative filtering, or learn long-term user preferences. This is intentional given the project scope.
 
-### No statistical significance testing
-Evaluation uses single runs over 300 users without p-values or confidence intervals. A bootstrap over `notebook09_user_level_results.csv` would add CIs without re-running anything.
+### Offline only, no CF baseline
+Since 2026-11-27 the evaluation has bootstrap CIs and paired tests over 2,000 users, so significance is covered. What's still missing: a user study (the paper's main claim is about discovery and explanations), a collaborative filtering baseline, and a cold-start test on games with few ratings. The split is random because the ratings carry no timestamps.
 
 ### Explainability trade-off
 The project intentionally prioritizes transparency and interpretability over raw recommendation optimization. This means Recall@K scores are lower than a pure CF system would achieve.
@@ -727,15 +759,15 @@ The page reads an optional `?reason=` query param to customize its message, but 
 The legacy single-page `app.py` / `recommender.py` at the project root do **not** have: the 404 page, `set_meta_description`, or loading-state spinners. Only `recommender.py`'s logic is required to stay synced with `App/recommender.py` (Section 10). If UI parity there is ever wanted, those three features would need to be ported manually; this was a deliberate scope decision each time, not an oversight.
 
 ## Image compression: considered and declined (2026-09-29)
-The app has no static images at all (every chart is drawn live, with Altair since 2026-10-20). The only PNGs in the repo are `Reports/images/architecture.png` (468K) and `performance_chart.png` (116K), used solely in the LaTeX paper build, together under 600K with zero effect on the deployed app. Don't re-suggest this unless static images are actually added to the app later.
+The app has no static images at all (every chart is drawn live, with Altair since 2026-10-20). The only PNGs in the repo are `Reports/images/architecture.png` (468K, no longer used since Fig. 1 became TikZ on 2026-11-27) and `performance_chart.png` (116K), used solely in the LaTeX paper build, together under 600K with zero effect on the deployed app. Don't re-suggest this unless static images are actually added to the app later.
 
 ## Suggested next improvements (offered to Felix 2026-10-01, not yet approved)
 1. ~~Pin `App/requirements.txt`~~: **done 2026-10-24** (see "Pinned versions" in Section 10).
-2. **Bootstrap confidence intervals** for the results table (paper Table II) from the user-level CSV.
+2. ~~Bootstrap confidence intervals~~: **done 2026-11-27** (protocol v2, Section 7).
 3. **Trim publisher lists in explanations**: big games list many localisation publishers, which adds noise to the reasons.
 4. **Embed description only** in `05b` (removes the name-similarity boost).
 5. **Require ≥ 3 characters for the substring title fallback** (a lone `(` currently matches some game; the page does show the match).
-6. **A second, less popularity-biased protocol** (random split, rating ≥ 7 as relevant).
+6. ~~A second, less popularity-biased protocol~~: **done 2026-11-27**; it replaced the old one rather than sitting beside it (Section 7).
 7. **Delete the legacy root `app.py` / `recommender.py`?** Felix's call.
 
 ## Live app check (done 2026-10-26)
