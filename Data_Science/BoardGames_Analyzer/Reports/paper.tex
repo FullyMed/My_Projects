@@ -36,7 +36,7 @@ BoardGameGeek (BGG) lists more than 21,000 board games, and players who want som
 
 We evaluated the system offline on 2,000 randomly sampled BGG users. For each user, three games they rated 7 or higher formed the query, and their other games rated 7 or higher were the targets. We report Recall@K and NDCG@K with bootstrap confidence intervals, along with catalog coverage, novelty, and intra-list diversity, and compare the modes with a popularity baseline, a content-only baseline, and a sentiment ablation. The popularity baseline was the most accurate by a wide margin (Recall@10 of 0.254, against 0.071 for the combined mode, the best proposed mode). On targets outside the 100 most-rated games, the popularity baseline retrieved none, while the combined mode reached a Recall@10 of 0.043. Across users, the proposed modes recommended between 15\% and 24\% of the catalog, against 13 games for the popularity baseline, and more than 80\% of their recommendations lay outside the 100 most-rated games. Sentiment gave a small but statistically detectable gain (0.002 in Recall@10).
 
-Offline accuracy on this data rewards popularity. The proposed modes give up much of that accuracy in exchange for explained recommendations that reach far deeper into the catalog. Whether players find those recommendations useful remains to be tested with users.
+On this data, a list of popular games wins on offline accuracy. Our modes trade much of that accuracy for explained recommendations drawn from a far larger part of the catalog. A user study is still needed to test whether players find them useful.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -44,7 +44,7 @@ Recommender Systems, Board Game Recommendation, Explainable Recommendation, Cont
 \end{IEEEkeywords}
 \section{Introduction}
 
-BoardGameGeek (BGG), an online board game database, lists tens of thousands of titles. A player who enjoyed one game and wants another like it has to search that catalog by hand or rely on lists of popular titles. A recommender can help, but it has to cope with a catalog where most games have relatively few ratings and many players have rated only a handful.
+BoardGameGeek (BGG), an online board game database, lists tens of thousands of titles. A player who enjoyed one game and wants another like it has to search that catalog by hand or rely on lists of popular titles. A recommender can help, but it has to cope with a catalog where most games have few ratings and many players have rated only a handful.
 
 Collaborative filtering recommends items from patterns in user ratings and works well when those patterns are dense. It struggles with the cold-start problem: a new game, or a user with a short rating history, gives the method little to work with. Sparse ratings also make its predictions less reliable for the many games in the long tail of the catalog.
 
@@ -68,25 +68,23 @@ Section II reviews related work. Section III describes the data, the features, a
 
 \section{Related Work}
 
-Collaborative filtering is one of the most established recommendation approaches. It finds users or items with similar rating patterns and recommends accordingly. Su and Khoshgoftaar \cite{su2009survey} survey collaborative filtering techniques and describe their main weaknesses, rating sparsity and cold start among them. Herlocker et al. \cite{herlocker2004evaluating} discuss how to evaluate collaborative filtering systems properly.
+Collaborative filtering finds users or items with similar rating patterns and recommends from them. Su and Khoshgoftaar \cite{su2009survey} survey collaborative filtering techniques and describe their main weaknesses, rating sparsity and cold start among them. Herlocker et al. \cite{herlocker2004evaluating} discuss how to evaluate collaborative filtering systems.
 
 Content-based systems recommend items with attributes similar to those a user liked, so they do not depend on other users' histories. Pazzani and Billsus \cite{pazzani2007content} describe how such systems model item similarity from text and metadata. Board games suit this approach because each game carries a description, mechanics, categories, themes, and a complexity rating. Metadata cannot capture everything players care about, though, such as how a game feels to play.
 
-Hybrid systems combine several sources of evidence to offset the weaknesses of each. Burke \cite{burke2002hybrid} presents hybrid recommenders as a way to reduce the weaknesses of individual approaches, and a more recent survey \cite{ko2022survey} shows that hybrid designs remain common across domains because they can mix collaborative, content-based, and contextual signals. Our system follows this line by combining content similarity, sentiment, and popularity.
+Hybrid systems combine several sources of evidence. Burke \cite{burke2002hybrid} presents hybrid recommenders as a way to reduce the weaknesses of individual approaches, and a more recent survey \cite{ko2022survey} shows that hybrid designs remain common across domains because they can mix collaborative, content-based, and contextual signals. Our system is a hybrid of content similarity, sentiment, and popularity.
 
 Sentiment-aware recommenders draw on the opinions in user reviews. Wang et al. \cite{wang2017location} combine review sentiment with contextual signals, and Da'u and Salim \cite{da2019sentiment} report that sentiment-aware models improve recommendation performance by using opinion information from review text. Board game reviews often comment on enjoyment, difficulty, and replay value, which ratings alone do not convey.
 
-Explainable recommendation has become an active research area. Zhang and Chen \cite{zhang2020explainable} argue that explanations improve user trust and support decisions, and Chatti et al. \cite{chatti2024visualization} study how visualization can explain recommendations. A board game player benefits from knowing why a game was suggested, for example because it shares mechanics or themes with a favorite.
+Zhang and Chen \cite{zhang2020explainable} survey explainable recommendation and argue that explanations improve user trust and support decisions, and Chatti et al. \cite{chatti2024visualization} study how visualization can explain recommendations. A board game player can judge a suggestion better when they know the reason for it, for example that the game shares mechanics or themes with a favorite.
 
 Ranking metrics such as Recall@K and NDCG@K measure whether relevant items appear near the top of a list. Radlinski and Craswell \cite{radlinski2010comparing} compare the sensitivity of information retrieval metrics, and Sakai and Kando \cite{sakai2008information} examine metrics under incomplete relevance judgments. Both support ranking-based evaluation when the order of results matters.
 
 Offline accuracy also depends on how the test set is built. Cremonesi et al. \cite{cremonesi2010performance} found that a non-personalized list of popular items can match far more sophisticated algorithms on top-N tasks, and that the test set should be chosen so that it does not favor such lists. Steck \cite{steck2011item} examines the resulting trade-off between item popularity and recommendation accuracy. Accuracy alone therefore says little about discovery, and beyond-accuracy metrics such as novelty and diversity \cite{vargas2011rank,ziegler2005improving} measure whether a recommender reaches less familiar items and varied ones.
 
-Prior work leaves a gap for board games. Collaborative filtering struggles with sparse data, pure content-based systems ignore what players say, and popularity lists favor mainstream titles. Few systems combine flexible query modes with explanations an ordinary user can read. We address that gap with a system that integrates content similarity, sentiment, and popularity and supports title-based, trait-based, and combined queries.
+This paper applies these ideas to board games. Collaborative filtering struggles with sparse ratings, and pure content similarity ignores what players say. Our system combines content similarity with sentiment and popularity, accepts title-based, trait-based, and combined queries, and explains each result in terms of BGG attributes a player can check.
 
 \section{Methodology}
-
-This section covers the data, the features, the scoring in each mode, and the evaluation protocol.
 
 \begin{figure}[!t]
 \centering
@@ -99,11 +97,11 @@ This section covers the data, the features, the scoring in each mode, and the ev
 
 We used public BoardGameGeek data from two Kaggle datasets: game metadata and the review comments that accompany some ratings from van Elteren \cite{vanelteren2025bgg}, and user ratings and the mechanic, theme, and subcategory tables from Wadkins \cite{wadkins2022bgg}. The game catalog contains the 21,631 games in the metadata file that have a unique, valid identifier. For each game we kept its description, categories, mechanics, families, publishers, complexity rating (BGG average weight), and rating statistics.
 
-We restricted the user ratings to games in the catalog and kept one rating per user and game, which left 18,712,428 ratings (approximately 18.7 million) from 410,471 users. BGG ratings run from 1 to 10, and BGG's rating guide labels 7 as ``good''; 67.8\% of the ratings are 7 or higher.
+We restricted the user ratings to games in the catalog and kept one rating per user and game, which left 18,712,428 ratings (about 18.7 million) from 410,471 users. BGG ratings run from 1 to 10, and BGG's rating guide labels 7 as ``good''; 67.8\% of the ratings are 7 or higher.
 
 For evaluation, we split a random sample of users' liked games into seed games and targets, as Section~\ref{sec:evalstrategy} describes.
 
-The review comments feed the sentiment signal. The descriptions and attributes feed the similarity signals.
+The review comments feed the sentiment signal, and the descriptions and attributes feed the similarity signals.
 
 \subsection{Feature Engineering}
 
@@ -123,7 +121,7 @@ Within each representation we computed cosine similarity and stored each game's 
 
 The trait-based score uses four structured BGG attributes: categories, mechanics, families, and publishers. For each attribute, a candidate game's overlap score is the fraction of the user's requested values that the game has. A small hand-written expansion table maps broad keywords to related BGG terms, so users can describe what they want in everyday words. For example, ``strategy'' expands to categories such as Economic and Territory Building and mechanics such as Hand Management and Tile Placement.
 
-Trait matching is a soft overlap, not a strict filter: a game that has more of the requested traits receives a higher score. Complexity (BGG average weight) does not enter the trait score. The user can instead apply it as an optional filter after ranking, with three bands (low $\le 2.0$, medium $2.0$--$3.0$, high $> 3.0$).
+Trait matching is a soft overlap: a game that has more of the requested traits receives a higher score, and a game that has only some of them can still rank. Complexity (BGG average weight) does not enter the trait score. The user can instead apply it as an optional filter after ranking, with three bands (low $\le 2.0$, medium $2.0$--$3.0$, high $> 3.0$).
 
 \subsubsection{Sentiment Analysis}
 
@@ -135,15 +133,13 @@ The review corpus holds about 26 million ratings, too many to classify on a CPU.
 
 Popularity comes from BGG's rating statistics. In the title-based score, popularity $P$ is the game's number of user ratings, min-max normalized over the catalog. The trait-based and combined modes also use the Bayesian average rating ($R$) and the log-scaled rating count ($V$), both min-max normalized over the candidate set, as small tie-breaking terms.
 
-We normalized the popularity features before combining them so that they share the $[0,1]$ scale of the similarity signals.
-
 \subsection{Score Normalization}
 
 The signals start on different scales, so we normalized each one before combining them.
 
 For a query with one or more seed games, a candidate's similarity in each matrix is the mean of its stored similarities to the seeds that list it among their 50 neighbors, and zero if none do. The keyword signal $T$ is the average of the description and attribute similarities, and the semantic signal $E$ is the embedding similarity. We min-max normalized both over the whole catalog. Trait overlap scores already lie in $[0,1]$ because they are proportions of matched attributes.
 
-We also min-max normalized the rating counts and the per-game sentiment scores before they enter the formulas below.
+We also min-max normalized the rating counts and the per-game sentiment scores, so every signal enters the formulas below on the $[0,1]$ scale.
 
 \subsection{Hybrid Recommendation Formula}
 
@@ -167,11 +163,9 @@ We set the weights by hand and did not learn or tune them on the evaluation data
 
 \subsection{Recommendation Modes}
 
-The three modes cover different starting points.
-
 \subsubsection{Title-Based Recommendation}
 
-The user names one or more games they like, and the system ranks the catalog by $S_{title}$. Content similarity drives this mode, with sentiment and popularity in a supporting role.
+The user names one or more games they like, and the system ranks the catalog by $S_{title}$. The two similarity terms carry 0.70 of the weight in this mode.
 
 \subsubsection{Trait-Based Recommendation}
 
@@ -190,7 +184,7 @@ Two rules run after ranking and therefore change no score. The optional difficul
 
 We evaluated the framework with a randomized holdout protocol built from the BGG rating data. The data carry no timestamps, so the split is random rather than temporal.
 
-We call a game \emph{liked} by a user if the user rated it 7 or higher. A user is eligible if they liked at least six games, which holds for 248,198 users, and we sampled 2,000 of them uniformly at random with a fixed seed. For each sampled user, three randomly chosen liked games serve as seed games and all of the user's other liked games are the relevant targets; games the user rated below 7 are not relevant. The application takes seed games by title, and 773 catalog games share their name with another game, so we drew seeds only from games with a unique name. This guarantees that every seed resolves to the game the user rated. A sampled user has a median of 22 targets. Of all targets, 24.3\% are among the 100 most-rated games in the catalog, and 93.8\% of the sampled users have at least one such target.
+We call a game \emph{liked} by a user if the user rated it 7 or higher. A user is eligible if they liked at least six games, which holds for 248,198 users, and we sampled 2,000 of them uniformly at random with a fixed seed. For each sampled user, three randomly chosen liked games are the seed games and all of the user's other liked games are the relevant targets; games the user rated below 7 are not relevant. The application takes seed games by title, and 773 catalog games share their name with another game, so we drew seeds only from games with a unique name. This guarantees that every seed resolves to the game the user rated. A sampled user has a median of 22 targets. Of all targets, 24.3\% are among the 100 most-rated games in the catalog, and 93.8\% of the sampled users have at least one such target.
 
 For the trait-based and combined modes, we derived the trait query from the seeds: their two most frequent categories and two most frequent mechanics. Every model returns a ranked list of 20 games that excludes the seeds, and all modes ran through the same engine code that serves the deployed application.
 
@@ -201,8 +195,6 @@ We implemented the system in Python. Pandas and NumPy handle the data, scikit-le
 The code keeps the scoring engine separate from the interface, so the same engine serves both the application and the evaluation notebook.
 
 \section{Evaluation}
-
-This section shows example explanations, defines the metrics, and reports the results.
 
 \subsection{Explainability Example}
 
@@ -233,7 +225,7 @@ Horror + Mystery (traits) $\rightarrow$ Mysterium & Categories: Deduction, Horro
 
 We use two standard ranking metrics from recommender systems research: Recall@K and Normalized Discounted Cumulative Gain (NDCG@K).
 
-Recall@K counts the relevant items among the top-K recommendations. Users in our sample have between 3 and several hundred targets, and a user with hundreds of targets could never reach a high recall if we divided by their total count. Following Liang et al. \cite{liang2018variational}, we therefore divide by the smaller of K and the number of targets $|T_u|$:
+Recall@K counts the relevant items among the top-K recommendations. Users in our sample have between 3 and several hundred targets, and a user with hundreds of targets could not reach a high recall if we divided by their total count. Following Liang et al. \cite{liang2018variational}, we therefore divide by the smaller of K and the number of targets $|T_u|$:
 
 \begin{equation}
 Recall@K = \frac{|\,\text{top-}K \cap T_u\,|}{\min(K, |T_u|)}
@@ -270,9 +262,9 @@ We report each mean with a 95\% percentile bootstrap confidence interval over us
 
 We evaluated six models on the same 2,000 users:
 \begin{itemize}
-    \item Title-based recommendation,
-    \item Trait-based recommendation,
-    \item Combined hybrid recommendation,
+    \item the title-based mode,
+    \item the trait-based mode,
+    \item the combined mode,
     \item a popularity baseline,
     \item a content-only baseline, and
     \item a title-based variant without sentiment (ablation).
@@ -282,7 +274,7 @@ The three proposed modes used the scoring described in Section III, with no diff
 
 \subsubsection{Popularity-Based Baseline}
 
-The popularity baseline recommends the games with the most user ratings, excluding the user's seed games, regardless of what the seeds are. Many platforms use this simple strategy.
+The popularity baseline recommends the games with the most user ratings, excluding the user's seed games, regardless of what the seeds are. Cremonesi et al. \cite{cremonesi2010performance} use the same kind of list as a non-personalized baseline.
 
 \subsubsection{Content-Based Baseline}
 
@@ -369,9 +361,9 @@ Popularity $-$ Combined & $+0.1826$ [0.1728, 0.1926]* & $+0.1825$ [0.1714, 0.194
 \end{adjustbox}
 \end{table*}
 
-Table~\ref{tab:longtail} scores the same ranked lists against only the targets outside the 100 most-rated games, for the 1,975 users who have at least one such target. We fixed the cut-off before looking at the results. The popularity baseline retrieves none of these games, since its lists stay among the most popular titles. All proposed modes retrieve some, and the combined mode is again the best (Recall@10 of 0.043), significantly ahead of the title-based and trait-based modes. The absolute values are low, so the table shows that the modes reach less popular games that users liked, not that they do so reliably.
+Table~\ref{tab:longtail} scores the same ranked lists against only the targets outside the 100 most-rated games, for the 1,975 users who have at least one such target. We fixed the cut-off before looking at the results. The popularity baseline retrieves none of these games, since its lists stay among the most popular titles. All proposed modes retrieve some, and the combined mode is again the best (Recall@10 of 0.043), significantly ahead of the title-based and trait-based modes. The absolute values are low: the modes do reach less popular games that users liked, but they find few of them.
 
-Table~\ref{tab:paired} lists the paired differences behind these comparisons. The two comparison models isolate the supporting signals. The content-only baseline was less accurate than the title-based mode (Recall@10 lower by 0.014), so the popularity term accounts for a large part of the title-based mode's accuracy. Removing only the sentiment term lowered Recall@10 by 0.002 (95\% CI 0.001 to 0.003). This effect is statistically detectable but small, roughly one extra hit for every 50 users, and on the long-tail targets its effect on NDCG@10 is not significant.
+Table~\ref{tab:paired} lists the paired differences behind these comparisons. The two comparison models isolate the supporting signals. The content-only baseline was less accurate than the title-based mode (Recall@10 lower by 0.014), so the popularity term accounts for a large part of the title-based mode's accuracy. Removing only the sentiment term lowered Recall@10 by 0.002 (95\% CI 0.001 to 0.003). The effect is statistically detectable but small, about one extra hit for every 50 users, and on the long-tail targets its effect on NDCG@10 is not significant.
 
 \begin{table}[!t]
 \centering
@@ -400,9 +392,9 @@ Table~\ref{tab:discovery} describes the lists themselves; the 95\% confidence in
 
 On this dataset, popularity predicts which games a user likes far better than content similarity does, even under a random split with a rating threshold, where only a quarter of the targets are among the 100 most-rated games. Offline evaluations often show this popularity bias \cite{cremonesi2010performance, steck2011item}. BGG users like many of the same widely played games, so a target set drawn from their ratings rewards recommending those games, even though a player is likely to know them already.
 
-We designed the proposed modes for discovery, and the discovery measures show the trade-off. The modes spread their recommendations over thousands of games, keep more than 80\% of them outside the most popular titles, and still retrieve liked long-tail games that the popularity baseline never reaches. The weights steer this trade-off: the popularity term raised the title-based mode's accuracy and lowered its novelty (Tables~\ref{tab:results} and~\ref{tab:discovery}). Combining seed similarity with explicit traits gave the best accuracy among the proposed modes on both the main and the long-tail targets, which suggests that the traits add information that seed similarity alone lacks. In this evaluation the traits came from the seeds themselves, so the benefit for a user who states traits directly is untested.
+We designed the proposed modes for discovery, and the discovery measures show the trade-off. The modes spread their recommendations over thousands of games, keep more than 80\% of them outside the most popular titles, and still retrieve liked long-tail games that the popularity baseline never reaches. We control this trade-off through the weights: the popularity term raised the title-based mode's accuracy and lowered its novelty (Tables~\ref{tab:results} and~\ref{tab:discovery}). Combining seed similarity with explicit traits gave the best accuracy among the proposed modes on both the main and the long-tail targets, which suggests that the traits add information that seed similarity alone lacks. In this evaluation the traits came from the seeds themselves, so the benefit for a user who states traits directly is untested.
 
-The explanations are the system's main strength. Each recommendation comes with the categories, mechanics, families, and publishers it shares with the user's input (Table~\ref{tab:explain}), along with the component scores and the catalog game each typed title matched. Their main weakness is the publisher list: popular games carry many publishers of localized editions, and listing them all adds noise to an otherwise informative explanation.
+Each recommendation comes with the categories, mechanics, families, and publishers it shares with the user's input (Table~\ref{tab:explain}), along with the component scores and the catalog game each typed title matched. We did not measure how useful players find these explanations. Their clearest weakness is the publisher list: popular games carry many publishers of localized editions, and listing them all buries the more telling attributes.
 
 The study has several limitations. First, the evaluation is offline: a target is a game the user liked, which they may have found without help, and a game the user never rated counts as a miss even if they would enjoy it. Second, the ratings carry no timestamps, so the split is random rather than temporal, and seeds come only from games with a unique name. Third, sentiment comes from at most ten sampled comments per game, so each game's value is noisy. Fourth, we set the weights by hand and did not tune them. Fifth, the semantic embeddings include the game name, which gives games with similar names a small similarity boost. Finally, the system does not use collaborative filtering or model individual users, and we did not compare it with a collaborative filtering baseline.
 
@@ -412,7 +404,7 @@ A user study that measures discovery and the usefulness of the explanations dire
 
 We presented an explainable board game recommender with three query modes that combines content similarity, attribute matching, review sentiment, and popularity, and explains each recommendation through the attributes behind it. We evaluated it through the same code that serves the deployed application, on 2,000 randomly sampled users with bootstrap confidence intervals. A popularity baseline was far more accurate than all three modes (Recall@10 of 0.254 against 0.071 for the best mode), while the modes recommended between 15\% and 24\% of the catalog, mostly games outside the 100 most popular, and retrieved liked long-tail games that the baseline never reaches.
 
-The results do not support a claim of superior retrieval accuracy. They support a narrower one: a lightweight, interpretable, content-based framework can surface games that users like beyond the most popular titles and say why it chose them. Whether that helps players discover games remains to be shown with a user study.
+The results do not support a claim of superior retrieval accuracy. They support a narrower one: a lightweight content-based framework can find games that users like beyond the most popular titles and say why it chose them. A user study still has to show that this helps players find games they enjoy.
 
 \section*{Data and Code Availability}
 

@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.5.18)  28 NOV 2026 22:58
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.5.18)  28 NOV 2026 23:28
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -864,7 +864,7 @@ lix/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}
 
 ]
 (images/architecture.tex)
-Underfull \hbox (badness 2591) in paragraph at lines 118--119
+Underfull \hbox (badness 2591) in paragraph at lines 116--117
 \OT1/ptm/m/n/10 tion en-coded with the all-MiniLM-L6-v2 sentence-
  []
 
@@ -873,14 +873,14 @@ pdfTeX warning (ext4): destination with the same identifier (name{figure.1}) ha
 s been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.119 \end{itemize}
-                   ] [3]
-Underfull \hbox (badness 3291) in paragraph at lines 223--223
+l.123 
+      ] [3]
+Underfull \hbox (badness 3291) in paragraph at lines 215--215
 \OMS/cmsy/m/n/8 !$ \OT1/ptm/m/n/8 Azul: Sum-
  []
 
 
-Underfull \hbox (badness 6978) in paragraph at lines 225--225
+Underfull \hbox (badness 6978) in paragraph at lines 217--217
 []\OT1/ptm/m/n/8 Ticket to Ride
  []
 
@@ -892,55 +892,54 @@ pdfTeX warning (ext4): destination with the same identifier (name{table.1}) has
  been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.265 \end{itemize}
-                   ]
-<images/performance_chart.png, id=203, 650.43pt x 332.442pt>
+l.268     \item a
+                  popularity baseline,]
+<images/performance_chart.png, id=205, 650.43pt x 332.442pt>
 File: images/performance_chart.png Graphic file (type png)
 <use images/performance_chart.png>
-Package pdftex.def Info: images/performance_chart.png  used on input line 301.
+Package pdftex.def Info: images/performance_chart.png  used on input line 293.
 (pdftex.def)             Requested size: 252.0pt x 128.79964pt.
 
+Underfull \vbox (badness 1688) has occurred while \output is active []
 
-LaTeX Warning: `h' float specifier changed to `ht'.
-
-[5
+ [5
 pdfTeX warning (ext4): destination with the same identifier (name{figure.2}) ha
 s been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.398 
+l.394 
       
 pdfTeX warning (ext4): destination with the same identifier (name{table.2}) has
  been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.398 
+l.394 
       
 pdfTeX warning (ext4): destination with the same identifier (name{table.3}) has
  been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.398 
-       <./images/performance_chart.png>] [6
+l.394 
+       <./images/performance_chart.png>]
+LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 4
+11.
+
+(C:\Users\felix\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1pcr.fd
+File: ot1pcr.fd 2001/06/04 font definitions for OT1/pcr.
+)
+[6
 pdfTeX warning (ext4): destination with the same identifier (name{table.4}) has
  been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.416 
+l.412 
       
 pdfTeX warning (ext4): destination with the same identifier (name{table.5}) has
  been already used, duplicate ignored
 <argument> ...shipout:D \box_use:N \l_shipout_box 
                                                   \__shipout_drop_firstpage_...
-l.416 
-      ]
-LaTeX Font Info:    Trying to load font information for OT1+pcr on input line 4
-19.
-
-(C:\Users\felix\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1pcr.fd
-File: ot1pcr.fd 2001/06/04 font definitions for OT1/pcr.
-)
-(paper.bbl
+l.412 
+      ] (paper.bbl
 LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 6
 2.
 
@@ -964,7 +963,9 @@ Before submitting the final camera ready copy, remember to:
  uses only Type 1 fonts and that every step in the generation
  process uses the appropriate paper size.
 
-[7] (paper.aux)
+[7
+
+] (paper.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -975,11 +976,11 @@ Package rerunfilecheck Info: File `paper.out' has not changed.
 Here is how much of TeX's memory you used:
  23043 strings out of 467871
  433811 string characters out of 5418376
- 841665 words of memory out of 5000000
+ 840756 words of memory out of 5000000
  51455 multiletter control sequences out of 15000+600000
  670023 words of font info for 118 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,11n,104p,1037b,927s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,11n,104p,1037b,929s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/felix/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/
 cmex10.pfb><C:/Users/felix/AppData/Local/Programs/MiKTeX/fonts/type1/public/ams
 fonts/cm/cmmi10.pfb><C:/Users/felix/AppData/Local/Programs/MiKTeX/fonts/type1/p
@@ -998,9 +999,9 @@ es/utmb8a.pfb><C:/Users/felix/AppData/Local/Programs/MiKTeX/fonts/type1/urw/tim
 es/utmbi8a.pfb><C:/Users/felix/AppData/Local/Programs/MiKTeX/fonts/type1/urw/ti
 mes/utmr8a.pfb><C:/Users/felix/AppData/Local/Programs/MiKTeX/fonts/type1/urw/ti
 mes/utmri8a.pfb>
-Output written on paper.pdf (7 pages, 357474 bytes).
+Output written on paper.pdf (7 pages, 357189 bytes).
 PDF statistics:
- 332 PDF objects out of 1000 (max. 8388607)
+ 333 PDF objects out of 1000 (max. 8388607)
  70 named destinations out of 1000 (max. 500000)
  250 words of extra memory for PDF output out of 10000 (max. 10000000)
 
