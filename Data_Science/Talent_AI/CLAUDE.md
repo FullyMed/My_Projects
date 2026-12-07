@@ -113,6 +113,8 @@ gcloud run deploy talent-ai-api --source . --region us-central1 \
   --allow-unauthenticated
 ```
 
+New laptop (2026-12-07): the project moved to `D:\My Projects`. `apps/api/.venv` was rebuilt on Python 3.13.17 (`py -3.13`) with the old venv's exact package versions (torch 2.13.0+cpu); 86 tests pass, and `next build` passes in `apps/web` with the copied `node_modules`. The Google Cloud SDK is **not installed** on the new laptop, so the Cloud Run redeploy needs it installed and `gcloud auth login` first. The path below is the old laptop's.
+
 `gcloud` isn't on PATH by default. Prepend
 `C:\Users\felix\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin` each
 session, or call `gcloud.cmd` by its full path if PowerShell's execution

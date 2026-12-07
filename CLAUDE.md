@@ -24,10 +24,12 @@ Each project has its own `CLAUDE.md` with project-specific commands, architectur
 
 ---
 
-## Entering a Project (WSL)
+## Entering a Project
 
-```bash
-cd /mnt/c/CSIE/My\ Projects/"Folder Name"/"Project Name"
+Since 2026-12-07 the repo lives at `D:\My Projects` on a new laptop (it was `C:\CSIE\My Projects` on the old one, Windows user `felix`). The new laptop has no WSL distribution. Toolchain there: Python 3.11.9 (BoardGames), 3.13.17 (Talent_AI API), Node 26, Flutter 3.50.1 in `C:\flutter` (JDK 21 via `flutter config --jdk-dir`), Android SDK with NDK 28.2, XAMPP 8.2.12 in `C:\xampp` (MariaDB on 3307). Each project's `CLAUDE.md` has a "new laptop" note on what changed. Things that lived outside the repo on the old laptop and still need copying over: the Android upload keystore, Prambanan's check scripts, and Three Frogs' `db_config.hostinger.php`.
+
+```powershell
+cd "D:\My Projects\<Folder Name>\<Project Name>"
 ```
 
 Then run `claude` to start Claude Code in that project.

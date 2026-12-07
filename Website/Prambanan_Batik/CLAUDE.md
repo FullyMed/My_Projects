@@ -67,7 +67,9 @@ History: the 2026-09-30 bug-fix pass (README v2.10.0) is committed. It was teste
    ```
 4. Open `http://localhost/Prambanan_Batik/`.
 
-**This PC's setup (as of 2026-10-15):**
+**New laptop (2026-12-07).** The project moved to `D:\My Projects` on a new laptop. XAMPP 8.2.12 (PHP 8.2.12, MariaDB 10.4.32) is installed in `C:\xampp`, with `my.ini` and phpMyAdmin's `config.inc.php` moved to port 3307 as before. There's no `MySQL80` service on this laptop, but 3307 was kept so `.env` didn't change. The database was rebuilt from `schema.sql` + `seed.sql` (8 categories, 8 products, 10 reviews). Old local test data from the old laptop wasn't carried over. `prambanan_dev` was re-created with the `.env` password for `localhost` and `127.0.0.1`, and the grants survive a MariaDB restart (`CHECK TABLE mysql.db` is OK). The test admin was re-created from `LOCAL_ADMIN_EMAIL` / `LOCAL_ADMIN_PASSWORD`, and an admin login was checked with curl. The `htdocs` junction now points at `D:\My Projects\Website\Prambanan_Batik`. Every public page returns 200, and a missing page gives the 404 page. **The 74-check script (`C:\CSIE\prambanan_batik_checks.sh`) and the 28-check run from 2026-10-24 lived outside the repo and didn't come across**; copy them from the old laptop (ideally into `tests/` in the repo) before relying on a regression run.
+
+**Old laptop's setup (as of 2026-10-15):**
 - `C:\XAMPP\htdocs\Prambanan_Batik` is a directory junction to this project folder. It used to be a stale June 6 copy, which is why `http://localhost/Prambanan_Batik/` showed none of the September work. That copy is kept at `C:\XAMPP\htdocs\Prambanan_Batik.bak-2026-06-06`.
 - The database is XAMPP MariaDB on **port 3307**. The `MySQL80` Windows service owns 3306 and rejects `root` without a password. The database is `prambanan_batik` and the user is `prambanan_dev`; the credentials are in the gitignored `.env` (`DB_HOST=127.0.0.1`, `DB_PORT=3307`).
 - If `prambanan_dev` gets "Access denied", run `CHECK TABLE mysql.db;` first. That grants table was corrupt and lost grants on every MariaDB restart until it was repaired on 2026-10-15.

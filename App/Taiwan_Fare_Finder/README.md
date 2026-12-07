@@ -113,7 +113,7 @@ test/
 
 | Concern | Library |
 |---|---|
-| UI | Flutter (Material 3) |
+| UI | Flutter (Material 3), 3.50.1 (Android build: Gradle 9.5, Android Gradle Plugin 9.3.1, Kotlin 2.4.20, JDK 17 or 21) |
 | Font | Plus Jakarta Sans, five static weights bundled in `assets/fonts/` (SIL OFL), cut from the variable font by `scripts/gen_fonts.py` |
 | State | `provider` |
 | Navigation | `go_router` |

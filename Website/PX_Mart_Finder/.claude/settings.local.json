@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(node -e \"const p = require\\('./client/src/data/products.json'\\); console.log\\('Products count:', p.length\\); console.log\\('First product:', JSON.stringify\\(p[0], null, 2\\)\\)\")",
+      "Bash(node -e \"const c = require\\('./client/src/data/categories.json'\\); console.log\\('Categories count:', c.length\\); c.forEach\\(cat => console.log\\(cat.id, cat.en, '- subcategories:', cat.subCategories.length\\)\\)\")",
+      "Bash(npm install *)",
+      "Bash(npm audit *)"
+    ]
+  }
+}

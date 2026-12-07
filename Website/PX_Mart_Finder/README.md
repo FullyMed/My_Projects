@@ -20,7 +20,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-On Windows, run `npm ci` inside WSL2. If you install `node_modules` on Windows and then run the app in WSL2, esbuild and Rollup fail with native binary errors.
+On Windows, install and run on the same side: either `npm ci` and the app both inside WSL2, or both in Windows itself (that works too, with Node 26). If you install `node_modules` on one side and run the app on the other, esbuild and Rollup fail with native binary errors.
 
 ## Deployment
 

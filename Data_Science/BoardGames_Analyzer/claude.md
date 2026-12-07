@@ -84,6 +84,11 @@ Instead, it focuses on:
 ### Notebook environment
 - Jupyter Notebook
 
+### Local `.venv` (rebuilt 2026-12-07 on a new laptop)
+- Python 3.11.9 (`py -3.11`). Don't use 3.13 or newer: numpy 1.26.4 has no wheels for them.
+- Packages were reinstalled at the exact versions the old laptop's venv had (153 packages, including torch 2.9.1, streamlit 1.52.2, jupyter); `pip check` is clean, and the app starts and passes Streamlit's health check.
+- `scikit-surprise` 1.1.4 (used only by Notebook 04) has no Windows wheel and needs the MSVC C++ build tools to compile. It was copied from the old venv instead (`surprise/` plus its `dist-info`), which works because it's the same Python 3.11.9 on Windows x64. If the venv is ever rebuilt from scratch, copy it the same way or install the "Desktop development with C++" build tools first.
+
 ---
 
 # 3. Project structure
