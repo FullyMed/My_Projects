@@ -5,17 +5,36 @@ README explains what the product is and why; this file is about not breaking
 things while you change the code. Keep both up to date: this file whenever a
 convention or gotcha changes, the README whenever a feature or phase changes.
 
-## Next steps (as of 2026-10-24)
+## Next steps (as of 2026-12-11)
 
-Code work up to `abe9b4c` is committed and pushed, and the frontend is live
-on Vercel. A 2026-10-24 fix pass isn't committed yet: routes moved off the
-event loop, AI usage counted past 1000 rows, `.env.local.example` tracked, and
-the candidate page no longer blanks on a failed button (86 tests pass, the
-page was checked in the browser). Open items, most urgent first. Check the
-live state before assuming any of these is still open, and delete an item
-here once it's done.
+All code work is committed and pushed, including the 2026-10-24 fix pass
+(routes off the event loop, AI usage counted past 1000 rows,
+`.env.local.example` tracked, the candidate page no longer blanking on a
+failed button; committed in `b64c378`). The frontend is live on Vercel.
+Open items, most urgent first. Check the live state before assuming any of
+these is still open, and delete an item here once it's done.
 
-1. **Commit, then redeploy Cloud Run (owner).** The 2026-10-16 writing pass
+0. **The live API is down (found 2026-12-11).** Every request to
+   `https://talent-ai-api-427358561754.us-central1.run.app` (`/jobs`,
+   `/health`, `/openapi.json`) returns Google's own HTML "503 Service
+   Unavailable ... not available yet" within 0.25s, over several minutes, so
+   it isn't a cold start. The live site's bundle calls this URL, so the
+   dashboard can't load data and the Stripe webhook can't land. **Cause
+   (confirmed the same day with `gcloud`): the project's only billing account,
+   "My Billing Account" (`01DAD9-B51C17-1FF3E6`), is closed**, and the Cloud
+   Run logs say "The request failed because billing is disabled for this
+   project." The first failure logged is a Stripe webhook on 2026-12-07. The
+   service itself is fine (Ready, revision `talent-ai-api-00018-c72` from
+   2026-10-12, 100% traffic). Fix (owner, it's a payment step): reopen the
+   billing account in the Cloud Console (Billing, then that account), check
+   `talent-ai-saas-app` is linked to it, then call `/jobs` again. Vercel (200)
+   and Supabase (`ACTIVE_HEALTHY`) are fine. Supabase's migration history
+   lists 11 of the 14 files; 0009, 0010 and 0014 were applied by hand, and
+   their objects (`match_candidates*` with `hnsw.iterative_scan`,
+   `candidate_insights`) are there. Once billing is back, do the redeploy in
+   item 1. `gcloud billing projects describe` kept failing with a 429 on the
+   shared gcloud client quota; `gcloud billing accounts list` worked.
+1. **Redeploy Cloud Run (owner).** The 2026-10-16 writing pass
    changed the API's error messages and the weekly email, but on 2026-10-24
    the live API still returned the old "Missing bearer token". The frontend
    shows server messages word for word, so users see the old developer-style
@@ -113,7 +132,7 @@ gcloud run deploy talent-ai-api --source . --region us-central1 \
   --allow-unauthenticated
 ```
 
-New laptop (2026-12-07): the project moved to `D:\My Projects`. `apps/api/.venv` was rebuilt on Python 3.13.17 (`py -3.13`) with the old venv's exact package versions (torch 2.13.0+cpu); 86 tests pass, and `next build` passes in `apps/web` with the copied `node_modules`. The Google Cloud SDK is **not installed** on the new laptop, so the Cloud Run redeploy needs it installed and `gcloud auth login` first. The path below is the old laptop's.
+New laptop (2026-12-07): the project moved to `D:\My Projects`. `apps/api/.venv` was rebuilt on Python 3.13.17 (`py -3.13`) with the old venv's exact package versions (torch 2.13.0+cpu); 86 tests pass, and `next build` passes in `apps/web` with the copied `node_modules`. On 2026-12-11 the Google Cloud SDK (595.0.0) was installed with winget at `C:\Users\User\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin` and the owner ran `gcloud auth login` (no default project is set, so pass `--project talent-ai-saas-app`). The path in the next paragraph is the old laptop's; use this one. Through Git Bash, `gcloud.cmd` mangles arguments with spaces or parentheses (a `logging read` filter, say); run those from PowerShell. Re-checked 2026-12-11: both `.env` files are here with every key their examples list, the spaCy model `en_core_web_sm` is installed, 86 tests pass, and `tsc` and `next build` pass.
 
 `gcloud` isn't on PATH by default. Prepend
 `C:\Users\felix\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin` each
