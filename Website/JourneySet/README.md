@@ -77,7 +77,7 @@ supabase/migrations/
 
 > **Free-tier note**: Supabase pauses free projects after about a week without activity. While paused, nobody can sign in. Restore it from the Supabase dashboard.
 >
-> To stop that happening, a GitHub Actions job (`.github/workflows/journeyset-keepalive.yml` at the root of the monorepo) runs one small read query against the project every day. It has been running green since 2026-10-26. It needs two repository secrets, `JOURNEYSET_SUPABASE_URL` and `JOURNEYSET_SUPABASE_ANON_KEY` (the same values as in `.env`). If a run fails, GitHub emails you; the run log says whether a secret is wrong or the project is already paused.
+> To stop that happening, a GitHub Actions job (`.github/workflows/journeyset-keepalive.yml` at the root of the monorepo) runs one small read query against the project every day. It ran green from 2026-10-26 to 2026-12-04, but the project was still paused from about 2026-12-05 until it was restored on 2026-12-11, so check the latest run if sign-in fails. It needs two repository secrets, `JOURNEYSET_SUPABASE_URL` and `JOURNEYSET_SUPABASE_ANON_KEY` (the same values as in `.env`). If a run fails, GitHub emails you; the run log says whether a secret is wrong or the project is already paused.
 
 All tables have Row Level Security enabled, so users can only read and write their own data.
 
@@ -190,7 +190,7 @@ Nothing here is broken. These are known gaps, written down so they don't get los
 - Email provider: emails have gone out through custom SMTP (Gmail) since 2026-10-06. That's fine at this scale. Switch to a dedicated provider (e.g. Resend) if sign-ups grow past Gmail's daily sending limit.
 - Supabase hardening: leaked-password protection is off (it needs a paid plan). If the tables grow, rewrite the RLS policies to use `(select auth.uid())`, which is faster at scale.
 - Legal review: the Terms of Use and Privacy Policy (`/terms`, `/privacy`) were drafted, not written by a lawyer. Have someone check them before the app has paying users, and add GDPR or CCPA wording if those laws start to apply.
-- Tooling upgrades: `npm audit` flags the build tools (Vite 5, Tailwind 3). The app that ships to users has no known vulnerabilities. Clearing the warnings means upgrading to Vite 8 and Tailwind 4.
+- Tooling upgrades: `npm audit` flags the build tools (esbuild through Vite 5). The app that ships to users has no known vulnerabilities (rechecked and fixed with `npm audit fix` on 2026-12-11). Clearing the rest means upgrading to Vite 8.
 
 ## License
 
