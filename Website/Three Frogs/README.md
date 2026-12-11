@@ -141,9 +141,11 @@ bash tests/run-tests.sh
 
 It rebuilds a throwaway `threefrogs_test` database, starts its own Apache and mail catcher, runs the 253 checks in `tests/api_test.sh`, fails if PHP logged any warning, and cleans up afterwards.
 
-This PC's setup (2026-09-29, updated 2026-10-15):
+This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 
-- XAMPP's MariaDB runs on port 3307, because a separate `MySQL80` service holds 3306. `my.ini` and phpMyAdmin's `config.inc.php` were changed to match.
+- XAMPP 8.2.12 in `C:\xampp`. Start MariaDB from the XAMPP Control Panel before running anything.
+- The test scripts call `php` directly, so `C:\xampp\php` has to be on PATH. It's in the user PATH since 2026-12-11. In a terminal opened before then, run `PATH="/c/xampp/php:$PATH" bash tests/run-tests.sh`.
+- XAMPP's MariaDB runs on port 3307 (the old laptop had a `MySQL80` service on 3306, and the port was kept). `my.ini` and phpMyAdmin's `config.inc.php` match.
 - The database is `threefrogs_local` and the user is `threefrogs_dev`.
 - If the dev user suddenly gets "Access denied", run `CHECK TABLE mysql.db;` and repair it if needed (see CLAUDE.md).
 

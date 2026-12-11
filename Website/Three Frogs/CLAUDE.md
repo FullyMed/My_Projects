@@ -23,13 +23,12 @@ Do the production steps in this order. Tick them off or delete them once they're
 - [ ] 6. On the live site, check that all four email types arrive: sign up a test account (verification), book (confirmation), reset a password, and cancel a booking from the Staff page (cancellation notice). Check spam. If they land there, the `noreply@threefrogsboardgame.com` sender may need SPF/DKIM in Hostinger. New signups can't book until the verification email arrives, so this matters.
 - [ ] 7. Have a lawyer review `Terms-of-Use.html` and `Privacy-Policy.html` before anyone treats them as final. They describe the site accurately but haven't been checked against Indonesia's UU PDP or any other law.
 
-### Next steps (as of 2026-10-24)
+### Next steps (as of 2026-12-11)
 
-Everything up to 2026-10-23 is committed. The 2026-10-24 session_version fix is not committed yet. What's left, in order:
+Everything is committed, including the 2026-10-24 session_version fix (`2a2dae5`). What's left, in order:
 
-1. The owner commits the session_version fix.
-2. The owner deploys, following the checklist above.
-3. After deploying, test on a real phone. So far only phone widths in the browser have been tested.
+1. The owner deploys, following the checklist above.
+2. After deploying, test on a real phone. So far only phone widths in the browser have been tested.
 
 ## Working rules
 
@@ -73,7 +72,9 @@ Set up on this PC on 2026-09-29, with test tooling added on 2026-10-15. Everythi
 
 **New laptop (2026-12-07).** The project moved to `D:\My Projects` on a new laptop with a fresh XAMPP 8.2.12 (PHP 8.2.12, MariaDB 10.4.32) in `C:\xampp`, on port 3307 again. `threefrogs_local` was rebuilt empty from `Data/schema.sql` (it already has `session_version`, so neither migration is needed), and `threefrogs_dev` was re-created with the `db_config.php` password. The old laptop's dev accounts and bookings weren't carried over. The tests call `php` directly, so `C:\xampp\php` must be on PATH: without it `tok()` gets no CSRF token and about 120 checks fail with "Your session timed out". With it, `bash tests/run-tests.sh` passes 253 of 253. The production config, `db_config.hostinger.php`, was copied from the old laptop's `C:\CSIE\` into the project folder on 2026-12-08. It holds the real Hostinger password, so it's gitignored (`.gitignore`); never commit it.
 
-The database is XAMPP's MariaDB on port 3307. `C:\xampp\mysql\bin\my.ini` was moved off 3306 because a separate `MySQL80` Windows service owns that port, and phpMyAdmin's `config.inc.php` points at 3307 as well.
+**New laptop check (2026-12-11).** Nothing from the old laptop is missing. `Assets/PHP/db_config.php` and `db_config.hostinger.php` are in place and both gitignored; `threefrogs_dev` logs in and `CHECK TABLE mysql.db` is OK; `threefrogs_local` has all 6 tables with `session_version`; all 218 game images and the hero, logo and avatars are there. `bash tests/run-tests.sh` passed 253 of 253, and a browser run on `bash tests/dev-server.sh` (sign up, verify through the caught email, book, Dashboard, Collection with 218 cards) worked with no console errors. The throwaway account was deleted afterwards, so `threefrogs_local` is empty again. The check found `C:\xampp\php` missing from the Windows PATH, so with the owner's OK it was added to the **user** PATH the same day. Terminals, Git Bash windows and apps opened before that don't see it until they're restarted; in one of those, run `PATH="/c/xampp/php:$PATH" bash tests/run-tests.sh` (same for `dev-server.sh`). MariaDB doesn't start on its own: start it from the XAMPP Control Panel first.
+
+The database is XAMPP's MariaDB on port 3307. On the old laptop `C:\xampp\mysql\bin\my.ini` was moved off 3306 because a separate `MySQL80` Windows service owned that port. The new laptop has no `MySQL80` service, but 3307 was kept so every config (both projects' `db_config.php`/`.env`, phpMyAdmin's `config.inc.php`) stays the same.
 
 - The dev database is `threefrogs_local` and the user is `threefrogs_dev`; the password is only in the local `db_config.php`. Its schema is `Data/schema.sql`, which already includes the 2026-10-15 migration. The 2026-10-24 `session_version` migration was run on it on 2026-10-24.
 - Ignore the older `threefrogs` database in that MariaDB. Its schema is obsolete.
