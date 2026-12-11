@@ -21,22 +21,10 @@ in this codebase: commands, architecture and gotchas.
 ## Live
 
 - App: https://my-projects-zeta-three.vercel.app
-- Backend API: https://talent-ai-api-427358561754.us-central1.run.app
-- Supabase project: `TalentAI` (`ljtjlvyezkyakayetlod`)
 
-**The backend API is paused as of 2026-12-11.** The Google Cloud Free Trial
-ended, so billing is off and Cloud Run turns every request away. It stays
-off until the billing account is upgraded to a paid one. Meanwhile every page
-shows a short notice saying the dashboard can't load or save anything
-(`apps/web/components/ServiceNotice.tsx`). When the API is back, set
-`SERVICE_NOTICE` in that file to `null` and push.
-
-**Supabase's free tier pauses a project after about a week without use.** If
-signup or login on the live app starts failing with "Failed to fetch", check
-the project in the Supabase dashboard and click **Restore**. It takes a few
-minutes to come back. (Claude Code's safety check blocks the
-`restore_project` MCP tool, so this has to be a manual click.) A paid
-Supabase plan removes the pause.
+The live app is paused for now while I look for funding to cover hosting.
+Operations notes (backend and database status, how to bring it back) are in
+[`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
 ## Stack
 

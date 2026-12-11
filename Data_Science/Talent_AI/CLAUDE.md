@@ -4,6 +4,8 @@ Guidance for Claude Code (and future you) working in this repository. The
 README explains what the product is and why; this file is about not breaking
 things while you change the code. Keep both up to date: this file whenever a
 convention or gotcha changes, the README whenever a feature or phase changes.
+Live-service notes (backend URL, Supabase project, pause/restore steps) live
+in `docs/OPERATIONS.md` since 2026-12-11, not in the README.
 
 ## Next steps (as of 2026-12-11)
 

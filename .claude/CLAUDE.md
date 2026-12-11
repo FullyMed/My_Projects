@@ -1,5 +1,7 @@
 # CLAUDE.md — My Projects Root
 
+> Since 2026-12-11 this file lives in `.claude/CLAUDE.md` (Claude Code reads it there too) so the repo root stays clean for visitors. Talent AI's operations notes moved from its README to `Data_Science/Talent_AI/docs/OPERATIONS.md`.
+
 This file provides orientation for Claude Code when working anywhere inside this monorepo-style project directory.
 
 ---
