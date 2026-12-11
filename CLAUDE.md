@@ -102,8 +102,14 @@ Then run `claude` to start Claude Code in that project.
   available yet", so the live dashboard can't load data. The cause, found the
   same day once `gcloud` was installed and logged in here: the Google Cloud
   billing account is **closed**, so billing is disabled on the project (first
-  failure logged 2026-12-07). Still open: the owner reopens billing, then the
-  Cloud Run redeploy, which ships
+  failure logged 2026-12-07). It was the Free Trial ending; the fix is
+  upgrading to a paid account, and the owner decided on 2026-12-11 to wait
+  for an investor. Google deletes an ended trial's resources after a 30-day
+  grace period (around 2027-01-06); how to rebuild is under item 0 of its
+  "Next steps". The same day a site-wide "Talent AI is paused for now"
+  notice was added (`apps/web/components/ServiceNotice.tsx`; tsc, lint,
+  build and a browser check pass; not committed yet). Set `SERVICE_NOTICE`
+  to `null` when the API is back. Still open: the upgrade, then the Cloud Run redeploy, which ships
   both the writing pass and these fixes, rotating the
   OpenAI key, switching on the weekly email (SMTP + Cloud Scheduler), the
   Supabase free-tier pause, and legal/Stripe go-live before paying customers.

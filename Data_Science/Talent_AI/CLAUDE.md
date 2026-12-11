@@ -25,9 +25,31 @@ these is still open, and delete an item here once it's done.
    Run logs say "The request failed because billing is disabled for this
    project." The first failure logged is a Stripe webhook on 2026-12-07. The
    service itself is fine (Ready, revision `talent-ai-api-00018-c72` from
-   2026-10-12, 100% traffic). Fix (owner, it's a payment step): reopen the
-   billing account in the Cloud Console (Billing, then that account), check
-   `talent-ai-saas-app` is linked to it, then call `/jobs` again. Vercel (200)
+   2026-10-12, 100% traffic). It was a **Free Trial account that ended**, so
+   it can't be reopened directly: the only fix is **Upgrade** to a paid
+   billing account (a card on file, charged for use above Google's free
+   tier). On 2026-12-11 the owner decided to **wait until an investor can
+   pay**, so the live API stays down until then. Google keeps an ended
+   trial's resources for a 30-day grace period and then deletes them for
+   good. The account closed by 2026-12-07 at the latest, so deletion could
+   come around **2027-01-06** (earlier if it closed before the 7th).
+   Upgrading inside the grace period brings everything back as it was.
+   After that, rebuild: run the deploy command under "Deployment", then set
+   the env vars from the local `apps/api/.env` (checked 2026-12-11: every
+   Cloud Run value matches it) except the two production overrides,
+   `CORS_ORIGINS=http://localhost:3000,https://my-projects-zeta-three.vercel.app`
+   and `FRONTEND_URL=https://my-projects-zeta-three.vercel.app`. If the
+   whole project is gone and the service gets a new URL, also update
+   Vercel's `NEXT_PUBLIC_API_URL` (then Redeploy) and the Stripe webhook
+   endpoint. The same billing account also covers the owner's `fullymed`
+   and `sodium-petal-498614-c4` (My Maps Project) projects. While it's down,
+   every page shows a notice above the content
+   (`apps/web/components/ServiceNotice.tsx`, rendered in `app/layout.tsx`,
+   added 2026-12-11; it goes live when the owner pushes). Once `/jobs`
+   answers again, set `SERVICE_NOTICE` to `null` in that file and push. The
+   notice adds its own height above pages that use `min-h-screen`, so those
+   scroll a little while it's up; that's accepted for a temporary notice.
+   Vercel (200)
    and Supabase (`ACTIVE_HEALTHY`) are fine. Supabase's migration history
    lists 11 of the 14 files; 0009, 0010 and 0014 were applied by hand, and
    their objects (`match_candidates*` with `hnsw.iterative_scan`,
