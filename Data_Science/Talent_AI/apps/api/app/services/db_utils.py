@@ -1,14 +1,21 @@
 """Small helpers for PostgREST round-trips.
 
-`fetch_one` is the single-row read used everywhere in the app. pgvector
-helpers: PostgREST has no native JSON mapping for Postgres's `vector` type, so
-it comes back over the wire as its text representation ("[0.01,0.02,...]")
+`fetch_one` is the single-row read used everywhere in the app; `iter_pages`
+reads a whole table past PostgREST's response cap. pgvector helpers:
+PostgREST has no native JSON mapping for Postgres's `vector` type, so it comes
+back over the wire as its text representation ("[0.01,0.02,...]")
 rather than a JSON array. Inserts go the other way fine -- PostgREST
 serializes a Python list to JSON, which happens to match pgvector's literal
 input syntax.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+
+# Rows asked for per request. PostgREST caps every response at the project's
+# max-rows setting (1000 on Supabase by default) without saying so.
+PAGE_SIZE = 1000
 
 
 def fetch_one(query) -> dict | None:
@@ -24,6 +31,30 @@ def fetch_one(query) -> dict | None:
     """
     response = query.maybe_single().execute()
     return response.data if response is not None else None
+
+
+def iter_pages(build_query: Callable[[], object]) -> Iterator[list[dict]]:
+    """Yield every row a select matches, one page (list of rows) at a time.
+
+    `build_query` returns a fresh query each call, which must use
+    `count="exact"` and a stable `.order()`. The count says how many rows there
+    are, so this doesn't depend on knowing the server's max-rows cap: it keeps
+    asking from where the last page ended until it has them all.
+
+    The pages are separate requests, so a row inserted between two of them can
+    make one row come back twice. Drop duplicates where that matters.
+    """
+    total_rows: int | None = None
+    fetched = 0
+    while total_rows is None or fetched < total_rows:
+        response = build_query().range(fetched, fetched + PAGE_SIZE - 1).execute()
+        rows = response.data or []
+        if total_rows is None:
+            total_rows = response.count or 0
+        if not rows:
+            break  # rows deleted mid-read; there's nothing more to read
+        yield rows
+        fetched += len(rows)
 
 
 def parse_embedding(value: object) -> list[float] | None:

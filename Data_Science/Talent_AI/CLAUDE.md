@@ -7,9 +7,11 @@ convention or gotcha changes, the README whenever a feature or phase changes.
 Live-service notes (backend URL, Supabase project, pause/restore steps) live
 in `docs/OPERATIONS.md` since 2026-12-11, not in the README.
 
-## Next steps (as of 2026-12-11)
+## Next steps (as of 2026-12-15)
 
-All code work is committed and pushed, including the 2026-10-24 fix pass
+The 2026-12-15 fix pass (keyword ranking past 1000 candidates, migration
+`0015`) is in the working tree, not committed yet; 89 tests pass. Everything
+before it is committed and pushed, including the 2026-10-24 fix pass
 (routes off the event loop, AI usage counted past 1000 rows,
 `.env.local.example` tracked, the candidate page no longer blanking on a
 failed button; committed in `b64c378`). The frontend is live on Vercel.
@@ -53,7 +55,7 @@ these is still open, and delete an item here once it's done.
    scroll a little while it's up; that's accepted for a temporary notice.
    Vercel (200)
    and Supabase (`ACTIVE_HEALTHY`) are fine. Supabase's migration history
-   lists 11 of the 14 files; 0009, 0010 and 0014 were applied by hand, and
+   lists 12 of the 15 files; 0009, 0010 and 0014 were applied by hand, and
    their objects (`match_candidates*` with `hnsw.iterative_scan`,
    `candidate_insights`) are there. Once billing is back, do the redeploy in
    item 1. `gcloud billing projects describe` kept failing with a 429 on the
@@ -63,7 +65,8 @@ these is still open, and delete an item here once it's done.
    the live API still returned the old "Missing bearer token". The frontend
    shows server messages word for word, so users see the old developer-style
    ones until this is done. The same redeploy ships the 2026-10-24 backend
-   fixes; the candidate page fix goes live with the push. Command under "Deployment"; in his cmd terminal, with no
+   fixes and the 2026-12-15 keyword ranking fix; the candidate page fix goes
+   live with the push. Command under "Deployment"; in his cmd terminal, with no
    leading `&`. Check it worked: call `/jobs` with a `Basic x` auth header
    and expect "You need to log in first.".
 2. **Rotate the OpenAI API key (owner).** It was pasted into an earlier
@@ -211,7 +214,11 @@ inside another tenant, since every isolation policy looks up the caller's
 tenant through that column. And `usage_events` was `for all`, so a tenant
 could delete its own ledger rows to reset its OpenAI budget. Now `profiles`
 is read-only for users (only the signup trigger writes it) and `usage_events`
-allows only SELECT and INSERT. Before you write a `for all` or `for update`
+allows only SELECT and INSERT. INSERT alone still left a way around the
+budget: a row with negative token counts lowered the total. `0015`
+(2026-12-15, applied to the live database the same day) adds a check
+constraint that refuses them. Before you write a
+`for all` or `for update`
 policy, work out what a user could do by writing that row by hand. Known,
 accepted gap: the trial candidate and job caps are checked in app code only,
 so a direct insert can go past them. That costs nothing, unlike the token
@@ -247,20 +254,24 @@ signature check and hands the blocking part to `run_in_threadpool`.
 `tests/test_threadpool.py` fails if an `async def` route appears anywhere
 else, and checks that upload and webhook work runs off the event loop.
 
-### Counting and summing rows: never fetch them all
+### Counting, summing or reading every row: one select stops at 1000
 
 PostgREST cuts every response off at the project's max-rows setting (1000 on
 Supabase), with no error. So `len(query.execute().data)` or a Python `sum()`
 over one select is wrong once a table passes 1000 rows. Count with
 `select("id", count="exact", head=True)` and read `.count`, which Postgres
-computes without sending rows. To sum a column, page with `.order().range()`
-and `count="exact"` until you have every row, as
-`usage_service._tokens_used_this_month` does (PostgREST's aggregate functions
-are switched off on Supabase by default). Before 2026-10-24 the AI usage
+computes without sending rows. To sum a column or read a whole table, use
+`db_utils.iter_pages(lambda: ...)`, which pages with `.range()` until it has
+every row; give it a query with `count="exact"` and an `.order()`
+(PostgREST's aggregate functions are switched off on Supabase by default).
+`usage_service._tokens_used_this_month` and
+`ranking_service.rank_candidates_tfidf` both use it. Keyword ranking read
+candidates with one plain select until 2026-12-15, so a tenant with more than
+1000 got a ranking that left the rest out. Before 2026-10-24 the AI usage
 total stopped at row 1000, so a Pro tenant making more than 1000 AI reviews a
 month was under-counted. In tests, mock that chain as
-`...gte.return_value.order.return_value.range` and give the response a real
-`count`.
+`...gte.return_value.order.return_value.range` (no `gte` for candidates) and
+give the response a real `count`.
 
 ### Error messages reach the user as written
 

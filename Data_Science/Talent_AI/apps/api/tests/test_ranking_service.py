@@ -23,10 +23,40 @@ from app.services.ranking_service import (
 USER = CurrentUser(user_id="user-1", tenant_id="tenant-1", token="fake-token")
 
 
-def _resp(data):
+def _resp(data, count=None):
     response = MagicMock()
     response.data = data
+    response.count = count
     return response
+
+
+def _tfidf_client(*, job: dict, candidates: list[dict], server_max_rows: int = 1000):
+    """A client whose candidate query behaves like PostgREST: no response holds
+    more than `server_max_rows` rows, `.range(a, b)` starts at row `a`, and
+    count="exact" reports the full total however many rows came back."""
+    client = MagicMock()
+    select = client.table.return_value.select.return_value
+    select.eq.return_value.maybe_single.return_value.execute.return_value = _resp(job)
+    select.execute.return_value = _resp(candidates[:server_max_rows])
+
+    def _range(start, end):
+        page = MagicMock()
+        stop = min(end + 1, start + server_max_rows)
+        page.execute.return_value = _resp(candidates[start:stop], count=len(candidates))
+        return page
+
+    select.order.return_value.range.side_effect = _range
+    return client
+
+
+def _candidate(candidate_id: str, text: str) -> dict:
+    return {
+        "id": candidate_id,
+        "source_path": f"tenant-1/{candidate_id}.pdf",
+        "category": None,
+        "skills": [],
+        "anonymized_text": text,
+    }
 
 
 def test_rank_candidates_for_job_uses_rpc_and_records_tenant_scoped_matches():
@@ -115,11 +145,7 @@ def test_rank_candidates_tfidf_returns_ranking_without_persisting():
         },
     ]
 
-    client = MagicMock()
-    client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
-        job_row
-    )
-    client.table.return_value.select.return_value.execute.return_value = _resp(candidate_rows)
+    client = _tfidf_client(job=job_row, candidates=candidate_rows)
 
     results = rank_candidates_tfidf(client=client, user=USER, job_id="job-1", top_k=5)
 
@@ -137,15 +163,55 @@ def test_rank_candidates_tfidf_empty_when_no_usable_text():
     # sklearn raises "empty vocabulary" when every document is stop words --
     # that must come back as an empty ranking, not a ValueError (which the
     # router would report as "job not found").
-    client = MagicMock()
-    client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
-        {"id": "job-1", "raw_text": "python engineer", "required_skills": []}
-    )
-    client.table.return_value.select.return_value.execute.return_value = _resp(
-        [{"id": "cand-1", "source_path": "t/c.pdf", "category": None, "skills": [], "anonymized_text": "the and of"}]
+    client = _tfidf_client(
+        job={"id": "job-1", "raw_text": "python engineer", "required_skills": []},
+        candidates=[_candidate("cand-1", "the and of")],
     )
 
     assert rank_candidates_tfidf(client=client, user=USER, job_id="job-1") == []
+
+
+TFIDF_JOB = {"id": "job-1", "raw_text": "python backend engineer", "required_skills": ["python"]}
+
+
+def test_rank_candidates_tfidf_reads_past_the_1000_row_response_cap():
+    # The only match sits at row 1,200. One plain select stops at row 1,000
+    # and never sees it.
+    rows = [_candidate(f"cand-{i}", "accountant ledgers audit") for i in range(1500)]
+    rows[1199] = _candidate("the-match", "senior python backend engineer")
+
+    results = rank_candidates_tfidf(
+        client=_tfidf_client(job=TFIDF_JOB, candidates=rows), user=USER, job_id="job-1", top_k=5
+    )
+
+    assert results[0]["candidate_id"] == "the-match"
+
+
+def test_rank_candidates_tfidf_is_complete_even_if_the_server_cap_is_below_the_page_size():
+    rows = [_candidate(f"cand-{i}", "accountant ledgers audit") for i in range(700)]
+    rows[-1] = _candidate("the-match", "senior python backend engineer")
+
+    results = rank_candidates_tfidf(
+        client=_tfidf_client(job=TFIDF_JOB, candidates=rows, server_max_rows=300),
+        user=USER,
+        job_id="job-1",
+        top_k=5,
+    )
+
+    assert results[0]["candidate_id"] == "the-match"
+
+
+def test_rank_candidates_tfidf_lists_a_candidate_once_if_it_comes_back_on_two_pages():
+    # An upload finishing between two page requests shifts the rows after it,
+    # so the last row of one page can come back as the first of the next.
+    match = _candidate("the-match", "senior python backend engineer")
+    rows = [match, match, _candidate("cand-2", "accountant ledgers audit")]
+
+    results = rank_candidates_tfidf(
+        client=_tfidf_client(job=TFIDF_JOB, candidates=rows), user=USER, job_id="job-1", top_k=5
+    )
+
+    assert [r["candidate_id"] for r in results] == ["the-match", "cand-2"]
 
 
 def test_skill_gap_for_job_ranks_most_commonly_missing_first():

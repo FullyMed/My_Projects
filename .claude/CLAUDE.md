@@ -111,7 +111,11 @@ Then run `claude` to start Claude Code in that project.
   "Next steps". The same day a site-wide "Talent AI is paused for now"
   notice was added (`apps/web/components/ServiceNotice.tsx`; tsc, lint,
   build and a browser check pass; not committed yet). Set `SERVICE_NOTICE`
-  to `null` when the API is back. Still open: the upgrade, then the Cloud Run redeploy, which ships
+  to `null` when the API is back. A 2026-12-15 fix pass made keyword ranking
+  read every candidate (it stopped at Supabase's 1000-row cap) and added
+  migration `0015`, which stops negative token counts from lowering a
+  tenant's AI usage total. `0015` was applied to the live database the same
+  day; 89 tests pass, but the code isn't committed yet. Still open: the upgrade, then the Cloud Run redeploy, which ships
   both the writing pass and these fixes, rotating the
   OpenAI key, switching on the weekly email (SMTP + Cloud Scheduler), the
   Supabase free-tier pause, and legal/Stripe go-live before paying customers.

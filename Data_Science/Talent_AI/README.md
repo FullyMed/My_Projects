@@ -264,6 +264,15 @@ Brought back later:
     template to copy. It's tracked now.
   - On a candidate's page, a failed View resume or Delete replaced the whole
     page with the error. The error now shows above the page instead.
+- [x] **Fix pass (2026-12-15).** Two problems from another read of the code:
+  - Keyword ranking read candidates in one request, so it stopped at
+    Supabase's 1000-row cap and left out everyone past it. It now pages
+    through every candidate, with the same helper as the AI usage total
+    (`db_utils.iter_pages`).
+  - A signed-in user could call the database directly and add a usage row
+    with negative token counts, which lowered their monthly AI total.
+    Migration `0015` refuses negative counts. It's applied to the live
+    database.
 - [x] **Phase F (partial): production deployment.** Vercel, Cloud Run and
       Supabase went live early, before Phases B to E, so colleagues could
       try it. Monitoring and CI/CD are still open.

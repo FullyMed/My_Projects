@@ -26,7 +26,7 @@ from talent_ai_core.embeddings.embedder import embed_text
 from talent_ai_core.matching.baseline import TfidfRanker
 from talent_ai_core.schemas import CandidateProfile, JobDescription
 
-from .db_utils import fetch_one, format_embedding, parse_embedding
+from .db_utils import fetch_one, format_embedding, iter_pages, parse_embedding
 from ..deps import CurrentUser
 from ..messages import JOB_NOT_FOUND
 
@@ -110,13 +110,16 @@ def rank_candidates_tfidf(
     so the saved ranking a job carries is always the semantic one."""
     job = _require_job(client, job_id, "id, raw_text, required_skills")
 
-    candidate_rows = (
-        client.table("candidates")
-        .select("id, source_path, category, skills, anonymized_text")
-        .execute()
-        .data
+    # Paged, because one plain select stops at row 1000 without an error, and
+    # this ranker has to read every candidate. Keyed by id, so a row that comes
+    # back on two pages is ranked once.
+    pages = iter_pages(
+        lambda: client.table("candidates")
+        .select("id, source_path, category, skills, anonymized_text", count="exact")
+        .order("id")
     )
-    if not candidate_rows:
+    by_id = {row["id"]: row for rows in pages for row in rows}
+    if not by_id:
         return []
 
     candidates = [
@@ -128,7 +131,7 @@ def rank_candidates_tfidf(
             anonymized_text=row["anonymized_text"],
             skills=row["skills"] or [],
         )
-        for row in candidate_rows
+        for row in by_id.values()
     ]
 
     ranker = TfidfRanker()
@@ -148,7 +151,6 @@ def rank_candidates_tfidf(
         top_k=top_k,
     )
 
-    by_id = {row["id"]: row for row in candidate_rows}
     return [
         _enrich({"score": result.score, "rank": result.rank}, by_id[result.candidate_id])
         for result in results
