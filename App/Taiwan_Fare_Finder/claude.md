@@ -273,6 +273,10 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 
 Carried over between sessions. Read this before assuming the project is finished.
 
+### TDX data for the station and fare update (2026-12-17, nothing built yet)
+
+`research/tdx-2026-12-17/` holds every HSR, TRA and metro station, all metro and HSR prices, and TDX's limits and credit rules. Read its `NOTES.md` before adding stations or metro fares. The free TDX plan also has a monthly cap (3 points, at most 450 MB), so the Worker can't refresh large tables every 6 hours.
+
 ### 2026-12-17 fix pass (committed and pushed, `a535356`)
 
 A full check of the app found these, all fixed with tests first:

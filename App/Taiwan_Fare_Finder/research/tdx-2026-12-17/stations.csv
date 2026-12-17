@@ -1,0 +1,550 @@
+﻿system,station_id,name_zh,name_en,city_zh,town_zh,lat,lon,tra_class,has_fares,in_app_now
+THSR,0990,南港,Nangang,臺北市,南港區,25.053704,121.60709,,yes,no
+THSR,1000,台北,Taipei,臺北市,中正區,25.04767,121.516983,,yes,yes
+THSR,1010,板橋,Banqiao,新北市,板橋區,25.014214,121.4638,,yes,yes
+THSR,1020,桃園,Taoyuan,桃園市,中壢區,25.012861,121.214729,,yes,yes
+THSR,1030,新竹,Hsinchu,新竹縣,竹北市,24.808441,121.04026,,yes,yes
+THSR,1035,苗栗,Miaoli,苗栗縣,後龍鎮,24.605448,120.825272,,yes,yes
+THSR,1040,台中,Taichung,臺中市,烏日區,24.112484,120.615967,,yes,yes
+THSR,1043,彰化,Changhua,彰化縣,田中鎮,23.874327,120.574608,,yes,yes
+THSR,1047,雲林,Yunlin,雲林縣,虎尾鎮,23.736231,120.416512,,yes,yes
+THSR,1050,嘉義,Chiayi,嘉義縣,太保市,23.459507,120.323257,,yes,yes
+THSR,1060,台南,Tainan,臺南市,歸仁區,22.925077,120.286201,,yes,yes
+THSR,1070,左營,Zuoying,高雄市,左營區,22.687391,120.307487,,yes,yes
+TRA,0900,基隆,Keelung,基隆市,中山區,25.13191,121.73837,1,yes,yes
+TRA,0910,三坑,Sankeng,基隆市,仁愛區,25.12305,121.74202,4,yes,no
+TRA,0920,八堵,Badu,基隆市,暖暖區,25.10838,121.72904,2,yes,no
+TRA,0930,七堵,Qidu,基隆市,七堵區,25.09294,121.71415,1,yes,no
+TRA,0940,百福,Baifu,基隆市,七堵區,25.07795,121.69379,4,yes,no
+TRA,0950,五堵,Wudu,新北市,汐止區,25.07799,121.66758,4,yes,no
+TRA,0960,汐止,Xizhi,新北市,汐止區,25.0679,121.66113,2,yes,no
+TRA,0970,汐科,Xike,新北市,汐止區,25.06406,121.65233,4,yes,no
+TRA,0980,南港,Nangang,臺北市,南港區,25.05348,121.60706,1,yes,no
+TRA,0990,松山,Songshan,臺北市,松山區,25.04927,121.57906,1,yes,no
+TRA,1000,臺北,Taipei,臺北市,中正區,25.04775,121.51711,0,yes,yes
+TRA,1001,臺北-環島,Taipei Surround Island,臺北市,中正區,25.04774,121.51711,4,no,no
+TRA,1010,萬華,Wanhua,臺北市,萬華區,25.03339,121.49996,1,yes,no
+TRA,1020,板橋,Banqiao,新北市,板橋區,25.01434,121.46377,1,yes,yes
+TRA,1030,浮洲,Fuzhou,新北市,板橋區,25.00419,121.44477,4,yes,no
+TRA,1040,樹林,Shulin,新北市,樹林區,24.99123,121.42442,1,yes,no
+TRA,1050,南樹林,South Shulin,新北市,樹林區,24.98044,121.40884,4,yes,no
+TRA,1060,山佳,Shanjia,新北市,樹林區,24.97273,121.39254,3,yes,no
+TRA,1070,鶯歌,Yingge,新北市,鶯歌區,24.95455,121.35517,2,yes,no
+TRA,1075,鳳鳴,Fengming,新北市,鶯歌區,24.97268,121.33658,4,yes,no
+TRA,1080,桃園,Taoyuan,桃園市,桃園區,24.98888,121.31449,1,yes,yes
+TRA,1090,內壢,Neili,桃園市,中壢區,24.97281,121.25826,3,yes,no
+TRA,1100,中壢,Zhongli_Taoyuan,桃園市,中壢區,24.95374,121.22589,1,yes,no
+TRA,1105,平鎮,Pingzhen,桃園市,平鎮區,24.94301,121.21481,4,yes,no
+TRA,1110,埔心,Puxin,桃園市,楊梅區,24.91939,121.18363,3,yes,no
+TRA,1120,楊梅,Yangmei,桃園市,楊梅區,24.91427,121.14637,3,yes,no
+TRA,1130,富岡,Fugang,桃園市,楊梅區,24.93436,121.08309,3,yes,no
+TRA,1140,新富,Xinfu,桃園市,楊梅區,24.93109,121.06751,5,yes,no
+TRA,1150,北湖,Beihu,新竹縣,湖口鄉,24.92218,121.05575,4,yes,no
+TRA,1160,湖口,Hukou,新竹縣,湖口鄉,24.90303,121.04412,3,yes,no
+TRA,1170,新豐,Xinfeng,新竹縣,新豐鄉,24.86939,120.99626,3,yes,no
+TRA,1180,竹北,Zhubei,新竹縣,竹北市,24.83919,121.00946,3,yes,no
+TRA,1190,北新竹,North Hsinchu,新竹市,東區,24.80875,120.98381,4,yes,no
+TRA,1191,千甲,Qianjia,新竹市,東區,24.80657,121.0034,4,yes,no
+TRA,1192,新莊,Xinzhuang,新竹市,東區,24.78811,121.02196,4,yes,no
+TRA,1193,竹中,Zhuzhong,新竹縣,竹東鎮,24.78145,121.03141,4,yes,no
+TRA,1194,六家,Liujia,新竹縣,竹北市,24.80766,121.03941,4,yes,no
+TRA,1201,上員,Shangyuan,新竹縣,竹東鎮,24.77776,121.05582,5,yes,no
+TRA,1202,榮華,Ronghua,新竹縣,竹東鎮,24.74839,121.08319,5,yes,no
+TRA,1203,竹東,Zhudong,新竹縣,竹東鎮,24.73823,121.09472,2,yes,no
+TRA,1204,橫山,Hengshan,新竹縣,橫山鄉,24.72041,121.11772,5,yes,no
+TRA,1205,九讚頭,Jiuzantou,新竹縣,橫山鄉,24.72062,121.13622,4,yes,no
+TRA,1206,合興,Hexing,新竹縣,橫山鄉,24.71667,121.15437,5,yes,no
+TRA,1207,富貴,Fugui,新竹縣,橫山鄉,24.71551,121.16743,5,yes,no
+TRA,1208,內灣,Neiwan,新竹縣,橫山鄉,24.70535,121.18255,4,yes,no
+TRA,1210,新竹,Hsinchu,新竹市,東區,24.80157,120.97157,1,yes,yes
+TRA,1220,三姓橋,Sanxingqiao,新竹市,香山區,24.78731,120.92844,4,yes,no
+TRA,1230,香山,Xiangshan,新竹市,香山區,24.76311,120.91388,4,yes,no
+TRA,1240,崎頂,Qiding,苗栗縣,竹南鎮,24.72291,120.87183,5,yes,no
+TRA,1250,竹南,Zhunan,苗栗縣,竹南鎮,24.68654,120.88041,1,yes,no
+TRA,2110,談文,Tanwen,苗栗縣,造橋鄉,24.65641,120.85825,5,yes,no
+TRA,2120,大山,Dashan,苗栗縣,後龍鎮,24.64565,120.80376,4,yes,no
+TRA,2130,後龍,Houlong,苗栗縣,後龍鎮,24.61621,120.78731,3,yes,no
+TRA,2140,龍港,Longgang,苗栗縣,後龍鎮,24.61169,120.75812,5,yes,no
+TRA,2150,白沙屯,Baishatun,苗栗縣,通霄鎮,24.56481,120.70824,3,yes,no
+TRA,2160,新埔,Xinpu,苗栗縣,通霄鎮,24.54018,120.69518,4,yes,no
+TRA,2170,通霄,Tongxiao,苗栗縣,通霄鎮,24.49141,120.67843,3,yes,no
+TRA,2180,苑裡,Yuanli,苗栗縣,苑裡鎮,24.44344,120.65146,3,yes,no
+TRA,2190,日南,Rinan,臺中市,大甲區,24.37815,120.65412,4,yes,no
+TRA,2200,大甲,Dajia,臺中市,大甲區,24.34448,120.62702,2,yes,no
+TRA,2210,臺中港,Taichung Port,臺中市,清水區,24.30441,120.60231,2,yes,no
+TRA,2220,清水,Qingshui,臺中市,清水區,24.26364,120.56918,3,yes,no
+TRA,2230,沙鹿,Shalu,臺中市,沙鹿區,24.23702,120.55752,2,yes,no
+TRA,2240,龍井,Longjing,臺中市,龍井區,24.19748,120.54335,3,yes,no
+TRA,2250,大肚,Dadu,臺中市,大肚區,24.15417,120.54249,3,yes,no
+TRA,2260,追分,Zhuifen,臺中市,大肚區,24.12051,120.57018,3,yes,no
+TRA,3140,造橋,Zaoqiao,苗栗縣,造橋鄉,24.64186,120.86721,5,yes,no
+TRA,3150,豐富,Fengfu,苗栗縣,後龍鎮,24.60429,120.82637,4,yes,no
+TRA,3160,苗栗,Miaoli,苗栗縣,苗栗市,24.57001,120.82233,1,yes,yes
+TRA,3170,南勢,Nanshi,苗栗縣,苗栗市,24.52246,120.79154,5,yes,no
+TRA,3180,銅鑼,Tongluo,苗栗縣,銅鑼鄉,24.48634,120.78617,3,yes,no
+TRA,3190,三義,Sanyi,苗栗縣,三義鄉,24.42066,120.77393,3,yes,no
+TRA,3210,泰安,Tai'an,臺中市,后里區,24.33146,120.74181,4,yes,no
+TRA,3220,后里,Houli,臺中市,后里區,24.30933,120.73288,3,yes,no
+TRA,3230,豐原,Fengyuan,臺中市,豐原區,24.25438,120.72374,1,yes,no
+TRA,3240,栗林,Lilin,臺中市,潭子區,24.23461,120.7106,4,yes,no
+TRA,3250,潭子,Tanzi,臺中市,潭子區,24.21214,120.70564,3,yes,no
+TRA,3260,頭家厝,Toujiacuo,臺中市,潭子區,24.19572,120.70398,4,yes,no
+TRA,3270,松竹,Songzhu,臺中市,北屯區,24.18035,120.70193,4,yes,no
+TRA,3280,太原,Taiyuan,臺中市,北屯區,24.16449,120.69988,4,yes,no
+TRA,3290,精武,Jingwu,臺中市,東區,24.14887,120.69784,4,yes,no
+TRA,3300,臺中,Taichung,臺中市,東區,24.13728,120.68691,0,yes,yes
+TRA,3310,五權,Wuquan,臺中市,南區,24.12877,120.66654,4,yes,no
+TRA,3320,大慶,Daqing,臺中市,南區,24.11911,120.64795,4,yes,no
+TRA,3330,烏日,Wuri,臺中市,烏日區,24.10867,120.62244,4,yes,no
+TRA,3340,新烏日,Xinwuri,臺中市,烏日區,24.10937,120.61421,2,yes,no
+TRA,3350,成功,Chenggong,臺中市,烏日區,24.11424,120.59021,3,yes,no
+TRA,3360,彰化,Changhua,彰化縣,彰化市,24.08177,120.53854,1,yes,yes
+TRA,3370,花壇,Huatan,彰化縣,花壇鄉,24.02502,120.53742,4,yes,no
+TRA,3380,大村,Dacun,彰化縣,大村鄉,23.99002,120.56062,4,yes,no
+TRA,3390,員林,Yuanlin,彰化縣,員林市,23.95947,120.56977,1,yes,no
+TRA,3400,永靖,Yongjing,彰化縣,永靖鄉,23.92808,120.57173,5,yes,no
+TRA,3410,社頭,Shetou,彰化縣,社頭鄉,23.89573,120.58077,3,yes,no
+TRA,3420,田中,Tianzhong,彰化縣,田中鎮,23.85843,120.59146,2,yes,no
+TRA,3430,二水,Ershui,彰化縣,二水鄉,23.81321,120.61805,2,yes,no
+TRA,3431,源泉,Yuanquan,彰化縣,二水鄉,23.79845,120.64211,5,yes,no
+TRA,3432,濁水,Zhuoshui,南投縣,名間鄉,23.83467,120.70467,4,yes,no
+TRA,3433,龍泉,Longquan,南投縣,集集鎮,23.83521,120.75014,5,yes,no
+TRA,3434,集集,Jiji,南投縣,集集鎮,23.82647,120.78495,5,yes,no
+TRA,3435,水里,Shuili,南投縣,水里鄉,23.81845,120.85332,4,yes,no
+TRA,3436,車埕,Checheng,南投縣,水里鄉,23.83263,120.86572,4,yes,no
+TRA,3450,林內,Linnei,雲林縣,林內鄉,23.75967,120.61499,3,yes,no
+TRA,3460,石榴,Shiliu,雲林縣,斗六市,23.73167,120.57998,5,yes,no
+TRA,3470,斗六,Douliu,雲林縣,斗六市,23.71184,120.54099,1,yes,yes
+TRA,3480,斗南,Dounan,雲林縣,斗南鎮,23.67257,120.48089,2,yes,no
+TRA,3490,石龜,Shigui,雲林縣,斗南鎮,23.63951,120.47106,5,yes,no
+TRA,4050,大林,Dalin,嘉義縣,大林鎮,23.60089,120.45597,3,yes,no
+TRA,4060,民雄,Minxiong,嘉義縣,民雄鄉,23.55522,120.43165,3,yes,no
+TRA,4070,嘉北,Jiabei,嘉義市,東區,23.49981,120.44851,4,yes,no
+TRA,4080,嘉義,Chiayi,嘉義市,西區,23.47915,120.44114,1,yes,yes
+TRA,4090,水上,Shuishang,嘉義縣,水上鄉,23.43398,120.39971,4,yes,no
+TRA,4100,南靖,Nanjing,嘉義縣,水上鄉,23.41344,120.38654,4,yes,no
+TRA,4110,後壁,Houbi,臺南市,後壁區,23.36626,120.36058,4,yes,no
+TRA,4120,新營,Xinying,臺南市,新營區,23.30673,120.32307,1,yes,no
+TRA,4130,柳營,Liuying,臺南市,柳營區,23.27762,120.32252,4,yes,no
+TRA,4140,林鳳營,Linfengying,臺南市,六甲區,23.24259,120.32107,4,yes,no
+TRA,4150,隆田,Longtian,臺南市,官田區,23.19271,120.31917,2,yes,no
+TRA,4160,拔林,Balin,臺南市,官田區,23.17284,120.32125,5,yes,no
+TRA,4170,善化,Shanhua,臺南市,善化區,23.13333,120.30653,2,yes,no
+TRA,4180,南科,Nanke,臺南市,新市區,23.10726,120.30202,4,yes,no
+TRA,4190,新市,Xinshi,臺南市,新市區,23.06823,120.29004,3,yes,no
+TRA,4200,永康,Yongkang,臺南市,永康區,23.03825,120.25347,2,yes,no
+TRA,4210,大橋,Daqiao,臺南市,永康區,23.01923,120.22429,4,yes,no
+TRA,4220,臺南,Tainan,臺南市,東區,22.99681,120.21295,1,yes,yes
+TRA,4250,保安,Bao'an,臺南市,仁德區,22.93296,120.23158,3,yes,no
+TRA,4260,仁德,Rende,臺南市,仁德區,22.92354,120.24054,4,yes,no
+TRA,4270,中洲,Zhongzhou,臺南市,仁德區,22.90446,120.25284,2,yes,no
+TRA,4271,長榮大學,Chang Jung Christian University,臺南市,歸仁區,22.90729,120.27263,4,yes,no
+TRA,4272,沙崙,Shalun,臺南市,歸仁區,22.92407,120.28622,4,yes,no
+TRA,4290,大湖,Dahu,高雄市,路竹區,22.87821,120.25384,3,yes,no
+TRA,4300,路竹,Luzhu,高雄市,路竹區,22.85404,120.26619,3,yes,no
+TRA,4310,岡山,Gangshan,高雄市,岡山區,22.79223,120.30004,1,yes,no
+TRA,4320,橋頭,Qiaotou,高雄市,橋頭區,22.76098,120.31011,3,yes,no
+TRA,4330,楠梓,Nanzi,高雄市,楠梓區,22.72696,120.32425,2,yes,no
+TRA,4340,新左營,Xinzuoying,高雄市,左營區,22.68754,120.30678,1,yes,no
+TRA,4350,左營,Zuoying,高雄市,左營區,22.67445,120.29401,4,yes,no
+TRA,4360,內惟,Neiwei,高雄市,鼓山區,22.66589,120.28701,4,yes,no
+TRA,4370,美術館,Museum of Fine Arts,高雄市,鼓山區,22.65185,120.28148,4,yes,no
+TRA,4380,鼓山,Gushan,高雄市,鼓山區,22.64181,120.28071,4,yes,no
+TRA,4390,三塊厝,Sankuaicuo,高雄市,三民區,22.63931,120.29414,4,yes,no
+TRA,4400,高雄,Kaohsiung,高雄市,三民區,22.63946,120.30292,0,yes,yes
+TRA,4410,民族,Minzu,高雄市,三民區,22.63879,120.31494,4,yes,no
+TRA,4420,科工館,Science And Technology Museum,高雄市,三民區,22.63709,120.32603,4,yes,no
+TRA,4430,正義,Zhengyi,高雄市,三民區,22.63425,120.34245,4,yes,no
+TRA,4440,鳳山,Fongshan,高雄市,鳳山區,22.63145,120.35745,2,yes,no
+TRA,4450,後庄,Houzhuang,高雄市,大寮區,22.64016,120.39131,4,yes,no
+TRA,4460,九曲堂,Jiuqutang,高雄市,大樹區,22.65641,120.42089,3,yes,no
+TRA,4470,六塊厝,Liukuaicuo,屏東縣,屏東市,22.66597,120.46497,5,yes,no
+TRA,5000,屏東,Pingtung,屏東縣,屏東市,22.66905,120.48617,1,yes,no
+TRA,5010,歸來,Guilai,屏東縣,屏東市,22.65246,120.50263,5,yes,no
+TRA,5020,麟洛,Linluo,屏東縣,麟洛鄉,22.63481,120.51432,5,yes,no
+TRA,5030,西勢,Xishi,屏東縣,竹田鄉,22.61637,120.52649,3,yes,no
+TRA,5040,竹田,Zhutian,屏東縣,竹田鄉,22.58658,120.53978,4,yes,no
+TRA,5050,潮州,Chaozhou,屏東縣,潮州鎮,22.55008,120.53604,1,yes,no
+TRA,5060,崁頂,Kanding,屏東縣,崁頂鄉,22.51311,120.51481,5,yes,no
+TRA,5070,南州,Nanzhou,屏東縣,南州鄉,22.49207,120.51174,3,yes,no
+TRA,5080,鎮安,Zhen'an,屏東縣,林邊鄉,22.45794,120.51129,5,yes,no
+TRA,5090,林邊,Linbian,屏東縣,林邊鄉,22.43135,120.51529,3,yes,no
+TRA,5100,佳冬,Jiadong,屏東縣,佳冬鄉,22.41409,120.54774,4,yes,no
+TRA,5110,東海,Donghai,屏東縣,枋寮鄉,22.39897,120.57236,5,yes,no
+TRA,5120,枋寮,Fangliao,屏東縣,枋寮鄉,22.36802,120.59511,2,yes,no
+TRA,5130,加祿,Jialu,屏東縣,枋山鄉,22.33085,120.62445,3,yes,no
+TRA,5140,內獅,Neishi,屏東縣,枋山鄉,22.30617,120.64331,5,yes,no
+TRA,5160,枋山,Fangshan,屏東縣,獅子鄉,22.26704,120.65947,4,yes,no
+TRA,5170,枋野,Fangye,屏東縣,獅子鄉,22.28091,120.71709,3,no,no
+TRA,5190,大武,Dawu,臺東縣,大武鄉,22.36526,120.90094,3,yes,no
+TRA,5200,瀧溪,Longxi,臺東縣,太麻里鄉,22.46102,120.94176,4,yes,no
+TRA,5210,金崙,Jinlun,臺東縣,太麻里鄉,22.53161,120.96721,3,yes,no
+TRA,5220,太麻里,Taimali,臺東縣,太麻里鄉,22.61883,121.00492,3,yes,no
+TRA,5230,知本,Zhiben,臺東縣,臺東市,22.71022,121.06068,3,yes,no
+TRA,5240,康樂,Kangle,臺東縣,臺東市,22.76426,121.09356,4,yes,no
+TRA,5998,南方小站,South,屏東縣,潮州鎮,22.52755,120.53658,4,yes,no
+TRA,5999,潮州基地,Chaozhou Railway Workshop,屏東縣,潮州鎮,22.52231,120.52642,4,no,no
+TRA,6000,臺東,Taitung,臺東縣,臺東市,22.79372,121.1231,1,yes,no
+TRA,6010,山里,Shanli,臺東縣,卑南鄉,22.86194,121.13778,3,yes,no
+TRA,6020,鹿野,Luye,臺東縣,鹿野鄉,22.91249,121.13701,3,yes,no
+TRA,6030,瑞源,Ruiyuan,臺東縣,鹿野鄉,22.95604,121.15901,3,yes,no
+TRA,6040,瑞和,Ruihe,臺東縣,鹿野鄉,22.97997,121.15595,5,yes,no
+TRA,6050,關山,Guanshan,臺東縣,關山鎮,23.04566,121.16431,3,yes,no
+TRA,6060,海端,Haiduan,臺東縣,關山鎮,23.10292,121.17676,4,yes,no
+TRA,6070,池上,Chishang,臺東縣,池上鄉,23.12613,121.21949,3,yes,no
+TRA,6080,富里,Fuli,花蓮縣,富里鄉,23.17924,121.24864,3,yes,no
+TRA,6090,東竹,Dongzhu,花蓮縣,富里鄉,23.22605,121.27842,3,yes,no
+TRA,6100,東里,Dongli,花蓮縣,富里鄉,23.27234,121.30418,3,yes,no
+TRA,6110,玉里,Yuli,花蓮縣,玉里鎮,23.33155,121.31172,1,yes,no
+TRA,6120,三民,Sanmin,花蓮縣,玉里鎮,23.42458,121.34539,3,yes,no
+TRA,6130,瑞穗,Ruisui,花蓮縣,瑞穗鄉,23.49738,121.37684,3,yes,no
+TRA,6140,富源,Fuyuan,花蓮縣,瑞穗鄉,23.58031,121.38008,3,yes,no
+TRA,6150,大富,Dafu,花蓮縣,光復鄉,23.60571,121.38963,5,yes,no
+TRA,6160,光復,Guangfu,花蓮縣,光復鄉,23.66631,121.42117,3,yes,no
+TRA,6170,萬榮,Wanrong,花蓮縣,鳳林鎮,23.71199,121.41907,3,yes,no
+TRA,6180,鳳林,Fenglin,花蓮縣,鳳林鎮,23.74634,121.44701,3,yes,no
+TRA,6190,南平,Nanping,花蓮縣,鳳林鎮,23.78231,121.45824,4,yes,no
+TRA,6200,林榮新光,Linrong Shin Kong,花蓮縣,鳳林鎮,23.80176,121.46169,4,yes,no
+TRA,6210,豐田,Fengtian,花蓮縣,壽豐鄉,23.84842,121.49618,4,yes,no
+TRA,6220,壽豐,Shoufeng,花蓮縣,壽豐鄉,23.86901,121.51064,3,yes,no
+TRA,6230,平和,Pinghe,花蓮縣,壽豐鄉,23.88279,121.52045,5,yes,no
+TRA,6240,志學,Zhixue,花蓮縣,壽豐鄉,23.90769,121.5295,3,yes,no
+TRA,6250,吉安,Ji'an,花蓮縣,吉安鄉,23.96823,121.58266,3,yes,no
+TRA,7000,花蓮,Hualien,花蓮縣,花蓮市,23.99265,121.60131,0,yes,no
+TRA,7010,北埔,Beipu,花蓮縣,新城鄉,24.03253,121.60166,3,yes,no
+TRA,7020,景美,Jingmei,花蓮縣,秀林鄉,24.09041,121.61095,4,yes,no
+TRA,7030,新城,Xincheng,花蓮縣,新城鄉,24.12756,121.64086,2,yes,no
+TRA,7040,崇德,Chongde,花蓮縣,秀林鄉,24.17199,121.65536,3,yes,no
+TRA,7050,和仁,Heren,花蓮縣,秀林鄉,24.24225,121.71182,3,yes,no
+TRA,7060,和平,Heping,花蓮縣,秀林鄉,24.29839,121.75344,2,yes,no
+TRA,7070,漢本,Hanben,宜蘭縣,南澳鄉,24.33543,121.76838,3,yes,no
+TRA,7080,武塔,Wuta,宜蘭縣,南澳鄉,24.44879,121.77601,4,yes,no
+TRA,7090,南澳,Nan'ao,宜蘭縣,蘇澳鎮,24.46342,121.80103,3,yes,no
+TRA,7100,東澳,Dong'ao,宜蘭縣,南澳鄉,24.51827,121.83072,2,yes,no
+TRA,7110,永樂,Yongle,宜蘭縣,蘇澳鎮,24.56843,121.84458,3,yes,no
+TRA,7120,蘇澳,Su'ao,宜蘭縣,蘇澳鎮,24.59516,121.85143,2,yes,no
+TRA,7130,蘇澳新,Su'aoxin,宜蘭縣,蘇澳鎮,24.60852,121.82735,1,yes,no
+TRA,7140,新馬,Xinma,宜蘭縣,蘇澳鎮,24.61541,121.82291,5,no,no
+TRA,7150,冬山,Dongshan,宜蘭縣,冬山鄉,24.63633,121.79211,3,yes,no
+TRA,7160,羅東,Luodong,宜蘭縣,羅東鎮,24.67791,121.77464,2,yes,no
+TRA,7170,中里,Zhongli_Yilan,宜蘭縣,五結鄉,24.69415,121.77526,5,yes,no
+TRA,7180,二結,Erjie,宜蘭縣,五結鄉,24.70528,121.77409,3,yes,no
+TRA,7190,宜蘭,Yilan,宜蘭縣,宜蘭市,24.75457,121.75803,1,yes,no
+TRA,7200,四城,Sicheng,宜蘭縣,礁溪鄉,24.78681,121.76271,4,yes,no
+TRA,7210,礁溪,Jiaoxi,宜蘭縣,礁溪鄉,24.82703,121.77535,3,yes,no
+TRA,7220,頂埔,Dingpu,宜蘭縣,頭城鎮,24.84391,121.80913,5,yes,no
+TRA,7230,頭城,Toucheng,宜蘭縣,頭城鎮,24.85898,121.82258,2,yes,no
+TRA,7240,外澳,Wai'ao,宜蘭縣,頭城鎮,24.88375,121.84572,5,yes,no
+TRA,7250,龜山,Guishan,宜蘭縣,頭城鎮,24.90484,121.8689,4,yes,no
+TRA,7260,大溪,Daxi,宜蘭縣,頭城鎮,24.93836,121.88983,5,yes,no
+TRA,7270,大里,Dali,宜蘭縣,頭城鎮,24.96677,121.92253,4,yes,no
+TRA,7280,石城,Shicheng,宜蘭縣,頭城鎮,24.97832,121.94507,5,yes,no
+TRA,7290,福隆,Fulong,新北市,貢寮區,25.01595,121.94471,3,yes,no
+TRA,7300,貢寮,Gongliao,新北市,貢寮區,25.02197,121.90879,4,yes,no
+TRA,7310,雙溪,Shuangxi,新北市,雙溪區,25.03851,121.86654,2,yes,no
+TRA,7320,牡丹,Mudan,新北市,雙溪區,25.05871,121.85197,5,yes,no
+TRA,7330,三貂嶺,Sandiaoling,新北市,瑞芳區,25.06555,121.82257,3,yes,no
+TRA,7331,大華,Dahua,新北市,平溪區,25.04998,121.79732,5,yes,no
+TRA,7332,十分,Shifen,新北市,平溪區,25.04111,121.77514,4,yes,no
+TRA,7333,望古,Wanggu,新北市,平溪區,25.03445,121.76349,5,yes,no
+TRA,7334,嶺腳,Lingjiao,新北市,平溪區,25.03016,121.74795,5,yes,no
+TRA,7335,平溪,Pingxi,新北市,平溪區,25.02571,121.74019,4,yes,no
+TRA,7336,菁桐,Jingtong,新北市,平溪區,25.02391,121.72391,4,yes,no
+TRA,7350,猴硐,Houtong,新北市,瑞芳區,25.08702,121.82743,3,yes,no
+TRA,7360,瑞芳,Ruifang,新北市,瑞芳區,25.10872,121.80599,1,yes,no
+TRA,7361,海科館,Haikeguan,基隆市,中正區,25.13754,121.79997,5,yes,no
+TRA,7362,八斗子,Badouzi,基隆市,中正區,25.13528,121.80286,5,yes,no
+TRA,7380,四腳亭,Sijiaoting,新北市,瑞芳區,25.10281,121.76195,3,yes,no
+TRA,7390,暖暖,Nuannuan,基隆市,暖暖區,25.10231,121.74031,5,yes,no
+TRTC,BL01,頂埔,Dingpu,新北市,土城區,24.959351,121.418744,,yes,no
+TRTC,BL02,永寧,Yongning,新北市,土城區,24.96682,121.43613,,yes,no
+TRTC,BL03,土城,Tucheng,新北市,土城區,24.97313,121.44432,,yes,no
+TRTC,BL04,海山,Haishan,新北市,土城區,24.985705,121.448823,,yes,no
+TRTC,BL05,亞東醫院,Far Eastern Hospital,新北市,板橋區,24.99828,121.452465,,yes,no
+TRTC,BL06,府中,Fuzhong,新北市,板橋區,25.008465,121.459276,,yes,no
+TRTC,BL07,板橋,Banqiao,新北市,板橋區,25.014098,121.462671,,yes,no
+TRTC,BL08,新埔,Xinpu,新北市,板橋區,25.023736,121.468363,,yes,no
+TRTC,BL09,江子翠,Jiangzicui,新北市,板橋區,25.030265,121.47257,,yes,no
+TRTC,BL10,龍山寺,Longshan Temple,臺北市,萬華區,25.03528,121.500325,,yes,no
+TRTC,BL11,西門,Ximen,臺北市,中正區,25.042274,121.508511,,yes,no
+TRTC,BL12,台北車站,Taipei Main Station,臺北市,中正區,25.04631,121.517415,,yes,no
+TRTC,BL13,善導寺,Shandao Temple,臺北市,中正區,25.04468,121.523885,,yes,no
+TRTC,BL14,忠孝新生,Zhongxiao Xinsheng,臺北市,大安區,25.042383,121.532886,,yes,no
+TRTC,BL15,忠孝復興,Zhongxiao Fuxing,臺北市,大安區,25.041633,121.543769,,yes,no
+TRTC,BL16,忠孝敦化,Zhongxiao Dunhua,臺北市,大安區,25.041505,121.55045,,yes,no
+TRTC,BL17,國父紀念館,Sun Yat-Sen Memorial Hall,臺北市,信義區,25.04137,121.557815,,yes,no
+TRTC,BL18,市政府,Taipei City Hall,臺北市,信義區,25.041135,121.565685,,yes,no
+TRTC,BL19,永春,Yongchun,臺北市,信義區,25.040855,121.5762,,yes,no
+TRTC,BL20,後山埤,Houshanpi,臺北市,南港區,25.044715,121.58227,,yes,no
+TRTC,BL21,昆陽,Kunyang,臺北市,南港區,25.050459,121.593228,,yes,no
+TRTC,BL22,南港,Nangang,臺北市,南港區,25.052035,121.60697,,yes,no
+TRTC,BL23,南港展覽館,Taipei Nangang Exhibition Center,臺北市,南港區,25.054919,121.616861,,yes,no
+TRTC,BR01,動物園,Taipei Zoo,臺北市,文山區,24.998205,121.579501,,yes,no
+TRTC,BR02,木柵,Muzha,臺北市,文山區,24.99824,121.573127,,yes,no
+TRTC,BR03,萬芳社區,Wanfang Community,臺北市,文山區,24.99857,121.568088,,yes,no
+TRTC,BR04,萬芳醫院,Wanfang Hospital,臺北市,文山區,24.99932,121.558092,,yes,no
+TRTC,BR05,辛亥,Xinhai,臺北市,文山區,25.005455,121.557046,,yes,no
+TRTC,BR06,麟光,Linguang,臺北市,大安區,25.018495,121.558834,,yes,no
+TRTC,BR07,六張犁,Liuzhangli,臺北市,大安區,25.02381,121.55302,,yes,no
+TRTC,BR08,科技大樓,Technology Building,臺北市,大安區,25.02612,121.543462,,yes,no
+TRTC,BR09,大安,Daan,臺北市,大安區,25.033311,121.54237,,yes,no
+TRTC,BR10,忠孝復興,Zhongxiao Fuxing,臺北市,大安區,25.041104,121.543703,,yes,no
+TRTC,BR11,南京復興,Nanjing Fuxing,臺北市,松山區,25.052044,121.544303,,yes,no
+TRTC,BR12,中山國中,Zhongshan Junior High School,臺北市,中山區,25.06085,121.544215,,yes,no
+TRTC,BR13,松山機場,Songshan Airport,臺北市,松山區,25.063111,121.55162,,yes,no
+TRTC,BR14,大直,Dazhi,臺北市,中山區,25.07943,121.54679,,yes,no
+TRTC,BR15,劍南路,Jiannan Rd.,臺北市,中山區,25.08483,121.555582,,yes,no
+TRTC,BR16,西湖,Xihu,臺北市,內湖區,25.08216,121.567227,,yes,no
+TRTC,BR17,港墘,Gangqian,臺北市,內湖區,25.08007,121.57516,,yes,no
+TRTC,BR18,文德,Wende,臺北市,內湖區,25.078567,121.584973,,yes,no
+TRTC,BR19,內湖,Neihu,臺北市,內湖區,25.083675,121.594363,,yes,no
+TRTC,BR20,大湖公園,Dahu Park,臺北市,內湖區,25.083805,121.602214,,yes,no
+TRTC,BR21,葫洲,Huzhou,臺北市,內湖區,25.07271,121.607146,,yes,no
+TRTC,BR22,東湖,Donghu,臺北市,內湖區,25.067455,121.611535,,yes,no
+TRTC,BR23,南港軟體園區,Nangang Software Park,臺北市,南港區,25.059946,121.615908,,yes,no
+TRTC,BR24,南港展覽館,Taipei Nangang Exhibition Center,臺北市,南港區,25.054919,121.616861,,yes,no
+TRTC,G01,新店,Xindian,新北市,新店區,24.958181,121.5377,,yes,no
+TRTC,G02,新店區公所,Xindian District Office,新北市,新店區,24.96744,121.5413,,yes,no
+TRTC,G03,七張,Qizhang,新北市,新店區,24.975036,121.543129,,yes,no
+TRTC,G04,大坪林,Dapinglin,新北市,新店區,24.98272,121.54134,,yes,no
+TRTC,G05,景美,Jingmei,臺北市,文山區,24.992824,121.540697,,yes,no
+TRTC,G06,萬隆,Wanlong,臺北市,文山區,25.001978,121.539008,,yes,no
+TRTC,G07,公館,Gongguan,臺北市,大安區,25.014781,121.534358,,yes,no
+TRTC,G08,台電大樓,Taipower Building,臺北市,大安區,25.020733,121.528143,,yes,no
+TRTC,G09,古亭,Guting,臺北市,中正區,25.026373,121.522868,,yes,no
+TRTC,G10,中正紀念堂,Chiang Kai-Shek Memorial Hall,臺北市,中正區,25.032767,121.518273,,yes,no
+TRTC,G11,小南門,Xiaonanmen,臺北市,中正區,25.03531,121.511097,,yes,no
+TRTC,G12,西門,Ximen,臺北市,中正區,25.042274,121.508511,,yes,no
+TRTC,G13,北門,Beimen,臺北市,大同區,25.049554,121.510184,,yes,no
+TRTC,G14,中山,Zhongshan,臺北市,中山區,25.052621,121.520364,,yes,no
+TRTC,G15,松江南京,Songjiang Nanjing,臺北市,中山區,25.052693,121.53285,,yes,no
+TRTC,G16,南京復興,Nanjing Fuxing,臺北市,松山區,25.052044,121.544303,,yes,no
+TRTC,G17,台北小巨蛋,Taipei Arena,臺北市,松山區,25.05152,121.552549,,yes,no
+TRTC,G18,南京三民,Nanjing Sanmin,臺北市,松山區,25.051588,121.56471,,yes,no
+TRTC,G19,松山,Songshan,臺北市,松山區,25.050118,121.577706,,yes,no
+TRTC,G03A,小碧潭,Xiaobitan,新北市,新店區,24.97188,121.53058,,yes,no
+TRTC,O01,南勢角,Nanshijiao,新北市,中和區,24.990065,121.509237,,yes,no
+TRTC,O02,景安,Jingan,新北市,中和區,24.99392,121.505114,,yes,no
+TRTC,O03,永安市場,Yongan Market,新北市,永和區,25.002895,121.511225,,yes,no
+TRTC,O04,頂溪,Dingxi,新北市,永和區,25.01343,121.515412,,yes,no
+TRTC,O05,古亭,Guting,臺北市,中正區,25.026373,121.522868,,yes,no
+TRTC,O06,東門,Dongmen,臺北市,大安區,25.033894,121.528766,,yes,no
+TRTC,O07,忠孝新生,Zhongxiao Xinsheng,臺北市,大安區,25.042383,121.532886,,yes,no
+TRTC,O08,松江南京,Songjiang Nanjing,臺北市,中山區,25.052693,121.53285,,yes,no
+TRTC,O09,行天宮,Xingtian Temple,臺北市,中山區,25.05924,121.53315,,yes,no
+TRTC,O10,中山國小,Zhongshan Elementary School,臺北市,中山區,25.062665,121.526609,,yes,no
+TRTC,O11,民權西路,Minquan W. Rd.,臺北市,中山區,25.06235,121.519585,,yes,no
+TRTC,O12,大橋頭,Daqiaotou,臺北市,大同區,25.06322,121.513003,,yes,no
+TRTC,O13,台北橋,Taipei Bridge,新北市,三重區,25.063075,121.500575,,yes,no
+TRTC,O14,菜寮,Cailiao,新北市,三重區,25.05987,121.491512,,yes,no
+TRTC,O15,三重,Sanchong,新北市,三重區,25.05571,121.48422,,yes,no
+TRTC,O16,先嗇宮,Xianse Temple,新北市,三重區,25.04632,121.47165,,yes,no
+TRTC,O17,頭前庄,Touqianzhuang,新北市,新莊區,25.039862,121.460479,,yes,no
+TRTC,O18,新莊,Xinzhuang,新北市,新莊區,25.03608,121.45218,,yes,no
+TRTC,O19,輔大,Fu Jen University,新北市,新莊區,25.03279,121.435735,,yes,no
+TRTC,O20,丹鳳,Danfeng,新北市,新莊區,25.029073,121.422422,,yes,no
+TRTC,O21,迴龍,Huilong,新北市,新莊區,25.022107,121.411757,,yes,no
+TRTC,O50,三重國小,Sanchong Elementary School,新北市,三重區,25.070275,121.49701,,yes,no
+TRTC,O51,三和國中,Sanhe Junior High School,新北市,三重區,25.076794,121.486455,,yes,no
+TRTC,O52,徐匯中學,St.lgnatius High School,新北市,蘆洲區,25.080485,121.479945,,yes,no
+TRTC,O53,三民高中,Sanmin Senior High School,新北市,蘆洲區,25.085425,121.473365,,yes,no
+TRTC,O54,蘆洲,Luzhou,新北市,蘆洲區,25.09152,121.46471,,yes,no
+TRTC,R01,廣慈/奉天宮,Guangci/Fengtian Temple,臺北市,信義區,25.037488,121.582475,,yes,no
+TRTC,R02,象山,Xiangshan,臺北市,信義區,25.032871,121.570029,,yes,no
+TRTC,R03,台北101/世貿,Taipei 101/World Trade Center,臺北市,信義區,25.032953,121.563401,,yes,no
+TRTC,R04,信義安和,Xinyi Anhe,臺北市,大安區,25.03331,121.55265,,yes,no
+TRTC,R05,大安,Daan,臺北市,大安區,25.033311,121.54237,,yes,no
+TRTC,R06,大安森林公園,Daan Park,臺北市,大安區,25.033225,121.536151,,yes,no
+TRTC,R07,東門,Dongmen,臺北市,大安區,25.033894,121.528766,,yes,no
+TRTC,R08,中正紀念堂,Chiang Kai-Shek Memorial Hall,臺北市,中正區,25.032767,121.518273,,yes,no
+TRTC,R09,台大醫院,NTU Hospital,臺北市,中正區,25.041399,121.51602,,yes,no
+TRTC,R10,台北車站,Taipei Main Station,臺北市,中正區,25.04631,121.517415,,yes,no
+TRTC,R11,中山,Zhongshan,臺北市,中山區,25.052621,121.520364,,yes,no
+TRTC,R12,雙連,Shuanglian,臺北市,中山區,25.057575,121.520685,,yes,no
+TRTC,R13,民權西路,Minquan W. Rd.,臺北市,中山區,25.06235,121.519585,,yes,no
+TRTC,R14,圓山,Yuanshan,臺北市,中山區,25.071409,121.520074,,yes,no
+TRTC,R15,劍潭,Jiantan,臺北市,士林區,25.084201,121.524955,,yes,no
+TRTC,R16,士林,Shilin,臺北市,士林區,25.093492,121.52623,,yes,no
+TRTC,R17,芝山,Zhishan,臺北市,士林區,25.102718,121.522546,,yes,no
+TRTC,R18,明德,Mingde,臺北市,北投區,25.109815,121.518785,,yes,no
+TRTC,R19,石牌,Shipai,臺北市,北投區,25.114455,121.515572,,yes,no
+TRTC,R20,唭哩岸,Qilian,臺北市,北投區,25.120852,121.506234,,yes,no
+TRTC,R21,奇岩,Qiyan,臺北市,北投區,25.12547,121.50114,,yes,no
+TRTC,R22,北投,Beitou,臺北市,北投區,25.131819,121.498648,,yes,no
+TRTC,R23,復興崗,Fuxinggang,臺北市,北投區,25.137474,121.485457,,yes,no
+TRTC,R24,忠義,Zhongyi,臺北市,北投區,25.131041,121.473293,,yes,no
+TRTC,R25,關渡,Guandu,臺北市,北投區,25.12563,121.4671,,yes,no
+TRTC,R26,竹圍,Zhuwei,新北市,淡水區,25.1369,121.45955,,yes,no
+TRTC,R27,紅樹林,Hongshulin,新北市,淡水區,25.15399,121.4588,,yes,no
+TRTC,R28,淡水,Tamsui,新北市,淡水區,25.167745,121.445805,,yes,no
+TRTC,R22A,新北投,Xinbeitou,臺北市,北投區,25.136931,121.502595,,yes,no
+NTMC,LB01,頂埔,Dingpu,新北市,土城區,24.959722,121.419444,,yes,no
+NTMC,LB02,媽祖田,Mazutian,新北市,土城區,24.953341,121.411872,,yes,no
+NTMC,LB03,長壽山,Changshoushan,新北市,三峽區,24.944376,121.402946,,yes,no
+NTMC,LB04,橫溪,Hengxi,新北市,三峽區,24.937182,121.390407,,yes,no
+NTMC,LB05,龍埔,Longpu,新北市,三峽區,24.939689,121.382542,,yes,no
+NTMC,LB06,三峽,Sanxia,新北市,三峽區,24.939323,121.376066,,yes,no
+NTMC,LB07,台北大學,National Taipei University,新北市,三峽區,24.93905,121.367073,,yes,no
+NTMC,LB08,鶯歌車站,Yingge Station,新北市,鶯歌區,24.953253,121.356482,,yes,no
+NTMC,LB09,陶瓷老街,Ceramics Old Street,新北市,鶯歌區,24.952578,121.349486,,yes,no
+NTMC,LB10,國華,Guohua,新北市,鶯歌區,24.955342,121.342194,,yes,no
+NTMC,LB11,永吉公園,Yongji Park,新北市,鶯歌區,24.960838,121.334432,,yes,no
+NTMC,LB12,鶯桃福德,Yingtao Fude,新北市,鶯歌區,24.966833,121.329972,,yes,no
+NTMC,Y07,大坪林,Dapinglin,新北市,新店區,24.98272,121.54134,,yes,no
+NTMC,Y08,十四張,Shisizhang,新北市,新店區,24.984333,121.527698,,yes,no
+NTMC,Y09,秀朗橋,Xiulang Bridge,新北市,中和區,24.990549,121.525051,,yes,no
+NTMC,Y10,景平,Jingping,新北市,中和區,24.992143,121.516386,,yes,no
+NTMC,Y11,景安,Jingan,新北市,中和區,24.99392,121.505114,,yes,no
+NTMC,Y12,中和,Zhonghe,新北市,中和區,25.002382,121.495978,,yes,no
+NTMC,Y13,橋和,Qiaohe,新北市,中和區,25.004413,121.490461,,yes,no
+NTMC,Y14,中原,Zhongyuan,新北市,中和區,25.00841,121.484159,,yes,no
+NTMC,Y15,板新,Banxin,新北市,板橋區,25.014436,121.472269,,yes,no
+NTMC,Y16,板橋,Banqiao,新北市,板橋區,25.015156,121.464825,,yes,no
+NTMC,Y17,新埔民生,Xinpu Minsheng,新北市,板橋區,25.026282,121.466831,,yes,no
+NTMC,Y18,頭前庄,Touqianzhuang,新北市,新莊區,25.039862,121.460479,,yes,no
+NTMC,Y19,幸福,Xingfu,新北市,新莊區,25.049984,121.45998,,yes,no
+NTMC,Y20,新北產業園區,New Taipei Industrial Park,新北市,新莊區,25.061548,121.459926,,yes,no
+TYMC,A1,台北車站,Taipei Main Station,臺北市,中正區,25.04869,121.51428,,yes,no
+TYMC,A2,三重站,Sanchong Station,新北市,三重區,25.0548,121.48273,,yes,no
+TYMC,A3,新北產業園區站,New Taipei Industrial Park Station,新北市,新莊區,25.06171,121.45918,,yes,no
+TYMC,A4,新莊副都心站,Xinzhuang Fuduxin Station,新北市,泰山區,25.05924,121.44561,,yes,no
+TYMC,A5,泰山站,Taishan Station,新北市,泰山區,25.05321,121.43943,,yes,no
+TYMC,A6,泰山貴和站,Taishan Guihe Station,新北市,泰山區,25.03321,121.42262,,yes,no
+TYMC,A7,體育大學站,National Taiwan Sport University Station,桃園市,龜山區,25.04124,121.38543,,yes,no
+TYMC,A8,長庚醫院站,Chang Gung Memorial Hospital Station,桃園市,龜山區,25.06053,121.37073,,yes,no
+TYMC,A9,林口站,Linkou Station,新北市,林口區,25.0658,121.36134,,yes,no
+TYMC,A10,山鼻站,Shanbi Station,桃園市,蘆竹區,25.0808,121.28476,,yes,no
+TYMC,A11,坑口站,Kengkou Station,桃園市,蘆竹區,25.08646,121.26637,,yes,no
+TYMC,A12,機場第一航廈站,Airport Terminal 1 Station,桃園市,大園區,25.0814,121.23783,,yes,no
+TYMC,A13,機場第二航廈站,Airport Terminal 2 Station,桃園市,大園區,25.07735,121.23213,,yes,no
+TYMC,A14a,機場旅館站,Airport Hotel Station,桃園市,大園區,25.07007,121.22142,,yes,no
+TYMC,A15,大園站,Dayuan Station,桃園市,大園區,25.05595,121.21048,,yes,no
+TYMC,A16,橫山站,Hengshan Station,桃園市,大園區,25.03665,121.21556,,yes,no
+TYMC,A17,領航站,Linghang Station,桃園市,大園區,25.02417,121.22095,,yes,no
+TYMC,A18,高鐵桃園站,Taoyuan HSR Station,桃園市,中壢區,25.01374,121.21406,,yes,no
+TYMC,A19,桃園體育園區站,Taoyuan Sports Park Station,桃園市,中壢區,25.00199,121.20349,,yes,no
+TYMC,A20,興南站,Xingnan Station,桃園市,中壢區,24.98025,121.21627,,yes,no
+TYMC,A21,環北站,Huanbei Station,桃園市,中壢區,24.96722,121.22114,,yes,no
+TYMC,A22,老街溪站,Laojie River Station,桃園市,中壢區,24.95823,121.21936,,yes,no
+TMRT,G0,北屯總站,Beitun Main Station,臺中市,北屯區,24.18913,120.70864,,yes,no
+TMRT,G3,舊社,Jiushe,臺中市,北屯區,24.18228,120.70729,,yes,no
+TMRT,G4,松竹,Songzhu,臺中市,北屯區,24.1808,120.70145,,yes,no
+TMRT,G5,四維國小,Sihwei Elementary School,臺中市,北屯區,24.17124,120.69329,,yes,no
+TMRT,G6,文心崇德,Wenxin Chongde,臺中市,北屯區,24.17219,120.68486,,yes,no
+TMRT,G7,文心中清,Wenxin Zhongqing,臺中市,北區,24.17368,120.67059,,yes,no
+TMRT,G8,文華高中,Wenhua Senior High School,臺中市,西屯區,24.17141,120.66045,,yes,no
+TMRT,G8a,文心櫻花,Wenxin Yinghua,臺中市,西屯區,24.16763,120.65367,,yes,no
+TMRT,G9,市政府,Taichung City Hall,臺中市,西屯區,24.16199,120.64903,,yes,no
+TMRT,G10,水安宮,Shui-an Temple,臺中市,南屯區,24.15311,120.64668,,yes,no
+TMRT,G10a,文心森林公園,Wenxin Forest Park,臺中市,南屯區,24.1454,120.6466,,yes,no
+TMRT,G11,南屯,Nantun,臺中市,南屯區,24.1405,120.6466,,yes,no
+TMRT,G12,豐樂公園,Feng-le Park,臺中市,南屯區,24.1326,120.64635,,yes,no
+TMRT,G13,大慶,Daqing,臺中市,南區,24.1191,120.6476,,yes,no
+TMRT,G14,九張犁,Jiuzhangli,臺中市,烏日區,24.1145,120.6401,,yes,no
+TMRT,G15,九德,Jiude,臺中市,烏日區,24.11104,120.63448,,yes,no
+TMRT,G16,烏日,Wuri,臺中市,烏日區,24.1089,120.6249,,yes,no
+TMRT,G17,高鐵臺中站,HSR Taichung Station,臺中市,烏日區,24.11011,120.61405,,yes,no
+KRTC,O1,哈瑪星,Hamasen,高雄市,鼓山區,22.621492,120.274508,,yes,no
+KRTC,O2,鹽埕埔,Yanchengpu,高雄市,鹽埕區,22.623501,120.283777,,yes,no
+KRTC,O4,前金,Cianjin,高雄市,前金區,22.628933,120.294766,,yes,no
+KRTC,O5,美麗島,Formosa Boulevard,高雄市,新興區,22.631278,120.303254,,yes,no
+KRTC,O6,信義國小,Sinyi Elementary School,高雄市,新興區,22.630675,120.311391,,yes,no
+KRTC,O7,文化中心,Cultural Center,高雄市,苓雅區,22.630224,120.317632,,yes,no
+KRTC,O8,五塊厝,Wukuaicuo,高雄市,苓雅區,22.629413,120.327731,,yes,no
+KRTC,O9,苓雅運動園區,Lingya Sports Park,高雄市,苓雅區,22.6272,120.334651,,yes,no
+KRTC,O10,衛武營,Weiwuying,高雄市,苓雅區,22.625055,120.341045,,yes,no
+KRTC,O11,鳳山西站,Fongshan West,高雄市,鳳山區,22.625273,120.348118,,yes,no
+KRTC,O12,鳳山,Fongshan,高雄市,鳳山區,22.625953,120.355166,,yes,no
+KRTC,O13,大東,Dadong,高雄市,鳳山區,22.625178,120.363497,,yes,no
+KRTC,O14,鳳山國中,Fongshan Junior High School,高雄市,鳳山區,22.62466,120.371331,,yes,no
+KRTC,OT1,大寮,Daliao,高雄市,大寮區,22.622122,120.390528,,yes,no
+KRTC,R3,小港,Siaogang,高雄市,小港區,22.56478,120.353808,,yes,no
+KRTC,R4,高雄國際機場,Kaohsiung International Airport,高雄市,小港區,22.570166,120.341772,,yes,no
+KRTC,R4A,草衙,Caoya,高雄市,前鎮區,22.580354,120.328569,,yes,no
+KRTC,R5,前鎮高中,Cianjhen Senior High School,高雄市,前鎮區,22.588482,120.321686,,yes,no
+KRTC,R6,凱旋,Kaisyuan,高雄市,前鎮區,22.596764,120.315119,,yes,no
+KRTC,R7,獅甲,Shihjia,高雄市,前鎮區,22.606047,120.308079,,yes,no
+KRTC,R8,三多商圈,Sanduo Shopping District,高雄市,苓雅區,22.61398,120.304588,,yes,no
+KRTC,R9,中央公園,Central Park,高雄市,新興區,22.624839,120.301212,,yes,no
+KRTC,R10,美麗島,Formosa Boulevard,高雄市,新興區,22.631393,120.301994,,yes,no
+KRTC,R11,高雄車站,Kaohsiung Main Station,高雄市,三民區,22.639694,120.302703,,yes,no
+KRTC,R12,後驛,Houyi,高雄市,三民區,22.648495,120.303413,,yes,no
+KRTC,R13,凹子底,Aozihdi,高雄市,左營區,22.657268,120.303239,,yes,no
+KRTC,R14,巨蛋,Kaohsiung Arena,高雄市,左營區,22.666158,120.30336,,yes,no
+KRTC,R15,生態園區,Ecological District,高雄市,左營區,22.676686,120.306619,,yes,no
+KRTC,R16,左營,Zuoying,高雄市,左營區,22.688376,120.308887,,yes,no
+KRTC,R17,世運,World Game,高雄市,楠梓區,22.701841,120.302531,,yes,no
+KRTC,R18,油廠國小,Oil Refinery Elementary School,高雄市,楠梓區,22.708872,120.302323,,yes,no
+KRTC,R19,楠梓科技園區,Nanzih Technology Industrial Park,高雄市,楠梓區,22.718651,120.307242,,yes,no
+KRTC,R20,後勁,Houjing,高雄市,楠梓區,22.722324,120.31637,,yes,no
+KRTC,R21,都會公園,Metropolitan Park,高雄市,楠梓區,22.729529,120.321014,,yes,no
+KRTC,R22,青埔,Cingpu,高雄市,橋頭區,22.744345,120.317795,,yes,no
+KRTC,R22A,橋頭糖廠,Ciaotou Sugar Refinery,高雄市,橋頭區,22.75316,120.314698,,yes,no
+KRTC,R23,橋頭火車站,Ciaotou Station,高雄市,橋頭區,22.760249,120.310976,,yes,no
+KRTC,R24,岡山高醫,Kaohsiung Medical University Gangshan Hospital,高雄市,岡山區,22.780642,120.30188,,yes,no
+KRTC,RK1,岡山車站,Gangshan Station,高雄市,岡山區,22.79245,120.29923,,yes,no
+KLRT,C1,籬仔內,Lizihnei,高雄市,前鎮區,22.604625,120.324651,,yes,no
+KLRT,C2,凱旋瑞田,Kaisyuan Rueitian,高雄市,前鎮區,22.599533,120.319799,,yes,no
+KLRT,C3,前鎮之星,Cianjhen Star,高雄市,前鎮區,22.595503,120.315368,,yes,no
+KLRT,C4,凱旋中華,Kaisyuan Jhonghua,高雄市,前鎮區,22.593656,120.310517,,yes,no
+KLRT,C5,夢時代,Dream Mall,高雄市,前鎮區,22.594886,120.305004,,yes,no
+KLRT,C6,經貿園區,Commerce and Trade Park,高雄市,前鎮區,22.600961,120.30266,,yes,no
+KLRT,C7,軟體園區,Software Technology Park,高雄市,前鎮區,22.605684,120.300832,,yes,no
+KLRT,C8,高雄展覽館,Kaohsiung Exhibition Center,高雄市,苓雅區,22.610133,120.298022,,yes,no
+KLRT,C9,旅運中心,Cruise Terminal,高雄市,苓雅區,22.611587,120.293424,,yes,no
+KLRT,C10,光榮碼頭,Glory Pier,高雄市,苓雅區,22.616805,120.293234,,yes,no
+KLRT,C11,真愛碼頭,Love Pier,高雄市,鹽埕區,22.619315,120.289466,,yes,no
+KLRT,C12,駁二大義,Dayi Pier-2,高雄市,鹽埕區,22.618562,120.284204,,yes,no
+KLRT,C13,駁二蓬萊,Penglai Pier-2,高雄市,鹽埕區,22.6205,120.279923,,yes,no
+KLRT,C14,哈瑪星,Hamasen,高雄市,鼓山區,22.621617,120.275849,,yes,no
+KLRT,C15,壽山公園站,Shoushan Park,高雄市,鼓山區,22.626541,120.278601,,yes,no
+KLRT,C16,文武聖殿站,Wenwu Temple,高雄市,鼓山區,22.62959,120.2807,,yes,no
+KLRT,C17,鼓山區公所站,Gushan District Office,高雄市,鼓山區,22.635988,120.282567,,yes,no
+KLRT,C18,鼓山,Gushan,高雄市,鼓山區,22.642037,120.281067,,yes,no
+KLRT,C19,馬卡道,Makadao,高雄市,鼓山區,22.647089,120.281415,,yes,no
+KLRT,C20,臺鐵美術館,TRA Museum of Fine Arts,高雄市,鼓山區,22.652074,120.281669,,yes,no
+KLRT,C21A,內惟藝術中心,Neiwei Arts Center,高雄市,鼓山區,22.65497,120.282868,,yes,no
+KLRT,C21,美術館,Kaohsiung Museum of Fine Arts,高雄市,鼓山區,22.655026,120.287437,,yes,no
+KLRT,C22,聯合醫院,Kaohsiung Municipal United Hospital,高雄市,鼓山區,22.654827,120.290918,,yes,no
+KLRT,C23,龍華國小,Longhua Elementary School,高雄市,鼓山區,22.654493,120.295042,,yes,no
+KLRT,C24,愛河之心,Heart of Love River,高雄市,鼓山區,22.65604,120.30282,,yes,no
+KLRT,C25,新上國小,Sinshang Elementary School,高雄市,左營區,22.6567,120.3083,,yes,no
+KLRT,C26,大順民族,Dashun Minzu,高雄市,三民區,22.6556,120.3149,,yes,no
+KLRT,C27,灣仔內(大順鼎山),Wanzihnei(Dashun Dingshan),高雄市,三民區,22.6538,120.3185,,yes,no
+KLRT,C28,高雄高工,Kaohsiung Industrial High School,高雄市,三民區,22.64996,120.32385,,yes,no
+KLRT,C29,樹德家商,Shu-Te Home-Economics & Commercial High School,高雄市,三民區,22.6442,120.3262,,yes,no
+KLRT,C30,科工館,Science and Technology Museum,高雄市,三民區,22.6375,120.3274,,yes,no
+KLRT,C31,聖功醫院,St.Joseph Hospital,高雄市,苓雅區,22.633278,120.325819,,yes,no
+KLRT,C32,凱旋公園站,Kaisyuan Park,高雄市,苓雅區,22.629433,120.322785,,yes,no
+KLRT,C33,衛生局站,Department of Health,高雄市,苓雅區,22.6252,120.3237,,yes,no
+KLRT,C34,五權國小站,Wucyuan Elementary School,高雄市,苓雅區,22.62121,120.3252,,yes,no
+KLRT,C35,凱旋武昌站,Kaisyuan Wuchang,高雄市,苓雅區,22.61693,120.3269,,yes,no
+KLRT,C36,凱旋二聖站,Kaisyuan Ersheng,高雄市,鳳山區,22.61253,120.3272,,yes,no
+KLRT,C37,輕軌機廠站,LRT Depot,高雄市,前鎮區,22.6085,120.3261,,yes,no
+NTDLRT,V01,紅樹林,Hongshulin,新北市,淡水區,25.155597,121.458851,,yes,no
+NTDLRT,V02,竿蓁林,Ganzhenlin,新北市,淡水區,25.162415,121.456232,,yes,no
+NTDLRT,V03,淡金鄧公,Danjin Denggong,新北市,淡水區,25.169363,121.460813,,yes,no
+NTDLRT,V04,淡江大學,Tamkang University,新北市,淡水區,25.176959,121.456082,,yes,no
+NTDLRT,V05,淡金北新,Danjin Beixin,新北市,淡水區,25.181131,121.452366,,yes,no
+NTDLRT,V06,新市一路,Xinshi 1st Rd.,新北市,淡水區,25.183817,121.448258,,yes,no
+NTDLRT,V07,淡水行政中心,Tamsui District Office,新北市,淡水區,25.189017,121.444482,,yes,no
+NTDLRT,V08,濱海義山,Binhai Yishan,新北市,淡水區,25.18977,121.43738,,yes,no
+NTDLRT,V09,濱海沙崙,Binhai Shalun,新北市,淡水區,25.190501,121.431589,,yes,no
+NTDLRT,V10,淡海新市鎮,Danhai New Town,新北市,淡水區,25.195691,121.432471,,yes,no
+NTDLRT,V11,崁頂,Kanding,新北市,淡水區,25.200994,121.434651,,yes,no
+NTDLRT,V28,台北海洋大學,Taipei University of Marine Technology,新北市,淡水區,25.191141,121.426365,,yes,no
+NTDLRT,V27,沙崙,Shalun,新北市,淡水區,25.187536,121.417331,,yes,no
+NTDLRT,V26,淡水漁人碼頭,Tamsui Fisherman's Wharf,新北市,淡水區,25.182005,121.418605,,yes,no
+NTALRT,K01,雙城,Shuangcheng,新北市,新店區,24.946321,121.489645,,yes,no
+NTALRT,K02,玫瑰中國城,Rose China Town,新北市,新店區,24.95076,121.493861,,yes,no
+NTALRT,K03,台北小城,Taipei Xiaocheng,新北市,新店區,24.954472,121.504674,,yes,no
+NTALRT,K04,耕莘安康院區,Cardinal Tien Hospital An Kang Branch,新北市,新店區,24.954463,121.504803,,yes,no
+NTALRT,K05,景文科大,Jinwen University of Science and Technology,新北市,新店區,24.955505,121.510387,,yes,no
+NTALRT,K06,安康,Ankang,新北市,新店區,24.965213,121.51729,,yes,no
+NTALRT,K07,陽光運動公園,Sunshine Sports Park,新北市,新店區,24.972351,121.519509,,yes,no
+NTALRT,K08,新和國小,Xinhe Elementary School,新北市,新店區,24.983483,121.518444,,yes,no
+NTALRT,K09,十四張,Shisizhang,新北市,新店區,24.984328,121.527247,,yes,no
+TRTCMG,MK01,動物園站,Taipei Zoo Station,臺北市,文山區,24.996095,121.576313,,yes,no
+TRTCMG,MK02,動物園南站,Taipei Zoo South Station,臺北市,文山區,24.990233,121.587404,,yes,no
+TRTCMG,MK03,指南宮站,Zhinan Temple Station,臺北市,文山區,24.979004,121.589748,,yes,no
+TRTCMG,MK04,貓空站,Maokong Station,臺北市,文山區,24.968727,121.58826,,yes,no
