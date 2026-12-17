@@ -48,8 +48,14 @@ Check here first when you start a session on this project.
 - **The sample photos are stock images.** They're free Unsplash photos that show real batik, chosen and checked by eye on 2026-09-30 (the old Pexels URLs were unrelated photos plus one dead link). The owner's real product photos should replace them. If you ever pick other stock photos, avoid `plus.unsplash.com`, which needs a paid Unsplash+ licence.
 - **Deploying.** Set `BASE_URL` to the real domain (it drives canonical and Open Graph URLs, `robots.txt` and the sitemap), and switch `.htaccess`'s `ErrorDocument 404` to `/404.php` at the domain root.
 - **Logout is a GET link** (`admin/logout.php`, linked twice on every admin page). That's a low-risk logout CSRF, left alone on purpose. Fixing it means a small POST form with a CSRF check on every admin page.
-- **The regression script is `prambanan_batik_checks.sh` in the project folder** (moved in from `C:\CSIE\` on 2026-12-07). It runs 74 checks: every page, preview mode, every admin message and lockout pruning. Run instructions are in its header, and it finds the project from its own location. It holds no secrets because it reads them from `.env`, and the owner committed it on 2026-12-08 (`b0cf3fb`). Don't upload it to the host: `.htaccess` doesn't block `.sh` files. It passed 74 of 74 on the new laptop on 2026-12-08 and again on 2026-12-11, both times with an empty strict log. Run it after any change. Some checks match exact page wording, so update them when the copy changes.
-- **Optional ideas the owner was offered (not requested yet):** product structured data (JSON-LD) for Google rich results, category pages in `sitemap.php`, and uploading product photos to the server instead of pasting URLs.
+- **The regression script is `prambanan_batik_checks.sh` in the project folder** (moved in from `C:\CSIE\` on 2026-12-07). It runs 90 checks (74 before 2026-12-17): every page, preview mode, every admin message, the 2026-12-17 fixes and lockout pruning. Run instructions are in its header, and it finds the project from its own location. It holds no secrets because it reads them from `.env`, and the owner committed it on 2026-12-08 (`b0cf3fb`). Don't upload it to the host (`.htaccess` blocks `.sh` files since 2026-12-17, but the host may ignore `.htaccess`). It passed 74 of 74 on the new laptop on 2026-12-08 and again on 2026-12-11, both times with an empty strict log. Run it after any change. Some checks match exact page wording, so update them when the copy changes.
+- **Optional ideas the owner was offered (not requested yet):** category pages in `sitemap.php`, and uploading product photos to the server instead of pasting URLs.
+
+**2026-12-17 fix pass (README v2.13.0), in the working tree, not committed yet.** Every bug was reproduced first, with MariaDB in strict mode. The 90-check script passes in strict and in XAMPP's default mode with no PHP warnings, and the public and admin pages pass a browser check at 375 and 1280px. The dev database was restored from a dump afterwards. No schema change and no new env var. Admins who are signed in during the deploy have to sign in again once. Things to keep:
+- **Prices go through `is_valid_price()`** (form and import). `350.000` passes `is_numeric()` and `<input type="number">`, and means Rp 350 to PHP and MySQL.
+- **The database connection uses PHP's time zone** (`SET time_zone` in `db_connect.php`). `TIMESTAMP` columns are read with `strtotime()`, so the two must agree.
+- **Database down means 503** (`send_unavailable_status()`), an empty catalog stays 200. See Preview mode.
+- **Don't intercept `#` links in JS.** `initSmoothScroll()` did, and broke the skip link: `preventDefault()` also cancels the focus move. The CSS `scroll-behavior` covers smooth scrolling.
 
 History: the 2026-09-30 bug-fix pass (README v2.10.0) is committed. It was tested against a real local database with a 67-check scripted run of every admin and public flow, a database-down run, an empty-catalog run and browser checks. The 2026-10-15 writing pass (README v2.11.0) is committed too. The 2026-10-20 design pass (README v2.12.0, see Design rules) is committed too (`bfbef64`). It was checked with a contrast audit of every page, keyboard and phone-width runs in the browser, and the 74-check script from the writing pass. The 2026-10-24 small fixes (README v2.12.1: no false "Product deleted.", length checks on the product, category and review forms and the CSV import) are committed too (`9a71e2a`). They passed the 74-check script plus 28 targeted checks against the local database, with no PHP warnings on the strict server.
 
@@ -120,6 +126,12 @@ A category with no products is **not** preview mode: `products.php` shows an `.e
 
 `product.php` with an unknown `id` `require`s `404.php` and exits, so the status is a real 404. The exception is preview mode, where sample ids 1 to 8 resolve to sample products, because the preview cards link to them.
 
+**Status codes.** When the database is down, `index.php`, `products.php`, `product.php` and `sitemap.php` call `send_unavailable_status()` (503 plus `Retry-After`), so search engines keep the real pages instead of indexing samples. `product.php` sets `$db_failed`, and for an id with no sample `404.php` shows "We can't load this page right now" with a 503. An empty catalog is a normal 200.
+
+### Structured data
+
+`product.php` prints a schema.org `Product` (name, description, photos, price in IDR, and the rating when there are reviews) as JSON-LD. It's skipped in preview mode, because sample prices and ratings aren't real. Keep the `JSON_HEX_TAG` flag: it stops a product name from closing the `<script>` tag.
+
 ### Titles and descriptions: `$page_title` and `$meta_description`
 
 Every public page sets `$page_title` and `$meta_description` **before** `include header.php`, which prints them as `<title>{title} - Prambanan Batik</title>` and `<meta name="description">`. Without `$meta_description`, `header.php` falls back to `DEFAULT_META_DESCRIPTION` (`config.php`). Real content pages should always set their own.
@@ -147,7 +159,7 @@ Every public page sets `$page_title` and `$meta_description` **before** `include
 
 Render product images with `product_image_url($url)`, which returns the local `assets/images/product-placeholder.svg` when the URL is empty, and add `data-fallback="<?php echo SITE_PATH; ?>/assets/images/product-placeholder.svg"`. If the external URL fails to load, `initImageLoading()` in `main.js` swaps to `data-fallback` once, so a dead image host shows the placeholder instead of a broken-image icon.
 
-The first image by `ORDER BY sort_order, id` is the product's main photo, and the detail page uses its `alt_text` when set.
+The first image by `ORDER BY sort_order, id` is the product's main photo, and the detail page uses its `alt_text` when set. When there are more, all of them show as thumbnails (`.product-thumbs`). They're plain links to the photo, and `initProductThumbs()` swaps the main photo instead. Photo URLs must be `https://` (`is_valid_image_url()`), because the CSP's `img-src` blocks `http://`.
 
 ### Favicon set: `assets/favicon/`
 
@@ -222,7 +234,7 @@ requireAdminLogin($pdo);
 ```
 
 - `requireDatabase($pdo)` shows a small 503 "can't reach the database" page and exits when `$pdo` is null. Admin pages call `$pdo->prepare()` unguarded, and on PHP 8 that throws an uncaught `Error`, not an `Exception`. `login.php` calls it too.
-- `requireAdminLogin($pdo)` redirects to `BASE_URL . '/admin/login.php'` when the session isn't valid. Given `$pdo`, it also checks that `admin_users` still has the signed-in id and refreshes the email, so a deleted admin is signed out on their next request.
+- `requireAdminLogin($pdo)` redirects to `BASE_URL . '/admin/login.php'` when the session isn't valid. Given `$pdo`, it also checks that `admin_users` still has the signed-in id and refreshes the email, so a deleted admin is signed out on their next request. It also compares the session's `admin_password_mark` (a hash of the stored password hash, set at login) with the account, so a password change ends every older session. `admins.php` updates the mark when you change your own password, so you stay signed in there.
 
 The session lives under the name `product_hub_session` with a **30-minute idle timeout**, refreshed on each signed-in request by `isAdminLoggedIn()`. On timeout, `isAdminLoggedIn()` unsets the admin keys and regenerates the session id instead of calling `session_destroy()`. Destroying the session dropped the CSRF token that `login.php` generates right afterwards, so the first login after a timeout always failed.
 
@@ -259,24 +271,24 @@ When an edit **moves a review to another product**, recalculate both the new and
 |------|---------|
 | `config.php` | Loads `.env` into `$_ENV`, defines `config_env()`, then every constant (`BASE_URL`, `SITE_PATH`, `DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD`, `ITEMS_PER_PAGE`, `SESSION_TIMEOUT`, `SITE_TAGLINE`, `DEFAULT_META_DESCRIPTION`, `CONTACT_EMAIL` and so on). Order: real env var, then `.env`, then the default. `DB_PASSWORD` defaults to `''`. |
 | `db_connect.php` | Creates and returns a PDO connection (the DSN includes `port=DB_PORT`), or `null` on failure. |
-| `functions.php` | Helpers: `escape()` (null-safe), `slugify()`, `format_currency()`, `get_pagination()`, `is_preview_mode()`, `truncate_text()` (multibyte-safe), `review_count_label()` ("1 review"/"2 reviews"), `get_star_rating()` (labelled star image, see Design rules), `asset_url()`, `absolute_url()`, `product_image_url()`, `post_string()`, `get_sample_batik_products()` and more. |
+| `functions.php` | Helpers: `escape()` (null-safe), `slugify()`, `format_currency()`, `get_pagination()`, `is_preview_mode()`, `truncate_text()` (multibyte-safe), `review_count_label()` ("1 review"/"2 reviews"), `get_star_rating()` (labelled star image, see Design rules), `asset_url()`, `absolute_url()`, `product_image_url()`, `post_string()`, `is_valid_price()`, `is_valid_image_url()`, `is_valid_buy_link()`, `send_unavailable_status()`, `get_sample_batik_products()` and more. |
 | `header.php` / `footer.php` | Shared page chrome. `header.php` prints the title, description, canonical, Open Graph and Twitter tags and the preview banner; `footer.php` loads `main.js`. |
 | `robots.php` | Builds `robots.txt` (served through an `.htaccess` rewrite) from `SITE_PATH` and `BASE_URL`. |
 | `assets/images/` | `og-image.png` and `og-image-source.html` (social preview), `product-placeholder.svg` (missing or dead product photo). |
-| `assets/js/main.js` | Shared JS: scroll reveal, sticky header, avatar initials, the category filter's auto-submit, the loading feedback (`initImageLoading`, `initFormLoadingStates`, `initNavProgressBar`) and `initAdminNav` (scrolls the current admin link into view on phones). Public pages load it through `footer.php`, and every `admin/*.php` page loads it directly. |
+| `assets/js/main.js` | Shared JS: scroll reveal, sticky header, avatar initials, the category filter's auto-submit, the product thumbnails (`initProductThumbs`), the loading feedback (`initImageLoading`, `initFormLoadingStates`, `initNavProgressBar`) and `initAdminNav` (scrolls the current admin link into view on phones). Public pages load it through `footer.php`, and every `admin/*.php` page loads it directly. |
 | `go.php` | Checks that the store URL starts with `http(s)://`, logs the click to `outbound_clicks`, then redirects. |
 | `sitemap.php` | Builds the XML sitemap from the database; still works when `$pdo` is null. |
 | `404.php` | Not-found page, styled like the rest of the site, sending a real 404 via `http_response_code(404)`. `.htaccess` uses it as `ErrorDocument 404`. |
 | `terms.php` / `privacy.php` | Legal pages (see Legal pages). |
 | `admin/auth.php` | Sessions (`loginAdmin`, `requireAdminLogin($pdo)`, `requireDatabase($pdo)`, `logoutAdmin`, `isAdminLoggedIn`), CSRF helpers (`generateCsrfToken`, `validateCsrfToken`) and the login lockout (`isLoginRateLimited`, `recordFailedLoginAttempt`, `clearLoginAttempts`). |
 | `admin/admins.php` | Add and delete admins and change passwords. You can't delete yourself or the last admin. Passwords must be 8 to 72 bytes (bcrypt ignores anything past 72). The delete `confirm()` message goes through `json_encode` and then `htmlspecialchars`; `htmlspecialchars` alone inside a JS string was an XSS with an email containing `'`. |
-| `admin/import_products.php` | CSV import, matching on SKU, one transaction per row. It strips a UTF-8 BOM and lower-cases headers, skips and reports rows whose column count doesn't match the header (`array_combine` used to crash), rejects `350.000`-style prices, unknown `category_id`s and SKUs or names over 255 characters, gives duplicate names unique slugs with `uniqueProductSlug()` (the base slug is cut to 240 characters so a `-2` suffix fits), and doesn't re-add an `image_url` the product already has. `fgetcsv` has no line-length limit. CSRF-protected. |
+| `admin/import_products.php` | CSV import, matching on SKU, one transaction per row. `openCsv()` turns the file into clean UTF-8 (Excel's plain CSV is Windows-1252) and picks the separator from the header row (comma, semicolon or tab). `fgetcsv` gets an empty escape character, because the default backslash made a cell ending in `\` swallow the next row. It lower-cases headers, skips and reports rows whose column count doesn't match the header (`array_combine` used to crash), rejects `350.000`-style prices, unknown `category_id`s and SKUs or names over 255 characters, gives duplicate names unique slugs with `uniqueProductSlug()` (the base slug is cut to 240 characters so a `-2` suffix fits), and doesn't re-add an `image_url` the product already has. `fgetcsv` has no line-length limit. CSRF-protected. |
 | `admin/product_edit.php` | Add or edit a product. Submitted values live in `$form`, so the form keeps what you typed after an error. A blank slug becomes the slugified name. Price range, category, lengths (name, SKU and slug 255 characters, buy links 500) and duplicate SKU or slug are checked first, each with its own message. A new product redirects to `?id=<new>&created=1`. |
 | `admin/products.php` | Product list and delete. A delete that removes no row says "We couldn't find that product. It may already be deleted." instead of a false success. |
 | `admin/categories.php` | Add, edit (`?edit=<id>`) and delete categories. Slugs go through `slugify()` (blank means "from the name"). `categoryLengthError()` checks name and slug (255 characters) and description (`TEXT`, 65,535 bytes). A delete says how many products lost their category; the foreign key sets them to NULL, and public pages hide the empty category tag and breadcrumb. |
 | `admin/review_edit.php` | Add or edit a review. Recalculates `rating_avg`/`rating_count` on save, for both products when a review moves. Checks the reviewer's email (255 characters at most) and that the product exists. |
 | `admin/reviews.php` | Review list and delete; recalculates `rating_avg`/`rating_count` after a delete. |
-| `admin/product_images.php` | A product's photo URLs (must start with `http(s)://`, 500 characters at most). Deletes are limited to `WHERE id = ? AND product_id = ?`. Updates `products.updated_at` so the sitemap's `lastmod` follows. |
+| `admin/product_images.php` | A product's photo URLs (must start with `https://`, 500 characters at most). Deletes are limited to `WHERE id = ? AND product_id = ?`. Updates `products.updated_at` so the sitemap's `lastmod` follows. |
 
 ### Database notes
 
@@ -301,7 +313,7 @@ When an edit **moves a review to another product**, recalculate both the new and
 - Pass all output through `escape()` (`htmlspecialchars`, ENT_QUOTES, UTF-8).
 - Every admin POST handler calls `validateCsrfToken()` first.
 - Check any redirect target that comes from the database or user input (for example `preg_match('/^https?:\/\//')`) before sending a `Location:` header.
-- Check image and file URLs that admins submit with `preg_match('/^https?:\/\//')` before saving them.
+- Check image URLs that admins submit with `is_valid_image_url()` and buy links with `is_valid_buy_link()` before saving them.
 - File uploads: check the `finfo` MIME type and an extension allow-list with `is_valid_image_upload()`.
 - A new admin page:
   - starts with the standard include block (config, functions, db_connect, auth, then `requireDatabase($pdo); requireAdminLogin($pdo);`; see Admin authentication);

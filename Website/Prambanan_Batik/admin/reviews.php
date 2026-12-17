@@ -31,13 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $deletedProductId = $prodStmt->fetchColumn();
 
                     if ($deletedProductId === false) {
-                        throw new RuntimeException('Review not found');
-                    }
+                        $error = 'We couldn\'t find that review. It may already be deleted.';
+                    } else {
+                        // Together, so a failure can't leave the product's rating out of step.
+                        $pdo->beginTransaction();
+                        $stmt = $pdo->prepare('DELETE FROM reviews WHERE id = ?');
+                        $stmt->execute([$id]);
 
-                    $stmt = $pdo->prepare('DELETE FROM reviews WHERE id = ?');
-                    $stmt->execute([$id]);
-
-                    if ($deletedProductId) {
                         $ratingStmt = $pdo->prepare('
                             UPDATE products SET
                                 rating_avg   = COALESCE((SELECT AVG(r.rating) FROM reviews r WHERE r.product_id = products.id), 0),
@@ -45,10 +45,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             WHERE id = ?
                         ');
                         $ratingStmt->execute([$deletedProductId]);
+                        $pdo->commit();
+                        $message = 'Review deleted.';
                     }
-
-                    $message = 'Review deleted.';
                 } catch (Exception $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
                     error_log('Failed to delete review: ' . $e->getMessage());
                     $error = 'We couldn\'t delete the review. Try again.';
                 }
@@ -128,7 +131,7 @@ $reviews = $stmt->fetchAll();
                                         <div class="review-meta">
                                             <div class="meta-item">
                                                 <span class="rating-badge"><?php echo htmlspecialchars($review['rating']); ?></span>
-                                                <span>stars</span>
+                                                <span><?php echo (int)$review['rating'] === 1 ? 'star' : 'stars'; ?></span>
                                             </div>
                                             <div class="meta-item">
                                                 <span class="reviewer-name"><?php echo htmlspecialchars($review['reviewer_name'] ?? 'Anonymous'); ?></span>

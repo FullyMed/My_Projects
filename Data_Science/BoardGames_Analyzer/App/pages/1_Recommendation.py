@@ -63,10 +63,30 @@ engine = load_engine()
 
 
 # Helpers
-def parse_csv_input(text: str):
-    if not text or not text.strip():
-        return []
-    return [x.strip() for x in text.split(",") if x.strip()]
+def remembered_text_input(key, label, placeholder):
+    """A text input that keeps its text when the visitor opens another page and comes back.
+
+    Streamlit forgets a widget's value once its page is left, so the text is also kept under
+    `key`. Don't pass value= instead: a changing value= makes Streamlit build a new widget,
+    which threw away every second edit.
+    """
+    widget_key = f"{key}_widget"
+    if widget_key not in st.session_state:
+        st.session_state[widget_key] = st.session_state[key]
+    text = st.text_input(label, key=widget_key, placeholder=placeholder, max_chars=INPUT_MAX_CHARS)
+    st.session_state[key] = text
+    return text
+
+
+def read_traits(text, col):
+    """Typed text -> BGG terms. Anything BGG doesn't have goes into unknown_terms."""
+    found, unknown = engine.resolve_traits(engine.split_traits(text, col), col)
+    unknown_terms.extend((term, engine.suggest_trait(term, col)) for term in unknown)
+    return found
+
+
+def list_unknown(pairs):
+    return ", ".join(f'"{typed}" (did you mean "{close}"?)' if close else f'"{typed}"' for typed, close in pairs)
 
 
 def shorten_reason(text, limit=200):
@@ -90,7 +110,8 @@ def describe_seed_matches(titles):
 
 
 # Session state defaults
-for key in ["title_input", "category_input", "mechanic_input", "family_input", "publisher_input"]:
+INPUT_KEYS = ["title_input", "category_input", "mechanic_input", "family_input", "publisher_input"]
+for key in INPUT_KEYS:
     if key not in st.session_state:
         st.session_state[key] = ""
 
@@ -116,67 +137,31 @@ st.markdown(
 ex_col, caption_col = st.columns([1, 3], vertical_alignment="center")
 with ex_col:
     if st.button("Try an example", key="try_example"):
-        st.session_state["title_input"] = "Splendor, Azul"
-        st.session_state["category_input"] = "Strategy, Family"
-        st.session_state["mechanic_input"] = ""
-        st.session_state["family_input"] = ""
-        st.session_state["publisher_input"] = ""
+        example = {"title_input": "Splendor, Azul", "category_input": "Strategy, Family"}
+        for key in INPUT_KEYS:
+            st.session_state[key] = st.session_state[f"{key}_widget"] = example.get(key, "")
 with caption_col:
     st.caption("Fills in Splendor and Azul with Strategy and Family so you can see how it works.")
 
 # Input fields
 col1, col2 = st.columns(2)
 with col1:
-    title_input = st.text_input(
-        "Games you like",
-        value=st.session_state["title_input"],
-        placeholder="e.g. Splendor, Azul",
-        max_chars=INPUT_MAX_CHARS,
-    )
-    st.session_state["title_input"] = title_input
-
+    title_input = remembered_text_input("title_input", "Games you like", "e.g. Splendor, Azul")
 with col2:
-    category_input = st.text_input(
-        "Categories",
-        value=st.session_state["category_input"],
-        placeholder="e.g. Strategy, Family, Horror",
-        max_chars=INPUT_MAX_CHARS,
-    )
-    st.session_state["category_input"] = category_input
+    category_input = remembered_text_input("category_input", "Categories", "e.g. Strategy, Family, Horror")
 
 col3, col4 = st.columns(2)
 with col3:
-    mechanic_input = st.text_input(
-        "Mechanics",
-        value=st.session_state["mechanic_input"],
-        placeholder="e.g. Cooperative Game, Tile Placement",
-        max_chars=INPUT_MAX_CHARS,
-    )
-    st.session_state["mechanic_input"] = mechanic_input
-
+    mechanic_input = remembered_text_input("mechanic_input", "Mechanics", "e.g. Cooperative Game, Tile Placement")
 with col4:
-    family_input = st.text_input(
-        "Families (optional)",
-        value=st.session_state["family_input"],
-        # Families are exact BGG family names ("Group: Name"), so the example must be a real one
-        placeholder="e.g. Components: Miniatures, Crowdfunding: Kickstarter",
-        max_chars=INPUT_MAX_CHARS,
+    # Families are exact BGG family names ("Group: Name"), so the example must be a real one
+    family_input = remembered_text_input(
+        "family_input", "Families (optional)", "e.g. Components: Miniatures, Crowdfunding: Kickstarter"
     )
-    st.session_state["family_input"] = family_input
 
-publisher_input = st.text_input(
-    "Publishers (optional)",
-    value=st.session_state["publisher_input"],
-    placeholder="e.g. Asmodee, CMON Global Limited",
-    max_chars=INPUT_MAX_CHARS,
+publisher_input = remembered_text_input(
+    "publisher_input", "Publishers (optional)", "e.g. Asmodee, CMON Global Limited"
 )
-st.session_state["publisher_input"] = publisher_input
-
-query_titles = parse_csv_input(title_input)
-wanted_categories = parse_csv_input(category_input)
-wanted_mechanics = parse_csv_input(mechanic_input)
-wanted_families = parse_csv_input(family_input)
-wanted_publishers = parse_csv_input(publisher_input)
 
 st.markdown("---")
 run_btn = st.button("Get recommendations", width='stretch')
@@ -185,9 +170,18 @@ run_btn = st.button("Get recommendations", width='stretch')
 if run_btn:
     try:
         formatted = None
-        expanded_categories = wanted_categories
-        expanded_mechanics = wanted_mechanics
+        expanded_categories = expanded_mechanics = []
         seed_matches = []
+
+        query_titles = engine.split_titles(title_input)
+        unknown_terms = []
+        wanted_categories = wanted_mechanics = wanted_families = wanted_publishers = []
+        if mode != "Title-Based":
+            wanted_categories = read_traits(category_input, engine.THEME_COL)
+            wanted_mechanics = read_traits(mechanic_input, engine.MECH_COL)
+            wanted_families = read_traits(family_input, engine.FAMILY_COL)
+            wanted_publishers = read_traits(publisher_input, engine.PUB_COL)
+        wanted_traits = [wanted_categories, wanted_mechanics, wanted_families, wanted_publishers]
 
         if mode == "Title-Based":
             if not query_titles:
@@ -203,8 +197,11 @@ if run_btn:
                     formatted = engine.format_results(results)
 
         elif mode == "Trait-Based":
-            if not any([wanted_categories, wanted_mechanics, wanted_families, wanted_publishers]):
-                st.warning("Add at least one category, mechanic, family or publisher.")
+            if not any(wanted_traits):
+                if unknown_terms:
+                    formatted = engine.format_results(None)
+                else:
+                    st.warning("Add at least one category, mechanic, family or publisher.")
             else:
                 expanded_categories, expanded_mechanics = engine.expand_traits(
                     wanted_categories=wanted_categories,
@@ -222,8 +219,11 @@ if run_btn:
                     formatted = engine.format_results(results)
 
         else:  # Combined
-            if not any([query_titles, wanted_categories, wanted_mechanics, wanted_families, wanted_publishers]):
-                st.warning("Type a game you like or add at least one trait.")
+            if not query_titles and not any(wanted_traits):
+                if unknown_terms:
+                    formatted = engine.format_results(None)
+                else:
+                    st.warning("Type a game you like or add at least one trait.")
             else:
                 seed_matches = describe_seed_matches(query_titles) if query_titles else []
                 expanded_categories, expanded_mechanics = engine.expand_traits(
@@ -245,8 +245,12 @@ if run_btn:
         unmatched_titles = [typed for typed, name in seed_matches if name is None]
         if unmatched_titles:
             st.warning(
-                f"We couldn't find: {', '.join(unmatched_titles)}. "
+                f"We couldn't find {list_unknown([(t, engine.suggest_title(t)) for t in unmatched_titles])}. "
                 "Check the spelling or try the full title. We left it out of this search."
+            )
+        if unknown_terms:
+            st.warning(
+                f"BoardGameGeek has no {list_unknown(unknown_terms)}. We left it out of this search."
             )
 
         if formatted is not None and len(formatted) > 0:

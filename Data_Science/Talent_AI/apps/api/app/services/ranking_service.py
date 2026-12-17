@@ -27,6 +27,7 @@ from talent_ai_core.matching.baseline import TfidfRanker
 from talent_ai_core.schemas import CandidateProfile, JobDescription
 
 from .db_utils import fetch_one, format_embedding, iter_pages, parse_embedding
+from .skill_match import add_typed_skills, with_typed_skills
 from ..deps import CurrentUser
 from ..messages import JOB_NOT_FOUND
 
@@ -98,6 +99,7 @@ def rank_candidates_for_job(
     if match_rows:
         client.table("match_results").insert(match_rows).execute()
 
+    rpc_rows = add_typed_skills(client, rpc_rows, job.get("required_skills") or [])
     by_id = {row["id"]: row for row in rpc_rows}
     return [_enrich(row, by_id[row["id"]]) for row in ranked]
 
@@ -151,8 +153,12 @@ def rank_candidates_tfidf(
         top_k=top_k,
     )
 
+    required_skills = job.get("required_skills") or []
     return [
-        _enrich({"score": result.score, "rank": result.rank}, by_id[result.candidate_id])
+        _enrich(
+            {"score": result.score, "rank": result.rank},
+            with_typed_skills(by_id[result.candidate_id], required_skills),
+        )
         for result in results
     ]
 
@@ -161,7 +167,7 @@ def get_latest_ranking(*, client: Client, user: CurrentUser, job_id: str) -> lis
     """Read back a job's already-computed ranking without recomputing it --
     used by the job detail page so revisiting a job doesn't re-run the
     embedding model on every page load."""
-    _require_job(client, job_id, "id")
+    job = _require_job(client, job_id, "id, required_skills")
 
     match_rows = (
         client.table("match_results")
@@ -182,18 +188,14 @@ def get_latest_ranking(*, client: Client, user: CurrentUser, job_id: str) -> lis
         .execute()
         .data
     )
+    candidate_rows = add_typed_skills(client, candidate_rows, job.get("required_skills") or [])
     candidates_by_id = {row["id"]: row for row in candidate_rows}
 
+    # A candidate deleted between the two reads has a match but no row.
     return [
-        {
-            "candidate_id": row["candidate_id"],
-            "score": row["score"],
-            "rank": row["rank"],
-            "source_path": candidates_by_id[row["candidate_id"]]["source_path"],
-            "category": candidates_by_id[row["candidate_id"]]["category"],
-            "skills": candidates_by_id[row["candidate_id"]]["skills"],
-        }
+        _enrich(row, candidates_by_id[row["candidate_id"]])
         for row in match_rows
+        if row["candidate_id"] in candidates_by_id
     ]
 
 
@@ -224,6 +226,7 @@ def skill_gap_for_job(*, client: Client, user: CurrentUser, job_id: str) -> list
         .execute()
         .data
     )
+    candidate_rows = add_typed_skills(client, candidate_rows, required_skills)
 
     shortlist = [
         CandidateProfile(

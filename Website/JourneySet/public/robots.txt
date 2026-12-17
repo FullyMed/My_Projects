@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /app/
+Disallow: /reset-password
+
+Sitemap: https://journeyset.vercel.app/sitemap.xml

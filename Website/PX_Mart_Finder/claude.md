@@ -46,11 +46,17 @@ wouter's `useLocation()` re-renders only when the **pathname** changes. When onl
 `App.tsx` imports `Home` and `NotFound` directly and every other page with `React.lazy()`, inside one `<Suspense>` (a small spinner) wrapped by `Layout`, so the header and nav never flash. That took the main chunk from 629 KB to about 506 KB (162 KB gzipped). The foodpanda products then grew it, because `products.json` was bundled into it: about 1,483 KB (320 KB gzipped) at 2,126 products, until the data moved out (next section).
 
 ### Product data is a fetched JSON file
-`data.ts` gets the URL of `products.json` with `import productsUrl from "../data/products.json?url"` and loads it with a top-level `await fetch(productsUrl)`, so `PRODUCTS` stays a plain array for every module that imports it. In the build, Vite copies the file to a hashed `assets/products-*.json`; in dev it serves the source file. A failed fetch throws, the same as a failed chunk would have. Top-level await needs `"target": "ES2022"` in `tsconfig.json` (if `tsc` still reports TS1378 after a change there, delete `node_modules/typescript/tsbuildinfo`).
+`data.ts` gets the URL of `products.json` with `import productsUrl from "../data/products.json?url"` and loads it with a top-level `await fetch(productsUrl)`, so `PRODUCTS` stays a plain array for every module that imports it. In the build, Vite copies the file to a hashed `assets/products-*.json`; in dev it serves the source file. A failed fetch is tried once more after a second; if that fails too, `lib/boot-error.ts` turns the first-load spinner into a message with a "Try again" button. Top-level await needs `"target": "ES2022"` in `tsconfig.json` (if `tsc` still reports TS1378 after a change there, delete `node_modules/typescript/tsbuildinfo`).
 
 The `productsJsonFile()` plugin in `vite.config.ts` does two things to that file in the build. It minifies it (the source is pretty-printed, about 2.7 MB, and the hashed name still comes from the source). It also adds `<link rel="preload" as="fetch" crossorigin>` to `index.html`, because the browser would otherwise only start the fetch after the main chunk has run; `crossorigin` has to stay, or the preload doesn't match `fetch()`'s credentials mode and the file downloads twice. At 5,084 products the file is about 2,423 KB (392 KB gzipped). The main chunk is only app code, about 477 KB (157 KB gzipped), and doesn't grow with the catalog.
 
 History: until 2026-10-30 the data sat inside the main chunk (1,483 KB at 2,126 products). The fourth pass moved it to its own JS chunk via a dynamic `import()`, which needed `chunkSizeWarningLimit: 1600`. After the fifth pass that chunk was 1,549 KB, so on 2026-10-30 it became this fetched JSON file. Chunk size warnings don't apply to JSON assets, so the limit is back at Vite's default, `chunkSizeWarningLimit: 500`, which now only watches the app code. Speed didn't change (CPU slowed 4x, no cache, median of three, against the JS-chunk build: Home 1.6s and 1.6s, "tea" 2.2s both, "milk" 2.4s both, Snacks 1.9s and 2.1s; with a 4G-like network Home 2.3s both, "tea" 2.8s and 2.9s, "milk" 2.9s and 3.0s, Snacks 2.4s and 2.5s). The gain is that the catalog can grow without a chunk limit, and a data change no longer touches any JavaScript file. Don't tune `manualChunks`. `QueryClientProvider`, `TooltipProvider` and `<Toaster />` came out of the tree because nothing used them; the shadcn `ui/` files and `lib/queryClient.ts` are still on disk, unused.
+
+### Saved lists are written at once, starting from what's stored
+Saved products and recent searches share `useStoredList()` in `storage.ts`. Each change reads the stored list first and writes straight away, and a `storage` listener picks up changes from other tabs. Don't move the write back into a `useEffect`: two open tabs then wipe each other's saved products, and a search from Home is never remembered, because the page is gone before the effect runs.
+
+### A failed page never leaves a blank screen
+Every deploy renames the page files, so a tab that was open before it asks for files that are gone. `lib/stale-chunk.ts` reloads the page once (at most once a minute; the time is kept in `history.state`, so nothing new is stored on the device). If that doesn't help, `ErrorBoundary` in `App.tsx` shows a message inside the layout. `_redirects` answers 404 for missing `/assets/*` files; that line has to stay above the `/*` rule.
 
 ### localStorage goes through the `storage.ts` helpers
 `readStored`, `readStoredList` and `writeStored` in `lib/storage.ts` wrap every read and write in `try/catch` and check the shape: `readStoredList` drops non-string entries, `App.tsx` accepts only `"en"` or `"zh"`, and `theme-provider.tsx` accepts only `light`, `dark` or `system`. Corrupt JSON, a hand-edited value or blocked storage falls back to defaults instead of a white screen. Use these helpers for any new saved setting.
@@ -71,6 +77,7 @@ dist/       build output, don't edit by hand
 - `layout.tsx`: the app shell. Header, desktop sidebar, mobile bottom nav.
 - `product-card.tsx`: a product in a list, with its location pill and framer-motion hover and tap.
 - `product-image.tsx`: `<ProductImage>`. Shows a `Skeleton` while the image loads, fades it in, and shows an `ImageOff` icon if it fails. Used by `product-card.tsx` and the hero image on `product-detail.tsx`.
+- `error-boundary.tsx`: the "This page didn't load" message for a page that can't load or crashes.
 - `language-toggle.tsx`: the EN / 繁中 switch.
 - `theme-toggle.tsx`: the light / dark switch.
 
@@ -94,11 +101,14 @@ dist/       build output, don't edit by hand
 |------|---------|
 | `data.ts` | Products, categories and stores, with their types. `isInCategory`, `isInSubCategory` and `countProducts` are the only place category matching happens; the search filters and the count badges both use them |
 | `i18n.ts` | Every UI string in English and Chinese, plus the language and store contexts |
-| `normalize.ts` | Turns aisle and shelf values into numbers for sorting |
+| `normalize.ts` | Turns aisle and shelf values into numbers for sorting; `normalizeSearchText` tidies full-width letters, accents, case and spaces |
+| `go-back.ts` | `useGoBack()`: back inside the app, or Home when the page was opened directly |
+| `stale-chunk.ts` | Reloads once when a page file is missing after a deploy |
+| `boot-error.ts` | The message shown when `products.json` can't load |
 | `storage.ts` | `FavoritesContext`, `useFavorites()`, `useRecentSearches()` and the safe localStorage helpers |
 | `favorites-provider.tsx` | `FavoritesProvider`, which holds the one shared favorites `useState` |
 | `validateData.ts` | Data checks that run in dev mode only |
-| `seo.ts` | `usePageMeta(title, description)`, which sets `document.title` and the description meta tag |
+| `seo.ts` | `usePageMeta(title, description, { notFound })`, which sets `document.title`, the description, the canonical link, and `noindex` on not-found pages |
 
 ### client/src/data/
 `products.json` and `categories.json`. The store list (`STORE_LIST`) is in `data.ts`. All data is local and static.
@@ -210,11 +220,12 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 ## Search
 - Fuse.js fuzzy search across name, brand, category, subcategory and keywords, with `threshold: 0.19` and `ignoreLocation: true`. Words of up to 5 letters must match exactly; longer words may have one typo ("tootpaste", "biscut", "cocacola" work). Two typos ("noodels", "detergnet") find nothing and fall through to "Did you mean", which still suggests the right products. Don't raise the threshold back to 0.3: one wrong letter in a short word then counts as a match, so "soda" found soap and "beer" found 600 products. `ignoreLocation` keeps a word from scoring worse just because it sits late in a long name.
 - Synonyms from `SYNONYMS` in `data.ts` ("soda" also searches 可樂 and 汽水). Only the typed query is fuzzy; synonyms match as plain text (`searchableText` in `search-results.tsx`). Don't send synonyms through Fuse again: it made "milk tea" take 11s on a slowed phone and matched junk ("latte" found every "battery").
+- Fuse reads the query as one phrase, so `findAllWords` also looks for products that have every typed word, in any order and any field. Those come first, then the other fuzzy matches, then synonyms. Latin words match from the start of a word. A Chinese query of 4 or more characters that no product contains is also tried as two halves ("統一泡麵" is a brand plus a product), since people type Chinese without spaces.
 - The `Fuse` index is built once per page load at module level, and one `queryMatches` memo feeds both the result list and the brand list, so a sort or brand change never searches again.
 - Debounced input, synced to the URL.
 - When nothing matches: fuzzy "Did you mean" suggestions and shortcuts to non-empty categories.
 - Sorting by best match (default), name A-Z, or aisle order (numeric aisle, then shelf).
-- Results render 40 at a time (`PAGE_SIZE` in `search-results.tsx`), with a "Show more (N more)" button (`showMore` in `i18n.ts`; Chinese "顯示更多（還有 N 筆）") under the grid. Big categories have 200+ products, and drawing every card at once made those pages take 3 to 5 seconds on a slow phone. The shown count is stored together with the list it belongs to (`{ key, count }`, key = debounced query + URL search), so a new search, filter or sort starts at 40 on the same render. The stagger delay uses `index % PAGE_SIZE`, so each new batch animates in like the first. No virtualization (see section 2).
+- Results render 40 at a time (`PAGE_SIZE` in `search-results.tsx`), with a "Show more (N more)" button (`showMore` in `i18n.ts`; Chinese "顯示更多（還有 N 筆）") under the grid. Big categories have 200+ products, and drawing every card at once made those pages take 3 to 5 seconds on a slow phone. The shown count is stored together with the list it belongs to (`{ key, count }`, key = the URL search), so a new search, filter or sort starts at 40 on the same render. The stagger delay uses `index % PAGE_SIZE`, so each new batch animates in like the first. `lastShown` remembers the count outside the component, so Back from a product returns to the same spot. A new search, filter or sort scrolls to the top; Back and forward don't. No virtualization (see section 2).
 
 ## Categories
 - The home grid animates in, and each tile has a product count (a muted `0` when empty).
@@ -225,7 +236,7 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 - Image, category badge and brand.
 - Location pill (aisle and shelf) with a link to the store map.
 - Two columns on desktop.
-- Similar products from the same category (matched on `category_en` or `category_zh`).
+- Two similar products: same subcategory first, then the rest of the category, starting with the ones listed after this product, so pages don't all suggest the same two.
 - If the chosen branch has no location for the product, a neutral panel says so. The "Show similar items with aisle info" button appears only when such items exist; otherwise the panel shows the `noSimilarWithLocation` message.
 - `showOnlyWithLocation` resets on every `/product/:id` change, because wouter keeps the component mounted.
 - An unknown product or category ID renders the branded `<NotFound />`, and the page still sets its own "not found" title.
@@ -236,11 +247,11 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 
 ## Store map
 - A placeholder map that says it's a demo.
-- Shows the aisle you came from when you arrive from a product page.
+- Shows the aisle you came from when you arrive from a product page. `?aisle=` only counts if a product in that branch has that aisle.
 - The `?store=` param is applied once per link (the effect depends on `storeId` only). If you then switch branch in the header, the switch sticks and the aisle hides, since that aisle belongs to the linked branch.
 
 ## 404 page
-- `not-found.tsx` has an icon, a big "404", a heading and description, "Search products" and "Back to home" buttons, and a "Go back" link (`window.history.back()`).
+- `not-found.tsx` has an icon, a big "404", a heading and description, "Search products" and "Back to home" buttons, and a "Go back" link (`useGoBack()`, like the header's back arrow).
 - The buttons are wouter `Link`s styled with `buttonVariants`, not `Button asChild`, to avoid Radix `Slot` ref-forwarding problems with wouter v3.
 - It renders inside the normal `Layout`, as the catch-all `<Route>` in `App.tsx`.
 
@@ -348,9 +359,21 @@ All of these are fixed. Since the change, tsc and the build pass, the console is
 - **Best match inside a category (2026-11-13, at the owner's request).** With a category or subcategory filter, "Best match" showed catalog order, not match order ("milk tea" in Beverages started with Pistachio Latte), because `results` filtered `PRODUCTS` by `queryMatches.has()`. `results` now starts from `queryMatches` whenever there's a query and narrows that list by category, subcategory and brand, so the order survives. Counts are unchanged ("milk tea" in Beverages 38, "chips" in Snacks 61). Checked on the production build: "milk tea" in Beverages now starts with English Milk Tea, Barley Milk Tea, Fresh Milk Tea; sort by name, a brand filter and a category with no query still work; no console errors.
 - Found in passing, not changed: "coke" finds only 1 product, since only one has that word; it has no synonyms of its own.
 
+**2026-12-17 fix pass** (not committed yet). Each bug was reproduced on the production build first, behind a local server with Netlify's headers and rules:
+- **Blank site after a deploy**, for a tab that was already open; an endless spinner when `products.json` failed. Both now recover or show a message.
+- **Saved products lost between two tabs**, and searches from Home never saved as recent searches.
+- **Two-part searches found nothing or too little**: 光泉 鮮乳 0 to 3, 統一泡麵 0 to 22, "food dog" 0 to 31, full-width ｍｉｌｋ 0 to 381. "milk" and "milk " gave different results (381 and 304). One-word result counts are unchanged.
+- **Scrolling**: a new search could start halfway down the list, and Back after "Show more" lost the place.
+- **Back arrow** left the site when a product was opened from a link. Pressing Enter added copies of the same page to the history.
+- **Links with bad values**: an unknown `sort` left an empty dropdown, an unknown `category` showed all products, and `?aisle=` showed any text.
+- **Phones**: at 360px, 13 of the 23 category names on Home were cut in half, and at 320px the branch picker showed one letter. Phone tiles now have a minimum height (`min-h-[7.25rem]`).
+- **Other**: category tiles are real links (open in a new tab, crawlable); similar products vary; brands sort without regard to case; the Privacy Policy now mentions Google Fonts; canonical links, `WebSite` structured data, `noindex` on not-found pages and a `<noscript>` message; the dead `interest-cohort` header (a console warning on every page) is gone.
+- **Packages**: `npm audit fix` (lockfile only) took the advisories from 12 to 2. The two left, `zod` and `zod-validation-error`, need a major version and aren't in the app (only the unused `shared/` scaffold imports zod).
+- Checked: tsc, the build, 13 pages at 320, 375 and 1280px in both languages and themes with no console messages, no sideways scroll and no text below WCAG AA.
+
 ## Build status
 - `npx tsc --noEmit`: 0 errors.
-- `npm run build`: no warnings at Vite's default 500 KB chunk limit. Main chunk about 477 KB (157 KB gzipped); the product data is a separate, minified, preloaded JSON file, about 2,423 KB (392 KB gzipped); the other pages load on demand. The sitemap has 5,112 URLs.
+- `npm run build`: no warnings at Vite's default 500 KB chunk limit. Main chunk about 481 KB (160 KB gzipped); the product data is a separate, minified, preloaded JSON file, about 2,423 KB (392 KB gzipped); the other pages load on demand. The sitemap has 5,112 URLs.
 - `npm run dev:client`: serves on port 5000, with zero console errors or warnings across all routes (apart from the dev-only data validation log, which passes).
 - `.claude/launch.json` has `px-mart-prod-preview`, which runs `vite preview` on port 5001 and serves `dist/public`. Run `npm run build` first.
 
@@ -415,8 +438,9 @@ The 2026-10-23 check:
 To check a deploy: `curl -s https://px-mart-finder.netlify.app/ | grep -c app-boot-loader` should print a number above 0 (the id appears in the CSS and in the div), `curl -sI` should show `Content-Security-Policy`, and the `assets/index-*.js` name in the live HTML should match `dist/public` after `npm run build`. The CSP exists only on Netlify, so check anything that loads a new remote resource (fonts, images, scripts) on the live site.
 
 ### SEO
+- The server answers 200 for every URL, so `usePageMeta` marks not-found pages `noindex`. The canonical link leaves out the query string.
 - `client/public/robots.txt` allows everything and has a `Sitemap:` line.
-- `sitemap.xml` is **generated, not committed**. `writeSitemap` in `script/sitemap.ts` runs inside `script/build.ts` after the Vite build and writes `dist/public/sitemap.xml` from `products.json` and `categories.json`: 5 static routes, every `/category/<id>` and every `/product/<id>` (5,112 URLs as of 2026-11-12). It can't drift from the data. If the domain changes, update `SITE_URL` there, the `Sitemap:` line in `robots.txt`, and the absolute `og:image` / `twitter:image` in `index.html`. `/favorites` is left out on purpose, since it's per-device localStorage and always empty for a crawler. `npx vite build` alone skips the sitemap, so use `npm run build`.
+- `sitemap.xml` is **generated, not committed**. `writeSitemap` in `script/sitemap.ts` runs inside `script/build.ts` after the Vite build and writes `dist/public/sitemap.xml` from `products.json` and `categories.json`: 5 static routes, every `/category/<id>` and every `/product/<id>` (5,112 URLs as of 2026-11-12). It can't drift from the data. If the domain changes, update `SITE_URL` there and in `client/src/lib/seo.ts`, the structured data in `index.html`, the `Sitemap:` line in `robots.txt`, and the absolute `og:image` / `twitter:image` in `index.html`. `/favorites` is left out on purpose, since it's per-device localStorage and always empty for a crawler. `npx vite build` alone skips the sitemap, so use `npm run build`.
 - The `og:title`, `og:description` and `og:image` in `index.html` are the same on every page. Link-preview bots don't run JavaScript, so per-page cards would need SSR or prerendering, which is out of scope.
 
 ---

@@ -8,7 +8,7 @@ type StorageKey =
   | 'journeyset:v1:lastQuoteDate'
   | 'journeyset:v1:last_sync';
 
-type CacheFeature = 'planner' | 'goals' | 'events';
+type CacheFeature = 'planner' | 'goals' | 'events' | 'weekly_copies';
 
 export const storage = {
   load<T>(key: StorageKey, fallback: T): T {
@@ -62,10 +62,16 @@ export const storage = {
     return `journeyset:v1:${baseKey}:${userId}` as StorageKey;
   },
 
-  /** Removes one user's cached planner/goals/events data (used on sign-out and by Settings → Reset). */
+  /** Removes one user's cached planner/goals/events data (Settings → Clear offline copy). */
   clearUserCache(userId: string): void {
     (['planner', 'goals', 'events'] as const).forEach(feature => {
       storage.remove(storage.getUserKey(feature, userId));
     });
+  },
+
+  /** Removes everything this browser keeps about one user (sign-out and account deletion). */
+  clearUserData(userId: string): void {
+    storage.clearUserCache(userId);
+    storage.remove(storage.getUserKey('weekly_copies', userId));
   }
 };

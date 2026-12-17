@@ -7,11 +7,17 @@ convention or gotcha changes, the README whenever a feature or phase changes.
 Live-service notes (backend URL, Supabase project, pause/restore steps) live
 in `docs/OPERATIONS.md` since 2026-12-11, not in the README.
 
-## Next steps (as of 2026-12-15)
+## Next steps (as of 2026-12-17)
 
-The 2026-12-15 fix pass (keyword ranking past 1000 candidates, migration
-`0015`) is in the working tree, not committed yet; 89 tests pass. Everything
-before it is committed and pushed, including the 2026-10-24 fix pass
+**A 2026-12-17 fix pass is in the working tree, not committed yet** (175
+tests, `tsc`, `next build` and a browser check against a mock API pass; no
+migration, no new env var). It upgrades Next.js from 16.3.0 to 16.5.2, because
+16.0.0 to 16.4.4 have critical advisories, including remote code execution.
+**The live Vercel site runs the old version until the owner pushes, so that
+push is the most urgent item here.** What else it fixed is under "2026-12-17
+fix pass" below. Everything before it is committed and pushed, including the
+2026-12-15 fixes (keyword ranking past 1000 candidates, migration `0015`), the
+service notice, and the 2026-10-24 fix pass
 (routes off the event loop, AI usage counted past 1000 rows,
 `.env.local.example` tracked, the candidate page no longer blanking on a
 failed button; committed in `b64c378`). The frontend is live on Vercel.
@@ -65,8 +71,7 @@ these is still open, and delete an item here once it's done.
    the live API still returned the old "Missing bearer token". The frontend
    shows server messages word for word, so users see the old developer-style
    ones until this is done. The same redeploy ships the 2026-10-24 backend
-   fixes and the 2026-12-15 keyword ranking fix; the candidate page fix goes
-   live with the push. Command under "Deployment"; in his cmd terminal, with no
+   fixes, the 2026-12-15 keyword ranking fix and the 2026-12-17 API fixes. Command under "Deployment"; in his cmd terminal, with no
    leading `&`. Check it worked: call `/jobs` with a `Basic x` auth header
    and expect "You need to log in first.".
 2. **Rotate the OpenAI API key (owner).** It was pasted into an earlier
@@ -91,6 +96,39 @@ these is still open, and delete an item here once it's done.
    today, so update it in the same change); a check of the 2026-10-19 design
    pass on a real phone.
 
+### 2026-12-17 fix pass
+
+- **Uploads**: a damaged or password-protected PDF gives a clear message (it
+  was a 500), a name like `cv.final版` no longer breaks Storage, NUL
+  characters no longer break the insert, a PDF with over 100,000 characters of
+  text is refused, OCR stops after 10 pages, and a failed insert takes the
+  file back out of Storage. One bad file no longer fails a whole bulk upload.
+- **Privacy**: phone numbers outside the US format (0912-345-678, +62 …,
+  (04) 2339-1234) are now removed before OpenAI sees the text. "Production
+  line supervisor" and "Skype for Business" are no longer taken for handles.
+- **Extraction**: skills that wrap over two lines are found, a line like
+  "Experienced sales manager" isn't a heading, and sections stop at the next
+  heading. Candidates stored before this keep their old text and skills until
+  they're uploaded again.
+- **Ranking**: required skills typed by hand that aren't in the skill list
+  ("kotlin") counted as missing for everyone; see "Typed skills" below.
+- **Jobs**: title, description and skills are checked and tidied
+  (`routers/jobs.py::_clean_job`).
+- **Billing**: a tenant with an open subscription is sent to the billing portal
+  instead of a second checkout, and an old or late webhook can't set the wrong
+  plan (both under "Stripe" below).
+- **Errors**: any unexpected error is now a readable JSON 500 inside CORS, a
+  Supabase Auth outage is a 503 instead of "Your session has expired", and
+  OpenAI calls time out after 60 seconds.
+- **Pages**: a failed first ranking no longer leads to a duplicate job, a
+  failed `/usage` no longer shows a Pro customer "Trial" and "Upgrade", an AI
+  review can't appear under another job, big bulk uploads go up in batches,
+  "Next" no longer opens an empty page, and View resume works in Safari.
+
+Found and left alone: there's no "forgot password" page; a failed renewal puts
+a tenant back on Trial at once, with no grace period; and the embedding model
+only reads about the first 256 tokens of a resume.
+
 ## Commands
 
 ```bash
@@ -99,7 +137,7 @@ cd apps/api
 python -m venv .venv && .venv\Scripts\activate      # Windows
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8010
-pytest tests/                                         # full suite, ~90 tests, no network
+pytest tests/                                         # full suite, 175 tests, no network
 
 # Frontend (apps/web)
 cd apps/web
@@ -236,8 +274,11 @@ returns the row dict or `None`. In tests, mock
 for "no row", because that's what the real client does. `main.py` also turns
 any `postgrest.APIError` into a JSON response (Postgres `22P02`, a path ID
 that isn't a UUID, becomes a 404; anything else a 500), so it's answered
-inside `CORSMiddleware`. An unhandled exception is answered outside it, and
-then the browser only sees "Failed to fetch".
+inside `CORSMiddleware`. Starlette answers an unhandled exception outside it,
+and then the browser only sees "Failed to fetch". So since 2026-12-17
+`unexpected_error_handler` in `main.py`, an HTTP middleware, catches everything
+else and answers with `SERVER_ERROR`. It has to stay above the
+`add_middleware(CORSMiddleware, ...)` call, which wraps around it.
 
 ### Routes are plain `def`, not `async def`
 
@@ -322,11 +363,34 @@ messages tell the user what to do next, which depends on the plan (only the
 Trial message suggests upgrading) and on the limit (only candidates can be
 deleted to make room).
 
+### Stripe: never a second subscription, never an old status
+
+A failed renewal sets `tenants.plan` back to `trial`, so the billing page shows
+"Upgrade to Pro" while the old subscription still exists and can still charge.
+`create_checkout_session` therefore asks Stripe first, and returns a billing
+portal URL if the customer has a subscription in `OPEN_SUBSCRIPTION_STATUSES`.
+
+A webhook event only says what was true when Stripe created it. Deliveries can
+come out of order and get retried for days, so the handler asks Stripe for the
+subscription's status now (`_plan_now`) instead of trusting the event. If that
+call fails, the webhook answers 500 and Stripe tries again.
+
+### Typed skills (`apps/api/app/services/skill_match.py`)
+
+`candidates.skills` only holds names from `skills_taxonomy.py`. A recruiter can
+type any skill into the job form, so a skill outside that list is searched for
+in `anonymized_text` when a ranking is read, and added to the `skills` the API
+returns. Every place that compares candidate skills with a job's
+`required_skills` has to go through `add_typed_skills` (or `with_typed_skills`
+if the rows already have their text), or such a skill looks missing for
+everyone.
+
 ### Ranking pipeline
 
 `apps/api/talent_ai_core/` is the pipeline (parse, anonymize, extract,
-embed, rank) copied from the original single-user capstone and reused almost
-unchanged; it doesn't care where data is stored. Semantic ranking runs as a
+embed, rank) copied from the original single-user capstone; it doesn't care
+where data is stored. The parser, extractor and anonymizer were changed on
+2026-12-17, and each file's docstring says how. Semantic ranking runs as a
 single indexed Postgres query (the `match_candidates` RPC,
 `supabase/migrations/0009`, using `<=>` and the `candidates_embedding_idx`
 HNSW index) instead of loading candidates into the API process. The weekly
@@ -366,7 +430,15 @@ A 10 MB size cap and a `%PDF-` magic-byte check (`routers/candidates.py`).
 not trusted on its own. The single (`/candidates/upload`) and bulk
 (`/candidates/upload/bulk`) routes both go through `process_and_store_resume`,
 which starts with `ensure_can_add_candidate` so a blocked upload fails before
-the expensive parse and embed work.
+the expensive parse and embed work. Storage keys always end in `.pdf`, never in
+the uploaded name's own ending.
+
+Cloud Run refuses a request over 32 MB or past 300 seconds, so the candidates
+page sends a big pick in batches of at most 10 files and 25 MB
+(`toBatches`), and checks the 10 MB limit before sending. Keep those limits
+under Cloud Run's if you change either.
+
+Responses never include `raw_text` or `embedding`.
 
 ### Favicon and app icons (`apps/web/app/`)
 
@@ -539,6 +611,10 @@ zinc neutrals. Keep new UI to these rules.
 - **Numbers**: scores, dates and usage figures use `tabular-nums`. Match
   scores go through `percent()` on the job page, which floors at 0 (a
   slightly negative cosine score used to read "-1.2% match").
+- **Lists** fetch one row more than a page to know whether there's a next one.
+  A full page isn't proof: with exactly 20 rows, "Next" opened an empty page.
+- **Opening a tab after a request**: call `window.open` before the first
+  `await` and set its address later, or Safari blocks it (`handleViewResume`).
 - **"Show top" input** keeps the typed text and clamps (5 to 25) only when
   used. Clamping on every keystroke turned the "2" of "20" into 5.
 - **Landing page**: a small example ranking, captioned "An example ranking".

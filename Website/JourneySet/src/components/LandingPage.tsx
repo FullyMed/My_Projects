@@ -11,7 +11,8 @@ interface LandingPageProps {
 const LandingPage: React.FC<LandingPageProps> = ({ onShowAuth }) => {
   usePageMeta(
     'JourneySet | Free weekly planner',
-    'Plan your week, track goals and keep a calendar of events. JourneySet is free and works in your browser.'
+    'Plan your week, track goals and keep a calendar of events. JourneySet is free and works in your browser.',
+    '/'
   );
   const { isDark, toggleTheme } = useTheme();
 

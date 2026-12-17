@@ -14,7 +14,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const avatarChangeContainer = document.getElementById("avatarChangeContainer");
 
   if (editAvatarBtn && avatarChangeContainer) {
-    const toggleAvatarPicker = () => avatarChangeContainer.classList.toggle("hidden");
+    const toggleAvatarPicker = () => {
+      const isHidden = avatarChangeContainer.classList.toggle("hidden");
+      editAvatarBtn.setAttribute("aria-expanded", String(!isHidden));
+    };
     editAvatarBtn.addEventListener("click", toggleAvatarPicker);
     editAvatarBtn.addEventListener("keydown", e => {
       if (e.key === "Enter" || e.key === " ") {
@@ -36,25 +39,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   let csrfToken = null;
 
   async function checkSession() {
-    try {
-      const response = await fetch("Assets/PHP/check_session.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      });
-      const result = await response.json();
-      csrfToken = result.csrfToken || null;
-      if (result.loggedIn) {
-        return result.user;
-      } else {
-        return null;
-      }
-    } catch (error) {
-      console.error("Session check failed:", error);
-      return null;
-    }
+    const result = await fetchSession();
+    csrfToken = result.csrfToken || null;
+    return result.loggedIn ? result.user : null;
   }
 
-  loggedInUser = await checkSession();
+  try {
+    loggedInUser = await checkSession();
+  } catch (error) {
+    console.error("Session check failed:", error);
+    dashboardLoadingState.textContent = "We couldn't reach the server. Please refresh the page in a moment.";
+    return;
+  }
   if (!loggedInUser) {
     redirectWithMessage("Login.html", "login_required", "Dashboard.html");
     return;
@@ -77,6 +73,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function updateUserInfo() {
     if (currentAvatar) currentAvatar.src = loggedInUser.avatar;
+    const navAvatar = document.querySelector(".nav-avatar");
+    if (navAvatar) navAvatar.src = loggedInUser.avatar;
     userInfo.innerHTML = `
       <p><strong>Name:</strong> ${escapeHtml(loggedInUser.name)}</p>
       <p><strong>Email:</strong> ${escapeHtml(loggedInUser.email)}</p>
@@ -123,13 +121,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function renderBookings(bookings) {
-    const now = new Date();
+    // "YYYY-MM-DD HH:MM" in café time, like the bookings themselves
+    const cafe = cafeNow();
+    const now = `${cafe.date} ${cafe.time}`;
     const history = [];
     upcomingBookings = [];
 
     bookings.forEach(b => {
-      const end = new Date(`${b.date}T${b.end_time}`);
-      if (end > now) upcomingBookings.push(b);
+      if (`${b.date} ${b.end_time}` > now) upcomingBookings.push(b);
       else history.push(b);
     });
 
@@ -137,7 +136,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // but can no longer be cancelled (cancel_booking.php enforces the same rule).
     upcomingContainer.innerHTML = upcomingBookings.length === 0
       ? `<p>No upcoming bookings. <a href="Booking.html">Book a table</a></p>`
-      : upcomingBookings.map(b => bookingCard(b, new Date(`${b.date}T${b.start_time}`) > now)).join("");
+      : upcomingBookings.map(b => bookingCard(b, `${b.date} ${b.start_time}` > now)).join("");
 
     // Most recent first
     historyContainer.innerHTML = history.length === 0
@@ -157,9 +156,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       cancelText.textContent =
         `Cancel your booking on ${selectedBooking.date}, ${selectedBooking.start_time} - ${selectedBooking.end_time}? ` +
         `You have ${remainingCancels} of ${cancelLimit} cancellations left this month.`;
-      popup.classList.remove("hidden");
       // Start on the safe choice, so Enter or Space can't cancel by accident
-      closePopup?.focus();
+      openDialog(popup, closePopup);
     } else {
       showToast(`You've already used your ${cancelLimit} cancellations this month, so you can't cancel this one online.`, "error");
     }
@@ -171,9 +169,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       e.preventDefault();
       const newAvatar = document.querySelector('input[name="newAvatar"]:checked')?.value;
       if (newAvatar) {
-        if (!csrfToken) {
-          await checkSession();
-        }
         const formData = new FormData();
         formData.append("avatar", newAvatar);
         formData.append("csrf_token", csrfToken);
@@ -209,9 +204,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (confirmCancel) {
     confirmCancel.addEventListener("click", async () => {
       if (!selectedBooking) return;
-      if (!csrfToken) {
-        await checkSession();
-      }
       setButtonLoading(confirmCancel, "Cancelling...");
       try {
         const res = await fetch("Assets/PHP/cancel_booking.php", {
@@ -227,7 +219,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const result = await res.json();
         clearButtonLoading(confirmCancel);
-        popup.classList.add("hidden");
+        closeDialog(popup);
         selectedBooking = null;
         if (result.success) {
           remainingCancels = result.remaining_cancels ?? Math.max(0, remainingCancels - 1);
@@ -247,14 +239,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Escape closes the confirm dialog
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && !popup.classList.contains("hidden")) {
-      popup.classList.add("hidden");
+      closeDialog(popup);
       selectedBooking = null;
     }
   });
 
   if (closePopup) {
     closePopup.addEventListener("click", () => {
-      popup.classList.add("hidden");
+      closeDialog(popup);
       selectedBooking = null;
     });
   }

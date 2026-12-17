@@ -11,7 +11,7 @@ Personal portfolio of software projects across mobile apps, data science, and we
 
 - Supports HSR, TRA, MRT, Bus, and YouBike via real-time TDX API data
 - Offline LRU cache (up to 100 queries via `shared_preferences`)
-- Multilingual: English, Traditional Chinese, Simplified Chinese, Indonesian
+- Multilingual: English, Traditional Chinese, Indonesian
 - Responsive layout: phone → tablet → desktop (bottom nav → nav rail → extended nav rail)
 - Fare comparison across modes, passenger tiers, saved routes, search history
 
@@ -26,7 +26,7 @@ Personal portfolio of software projects across mobile apps, data science, and we
 
 - Three recommendation modes: Title-Based, Trait-Based, Combined
 - Signals: TF-IDF + MiniLM embeddings + DistilBERT sentiment + popularity
-- Best performance — Recall@10: 0.2033, NDCG@10: 0.1377 (Title-Based)
+- Evaluated on 2,000 users — best mode Combined (Recall@10: 0.071), against 0.254 for a popularity baseline
 - Interactive Streamlit app with analytics dashboard and light/dark theme
 - IEEE-format research paper included
 
@@ -66,11 +66,11 @@ Personal portfolio of software projects across mobile apps, data science, and we
 **Stack:** React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, Fuse.js, Framer Motion, wouter
 
 ### [Three Frogs](Website/Three%20Frogs/)
-**Website for a boardgame café** in Surabaya, Indonesia — live at [threefrogsboardgame.com](https://threefrogsboardgame.com).
+**Website for a boardgame café** in Surabaya, Indonesia. Offline for now: the domain needs registering again.
 
 - Browse ~218 board games, create an account, book table time
 - Token-based forgot-password flow (1-hour expiry), booking cancellation limits (2/month)
 - Booking hours enforced client- and server-side (12:00–22:00)
 - No build step — plain HTML/CSS/JS + PHP endpoints
 
-**Stack:** Vanilla HTML, CSS, JavaScript, jQuery, PHP 8, MySQL, Hostinger shared hosting
+**Stack:** Vanilla HTML, CSS, JavaScript, PHP 8, MySQL, Hostinger shared hosting

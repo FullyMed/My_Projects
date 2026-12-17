@@ -31,12 +31,36 @@ from .nlp_extractor import get_nlp
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE_RE = re.compile(r"(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}")
 
+# PHONE_RE only knows the 3-3-4 US grouping. This covers the rest: anything
+# written with a leading "+", "0" or "(0", in any grouping, such as
+# 0912-345-678, +886 912 345 678 or (04) 2339-1234. Other digit runs are left
+# alone, because resumes are full of years and amounts.
+INTL_PHONE_RE = re.compile(r"(?<![\w.])\(?(?:\+\d|0)[\d \t().\-]{6,}\d(?!\w)")
+_MIN_PHONE_DIGITS = 8
+
 # Messaging handles resumes commonly list alongside (or instead of) a phone
 # number. spaCy has no entity type for these, but they identify a person just
-# as directly as an email would.
+# as directly as an email would. An app name alone isn't enough: "production
+# line supervisor" and "Skype for Business" are ordinary resume text, so
+# something has to mark the next word as a handle.
+_APP = r"\b(?:LINE|WeChat|WhatsApp|Telegram|Skype|Kakao(?:Talk)?)\b"
+_APP_NOT_LINE = r"\b(?:WeChat|WhatsApp|Telegram|Skype|Kakao(?:Talk)?)\b"
+_HANDLE = r"[\w.\-]+"
 HANDLE_RE = re.compile(
-    r"\b(?:LINE|WeChat|WhatsApp|Telegram|Skype|Kakao(?:Talk)?)\b\s*[:\-]?\s*@?[\w.]+",
-    re.IGNORECASE,
+    "|".join(
+        [
+            rf"{_APP}(?:[ \t]*ID\b)?\s*[:：\-]?\s*@{_HANDLE}",  # Telegram @jane
+            rf"{_APP}[ \t]*ID\b\s*[:：\-]?\s*{_HANDLE}",  # LINE ID: jane
+            # LINE jane88: letters and digits mixed, so "line 3" is safe.
+            rf"{_APP}\s*[:：\-]?\s*(?=[\w.]*[a-z_])(?=[\w.]*\d){_HANDLE}",
+            rf"{_APP_NOT_LINE}\s*[:：]\s*{_HANDLE}",  # WeChat: jane
+            # "Line: jane", but not "the production line: staffing".
+            rf"(?<![a-z] )\bLINE\s*[:：]\s*{_HANDLE}",
+            # "WeChat jane" with nothing after it on the line.
+            rf"{_APP_NOT_LINE}[ \t]+{_HANDLE}(?=[ \t]*(?:$|[|,;]))",
+        ]
+    ),
+    re.IGNORECASE | re.MULTILINE,
 )
 
 # CJK ideographs have no whitespace between characters, so a short standalone
@@ -60,6 +84,14 @@ _NON_NAME_HEADER_WORDS = {
 # harmless to matching quality), while scanning the whole document would risk
 # nuking real resume content that happens to be short and capitalized.
 _HEADER_LINE_WINDOW = 2
+
+
+def _redact_intl_phone(match: re.Match[str]) -> str:
+    groups = re.findall(r"\d+", match.group())
+    is_date = all(len(g) <= 2 or re.fullmatch(r"(?:19|20)\d\d", g) for g in groups)
+    if is_date or sum(map(len, groups)) < _MIN_PHONE_DIGITS:
+        return match.group()
+    return "[PHONE]"
 
 
 def _looks_like_name_line(line: str) -> bool:
@@ -97,6 +129,7 @@ def _redact_header_name(text: str) -> str:
 
 def anonymize_text(text: str) -> str:
     text = EMAIL_RE.sub("[EMAIL]", text)
+    text = INTL_PHONE_RE.sub(_redact_intl_phone, text)
     text = PHONE_RE.sub("[PHONE]", text)
     text = HANDLE_RE.sub("[HANDLE]", text)
     text = _redact_header_name(text)

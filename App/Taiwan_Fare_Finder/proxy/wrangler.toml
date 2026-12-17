@@ -21,12 +21,13 @@ namespace_id = "7301"
   period = 60
 
 # All clients together, only requests that miss the edge cache and call TDX.
-# TDX allows about 50 calls a second; this stays far below that.
+# TDX allows about 5 calls a minute on this key (measured 2026-12-17). The app
+# only ever asks for 3 different URLs, so 5 is enough.
 [[ratelimits]]
 name = "UPSTREAM_LIMITER"
 namespace_id = "7302"
   [ratelimits.simple]
-  limit = 120
+  limit = 5
   period = 60
 
 # Secrets are NOT set here. Run once after `wrangler login`:

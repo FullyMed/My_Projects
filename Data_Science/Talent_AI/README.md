@@ -60,10 +60,10 @@ the database would still refuse to return another tenant's rows.
 ## What came over from the original project
 
 The core pipeline (parse, anonymize, extract, embed, rank) is plain logic
-that doesn't care where data is stored, so it carried over almost unchanged.
+that doesn't care where data is stored, so it carried over with few changes.
 Only the parts that assumed one global file and one user had to go.
 
-Copied into `apps/api/talent_ai_core/` and reused as is:
+Copied into `apps/api/talent_ai_core/`:
 
 - `schemas.py`: `CandidateProfile`, `JobDescription`, `MatchResult`
 - `parsing/resume_parser.py`: `extract_text()` (PyMuPDF, with an OCR fallback)
@@ -185,7 +185,8 @@ Brought back later:
         (`apps/web/lib/sampleJds.ts`). Bulk upload: `POST /candidates/upload/bulk`
         takes many PDFs, reports success or an error for each file and
         respects the Trial candidate cap; the candidates page has a
-        multi-file picker.
+        multi-file picker and sends big uploads in batches, because Cloud Run
+        refuses requests over 32 MB.
   - [x] Part 2b: an optional weekly shortlist email per job. The code is
         written and deployed, but nothing gets sent until I add SMTP
         credentials and `REPORT_TRIGGER_SECRET` and create a GCP Cloud

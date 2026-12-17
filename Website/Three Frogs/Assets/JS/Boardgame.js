@@ -1973,6 +1973,22 @@ document.addEventListener("DOMContentLoaded", () => {
     },      
   ];
 
+  // Search ignores capitals, accents and punctuation, and every word has to
+  // match somewhere in the name, the tags or the category, in any order. So
+  // "bang dice" finds "Bang! The Dice Game" and "memoir 44" finds "Memoir '44".
+  function searchText(text) {
+    return text.toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/['\u2018\u2019]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  }
+
+  function matchesSearch(game, typed) {
+    const haystack = searchText([game.name, ...game.tags, game.category].join(" "));
+    return searchText(typed).split(" ").every(word => haystack.includes(word));
+  }
+
   // 1. Render all boardgames
   function renderBoardgames(filteredGames) {
     container.innerHTML = "";
@@ -2004,13 +2020,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // 2. Search and filter logic
   function applyFilters() {
-    const keyword = searchInput?.value.toLowerCase() || "";
+    const keyword = searchInput?.value || "";
     const selectedCategory = categoryFilter?.value || "All";
 
     const filtered = boardgames.filter(game => {
-      const matchKeyword =
-        game.name.toLowerCase().includes(keyword) ||
-        game.tags.some(tag => tag.toLowerCase().includes(keyword));
+      const matchKeyword = matchesSearch(game, keyword);
       const matchCategory =
         selectedCategory === "All" || game.category === selectedCategory;
 
@@ -2100,8 +2114,18 @@ document.addEventListener("DOMContentLoaded", () => {
             return grouped;
           }
           
+          // Letters with no games right now aren't links (no href, so Tab skips them)
+          function updateAlphabetNav(letters) {
+            document.querySelectorAll(".alphabet-nav a").forEach(a => {
+              const letter = a.textContent.trim();
+              if (letters.includes(letter)) a.setAttribute("href", `#letter-${letter}`);
+              else a.removeAttribute("href");
+            });
+          }
+
           function renderGroupedBoardgames(games) {
             container.innerHTML = "";
+            updateAlphabetNav(Object.keys(groupBoardgamesByLetter(games)));
             if (games.length === 0) {
               container.innerHTML = `<p style="text-align:center;">No games match that search.</p>`;
               return;
@@ -2150,13 +2174,11 @@ document.addEventListener("DOMContentLoaded", () => {
           renderGroupedBoardgames(boardgames);
           
           function filterBoardgames() {
-            const keyword = searchInput.value.toLowerCase();
+            const keyword = searchInput.value;
             const category = categoryFilter.value;
             
             const filtered = boardgames.filter(game => {
-              const matchKeyword =
-                game.name.toLowerCase().includes(keyword) ||
-                game.tags.some(tag => tag.toLowerCase().includes(keyword));
+              const matchKeyword = matchesSearch(game, keyword);
               const matchCategory = category === "" || game.category === category;
               return matchKeyword && matchCategory;
             });

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 
 from .config import settings
+from .messages import SERVER_ERROR
 from .routers import billing, candidates, internal, jobs, usage
 
 logger = logging.getLogger(__name__)
@@ -25,10 +26,21 @@ async def postgrest_error_handler(request: Request, exc: APIError) -> JSONRespon
     if exc.code == "22P02":
         return JSONResponse(status_code=404, content={"detail": "We couldn't find that."})
     logger.error("PostgREST error on %s %s: %s", request.method, request.url.path, exc)
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Something went wrong on our side. Try again in a moment."},
-    )
+    return JSONResponse(status_code=500, content={"detail": SERVER_ERROR})
+
+
+# The same problem for everything else: Storage timeouts, Stripe errors, plain
+# bugs. An `exception_handler(Exception)` wouldn't help, because Starlette runs
+# that one outside CORSMiddleware too. This has to stay above the
+# add_middleware call below, which wraps CORS around it.
+@app.middleware("http")
+async def unexpected_error_handler(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=500, content={"detail": SERVER_ERROR})
+
 
 app.add_middleware(
     CORSMiddleware,

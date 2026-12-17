@@ -1,6 +1,6 @@
 import { useRoute, Link } from "wouter";
 import { useLanguage, useStore } from "@/lib/i18n";
-import { PRODUCTS } from "@/lib/data";
+import { PRODUCTS, isInSubCategory } from "@/lib/data";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProductCard } from "@/components/product-card";
@@ -37,7 +37,8 @@ export default function ProductDetail() {
             ? `${product.brand} ${product.product_name_en} at PX Mart${loc ? `: aisle ${loc.aisle}, shelf ${loc.shelf}` : ""}.`
             : `全聯「${product.product_name_zh}」（${product.brand}）${loc ? `：走道 ${loc.aisle}、貨架 ${loc.shelf}` : ""}。`;
         })()
-      : t("productNotFound")
+      : t("productNotFound"),
+    { notFound: !product }
   );
 
   if (!product) {
@@ -51,10 +52,16 @@ export default function ProductDetail() {
   const location = product.locationsByStore[selectedStore.id];
   const section = location ? (language === "en" ? location.section_en : location.section_zh) : null;
 
-  const sameCategory = PRODUCTS.filter(p =>
-    (p.category_en === product.category_en || p.category_zh === product.category_zh) &&
-    p.id !== product.id
+  // Same subcategory first, then the rest of the category. Each group starts with the products
+  // listed after this one, so every page in a category doesn't suggest the same two.
+  const index = PRODUCTS.indexOf(product);
+  const others = [...PRODUCTS.slice(index + 1), ...PRODUCTS.slice(0, index)].filter(p =>
+    p.category_en === product.category_en || p.category_zh === product.category_zh
   );
+  const sameCategory = [
+    ...others.filter(p => isInSubCategory(p, product.sub_category_en)),
+    ...others.filter(p => !isInSubCategory(p, product.sub_category_en)),
+  ];
   const hasSimilarWithLocation = sameCategory.some(p => p.locationsByStore[selectedStore.id]);
   const similarProducts = sameCategory
     .filter(p => !showOnlyWithLocation || p.locationsByStore[selectedStore.id])

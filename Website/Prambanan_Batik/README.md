@@ -4,20 +4,20 @@ A catalog website for Indonesian batik, built with PHP and MySQL. Visitors brows
 
 ## Still to do
 
-Last checked 2026-10-15.
+Last checked 2026-12-17.
 
 - **Contact email.** `CONTACT_EMAIL` is still the placeholder `hello@prambananbatik.com`. The Terms and Privacy pages show it, so set your real address in `.env` (or as an environment variable) before launch.
 - **Product photos.** The sample products in `seed.sql` and the preview data use free Unsplash photos that show real batik, but they aren't your products. Add your own photos in Admin → Products → Images.
 - **Deploying.** Set `BASE_URL` to your domain, because the canonical and Open Graph URLs, `robots.txt` and the sitemap all come from it. If the site sits at the domain root, also change `ErrorDocument 404` in `.htaccess` to `/404.php`. See [Deploying to production](#deploying-to-production).
 - **Logout link.** Logging out uses a plain link, so another website could log an admin out by embedding that URL. It can't do anything worse than that. A POST button with a CSRF token would close the gap.
-- **Test script.** `prambanan_batik_checks.sh` in the project folder runs 74 checks on every page and admin action. Run instructions are at the top. Don't upload it to your host.
-- **Optional ideas.** Product data for Google rich results (price and rating stars), category pages in the sitemap, and uploading product photos instead of pasting links.
+- **Test script.** `prambanan_batik_checks.sh` in the project folder runs 90 checks on every page and admin action. Run instructions are at the top. Your host doesn't need it, and `.htaccess` blocks it.
+- **Optional ideas.** Category pages in the sitemap, and uploading product photos instead of pasting links.
 
 ## What the site does
 
 For visitors:
 - Browse batik by category, sorted by customer rating, on a layout that works on phones.
-- Open a product to see its photos, price in rupiah, description and reviews, then follow a buy button to Shopee, Tokopedia or another store.
+- Open a product to see all its photos (click a small one to make it big), price in rupiah, description and reviews, then follow a buy button to Shopee, Tokopedia or another store.
 - Share any page and get a preview card on WhatsApp, Facebook, X or Discord. Product pages use the product's photo; other pages use a branded 1200×630 image.
 - Read the Terms of Use and Privacy Policy, linked from the footer.
 
@@ -25,9 +25,9 @@ Behind the scenes:
 - **Admin panel.** Staff sign in to manage products, categories, reviews, product photos and other admin accounts. The dashboard shows counts and the latest reviews.
 - **CSV import.** You can add or update many products at once from a spreadsheet. The SKU decides whether a row creates a product or updates one.
 - **Click tracking.** `go.php` records each buy-button click (product and marketplace) before sending the visitor on.
-- **Preview mode.** If the database is down or has no products, the site shows sample products under a banner instead of an error.
+- **Preview mode.** If the database is down or has no products, the site shows sample products under a banner instead of an error. With the database down, the pages also answer "503, try later", so Google doesn't index the samples.
 - **Graceful gaps.** A product without a photo, or whose photo link has died, shows a placeholder with the site's kawung motif. An empty category says "No batik here yet". Unknown pages and products get a styled 404 page.
-- **SEO.** Each page has its own title, description and canonical URL. There's an XML sitemap and a generated `robots.txt`.
+- **SEO.** Each page has its own title, description and canonical URL. Product pages carry structured data (name, photos, price, rating) for search results. There's an XML sitemap and a generated `robots.txt`.
 - **Loading feedback.** A thin progress bar runs across the top when you change pages, product photos shimmer while they load, and submit buttons show a spinner.
 - **Login protection.** Five failed logins from one IP address lock that address out for 15 minutes.
 - **Accessible.** Every page passes a WCAG AA contrast check, works from the keyboard (skip link, visible focus ring), has one clear page heading, and uses touch targets of at least 44px on phones. Star ratings are read out as "Rated 4.5 out of 5". Motion is short and respects the reduced-motion setting.
@@ -219,7 +219,8 @@ BATIK-001,Parang Batik Cloth,350000,Hand-drawn parang pattern on cotton,1,https:
 - A row with a new SKU creates a product. A row with an existing SKU updates that product's name and price, plus its description and category when those cells aren't empty.
 - Write `price` in rupiah as digits only (`350000`). The import rejects `350.000`, so it can't end up as Rp 350.
 - `sku` and `name` can be up to 255 characters. The import skips longer ones and says which row.
-- Header names can be any case, and Excel's "CSV UTF-8" format works as it is. Put double quotes around values that contain commas. The import skips any row whose column count doesn't match the header and tells you which one.
+- Header names can be any case. Files saved from Excel work as they are, including ones with semicolons between the columns (Excel does that on a computer set to Indonesian). Put double quotes around values that contain the separator.
+- `image_url` must start with `https://`. Browsers don't show `http://` photos on this site. The import skips any row whose column count doesn't match the header and tells you which one.
 - New products get a slug from their name. If another product already uses it, the import adds `-2`, `-3` and so on.
 - Importing the same file twice doesn't add a second copy of a photo the product already has.
 - The import saves each row on its own. The summary lists every skipped row and why it was skipped.
@@ -229,15 +230,15 @@ BATIK-001,Parang Batik Cloth,350000,Hand-drawn parang pattern on cotton,1,https:
 - All queries use PDO prepared statements, and all output goes through `escape()` (`htmlspecialchars`).
 - Passwords use bcrypt (`password_hash()`, cost 12). Login always runs `password_verify()`, against a dummy hash if the email doesn't exist, so a wrong email and a wrong password take the same time and nobody can probe for accounts.
 - Every admin form, including the login form, carries a CSRF token, checked with `hash_equals()`.
-- Each admin request checks that the account still exists, so a deleted admin is signed out on their next click.
+- Each admin request checks that the account still exists, so a deleted admin is signed out on their next click. Changing a password signs that account out everywhere else.
 - Admin pages send `X-Robots-Tag: noindex, nofollow`, so search engines skip them even without `robots.txt`.
 - Five failed logins from one IP address within 15 minutes lock it out.
 - Session cookies are `HttpOnly` and `SameSite=Lax`, plus `Secure` over HTTPS. The session ID changes at login, an idle session ends after 30 minutes, and logout clears the cookie.
-- `go.php`, the photo form, the product buy links and the CSV import only accept URLs that start with `http://` or `https://`.
+- `go.php` and the product buy links only accept URLs that start with `http://` or `https://`. The photo form and the CSV import only accept `https://`.
 - Links that open in a new tab carry `rel="noopener noreferrer"`.
 - Every response gets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `Content-Security-Policy` headers (and `Strict-Transport-Security` over HTTPS), from `config.php` and again in `.htaccess`.
 - With `DEBUG_MODE` off, PHP errors go to the server log instead of the page. Admin pages log database errors and show a plain message, so visitors never see table names or SQL.
-- `.htaccess` blocks direct access to `config.php`, `db_connect.php` and `functions.php`, to `.env`, `.sql`, `.log`, `.md`, `.bak` and lock files, and to every dot-file and dot-folder (`.git`, `.claude`, `.htaccess`) except `.well-known`. It also turns off directory listings and sends visitors to HTTPS everywhere except `localhost`.
+- `.htaccess` blocks direct access to `config.php`, `db_connect.php` and `functions.php`, to `.env`, `.sql`, `.log`, `.md`, `.sh`, `.bak` and lock files, and to every dot-file and dot-folder (`.git`, `.claude`, `.htaccess`) except `.well-known`. It also turns off directory listings and sends visitors to HTTPS everywhere except `localhost` (and not again when a proxy such as Cloudflare already did).
 - Admin forms read input with `post_string()`, so a crafted array field (`name[]=x`) counts as empty instead of crashing PHP 8.
 
 ### Recommendations
@@ -277,7 +278,7 @@ UPDATE products p SET
 
 **The CSV import skipped rows.** The summary lists each skipped row and the reason. The usual causes are prices written as `350.000` (write `350000`), a `category_id` that doesn't exist (the import page lists the valid ones), a comma inside a value that isn't wrapped in quotes, or a file over 5 MB.
 
-**The sitemap has no products.** Either there are no products yet or the site can't reach the database. The sitemap still lists the fixed pages.
+**The sitemap has no products.** Either there are no products yet or the site can't reach the database. The sitemap still lists the fixed pages, and answers 503 when the database is down.
 
 ## Maintenance
 
@@ -290,6 +291,21 @@ UPDATE products p SET
 Proprietary and confidential. All rights reserved.
 
 ## Version history
+
+- **v2.13.0** (2026-12-17): Bug fixes
+  - Prices: typing `350.000` in the product form saved Rp 350. The form now asks for plain digits, as the CSV import already did.
+  - Dates: review ages and the sitemap's dates were off by the difference between Jakarta time and the database server's clock (7 hours on a typical host).
+  - Database down: pages answered 200 with sample products, or 404 for products that do exist. They now answer 503, so Google keeps the real pages. A product with no sample shows "We can't load this page right now".
+  - Photos: only a product's first photo was ever shown. The others now appear as small photos under it. `http://` photos, which browsers block on this site, are refused with a reason.
+  - Product pages show 10 reviews; they now say "These are the newest 10 of 12 reviews." when there are more. They also carry structured data for search results.
+  - CSV import: files with semicolons, files saved as Excel's plain "CSV" with accented letters, and cells that end in a backslash now import correctly. The last one used to swallow the row after it without a word. A file over the server's limit says so instead of "Your session expired".
+  - Changing an admin password now signs that account out everywhere else.
+  - Deleting or saving a category that's already gone says so, and so does deleting a review that's already gone. The category form keeps what you typed when saving fails.
+  - Keyboard: the "Skip to content" link scrolled the page but left the focus at the top. Smooth scrolling now respects the reduced-motion setting.
+  - After Back, the category menu matches the list again.
+  - Buy-button clicks from browsers with broken characters in their headers are counted.
+  - `.htaccess`: no redirect loop behind a proxy that handles HTTPS, and `.sh` files are blocked.
+  - The check script has 16 new checks (90 in total).
 
 - **v2.12.1** (2026-10-24): Small admin fixes
   - Deleting a product that's already gone (deleted in another tab, or a stray id) now says "We couldn't find that product. It may already be deleted." It used to say "Product deleted." anyway.

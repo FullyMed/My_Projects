@@ -286,7 +286,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String routeNotServedBody(Object mode) {
-    return '$mode has no station at your origin or destination. Try another mode.';
+    return '$mode doesn\'t run between these two places. Try another mode.';
   }
 
   @override
@@ -314,7 +314,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorSearchFailed =>
-      'Check your internet connection and try again.';
+      'Check your internet connection, or try again in a minute.';
 
   @override
   String get retry => 'Retry';
@@ -437,7 +437,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyPolicyTitle => 'Privacy Policy';
 
   @override
-  String get privacyLastUpdated => 'Last updated: October 15, 2026';
+  String get privacyLastUpdated => 'Last updated: December 17, 2026';
 
   @override
   String get privacyPolicyIntro =>
@@ -455,7 +455,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacySection2Body =>
-      'In Mock mode, nothing you search leaves your device. In API mode, the App sends the origin and destination station codes of HSR and TRA searches to our small relay server, a proxy hosted on Cloudflare. The relay passes them to Taiwan\'s official TDX open-data platform to get real fares. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data for a few hours to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.';
+      'In Mock mode, nothing you search leaves your device. In API mode, the App downloads the full HSR and TRA fare tables from our small relay server, a proxy hosted on Cloudflare, and looks up your route on your device. So your origin and destination never leave it. The relay gets the tables from Taiwan\'s official TDX open-data platform. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.';
 
   @override
   String get privacySection3Title => 'Analytics';

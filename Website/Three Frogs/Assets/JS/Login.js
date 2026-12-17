@@ -4,19 +4,26 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorMessage = document.getElementById("errorMessage");
 
   let csrfToken = null;
-  async function fetchCsrfToken() {
+  async function checkSession() {
     try {
-      const response = await fetch("Assets/PHP/check_session.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      });
-      const result = await response.json();
+      const result = await fetchSession();
       csrfToken = result.csrfToken || null;
+      return result.loggedIn;
     } catch (error) {
-      console.error("Failed to fetch CSRF token:", error);
+      console.error("Session check failed:", error);
+      return false;
     }
   }
-  fetchCsrfToken();
+
+  function leavePage() {
+    // Back to the page that sent them here (e.g. Booking.html), if any
+    window.location.href = safeNextPage() || "index.html";
+  }
+
+  // Already logged in: nothing to do here
+  checkSession().then(loggedIn => {
+    if (loggedIn) leavePage();
+  });
 
   if (loginForm) {
     loginForm.addEventListener("submit", async (e) => {
@@ -44,13 +51,12 @@ document.addEventListener("DOMContentLoaded", () => {
       // Navbar.js's run in parallel without a cookie and can each start a
       // different session — only one survives, so the token cached at page
       // load may belong to the other one. By submit time the cookie is settled.
-      await fetchCsrfToken();
+      const submitBtn = loginForm.querySelector('button[type="submit"]');
+      setButtonLoading(submitBtn, "Logging in...");
+      await checkSession();
 
       const formData = new FormData(loginForm);
       if (csrfToken) formData.append("csrf_token", csrfToken);
-
-      const submitBtn = loginForm.querySelector('button[type="submit"]');
-      setButtonLoading(submitBtn, "Logging in...");
 
       try {
         const response = await fetch("Assets/PHP/login.php", {
@@ -68,8 +74,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
-        // Back to the page that sent them here (e.g. Booking.html), if any
-        window.location.href = safeNextPage() || "index.html";
+        leavePage();
 
       } catch (err) {
         console.error("Error during login:", err);

@@ -76,6 +76,8 @@ $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
 
 // Session cookie hardening. Must run before session_start() (header.php / admin/auth.php).
 if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
+    // PHP may delete session files after 24 minutes by default, which is sooner than SESSION_TIMEOUT.
+    ini_set('session.gc_maxlifetime', (string)SESSION_TIMEOUT);
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => (SITE_PATH !== '' ? SITE_PATH : '') . '/',

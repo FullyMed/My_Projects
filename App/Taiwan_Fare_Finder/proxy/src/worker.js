@@ -31,6 +31,10 @@ const ALLOWED_PREFIXES = ["Rail/THSR/", "Rail/TRA/"];
 // Edge-cache successful responses. Fares/timetables change rarely.
 const EDGE_CACHE_SECONDS = 6 * 60 * 60;
 
+// A second copy, kept longer and served only when TDX can't answer. TDX allows
+// about 5 calls a minute, so a few stray requests are enough to block it.
+const BACKUP_CACHE_SECONDS = 7 * 24 * 60 * 60;
+
 // Matches the 60-second period in wrangler.toml, for the Retry-After header.
 const RATE_LIMIT_PERIOD_SECONDS = 60;
 
@@ -89,30 +93,41 @@ export default {
       return withCors(hit, cors);
     }
 
+    const backupKey = new Request(`${target}${target.search ? "&" : "?"}tff-backup=1`);
+    const backupOr = async (error) => {
+      const old = await cache.match(backupKey);
+      if (!old) return error;
+      const resp = withCors(old, cors);
+      resp.headers.set("Cache-Control", "no-store");
+      resp.headers.set("X-TFF-Stale", "1");
+      return resp;
+    };
+
     // Shared cap on TDX calls from this location. Varying the query string
     // skips the edge cache, and many IPs skip the per-IP limit, so this is
     // what actually protects the TDX quota.
     if (!(await allowed(env.UPSTREAM_LIMITER, "tdx"))) {
-      return rateLimited("upstream_busy", cors);
+      return backupOr(rateLimited("upstream_busy", cors));
     }
 
     let token;
     try {
       token = await getToken(env);
     } catch (e) {
-      return json({ error: "tdx_auth_failed" }, 502, cors);
+      return backupOr(json({ error: "tdx_auth_failed" }, 502, cors));
     }
 
     let upstream;
+    let body;
     try {
       upstream = await fetch(target.toString(), {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       });
+      body = await upstream.text();
     } catch (e) {
-      return json({ error: "tdx_unreachable" }, 502, cors);
+      return backupOr(json({ error: "tdx_unreachable" }, 502, cors));
     }
 
-    const body = await upstream.text();
     const headers = new Headers(cors);
     headers.set("Content-Type", "application/json; charset=utf-8");
 
@@ -120,11 +135,16 @@ export default {
       headers.set("Cache-Control", `public, max-age=${EDGE_CACHE_SECONDS}`);
       const resp = new Response(body, { status: 200, headers });
       ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+      headers.set("Cache-Control", `public, max-age=${BACKUP_CACHE_SECONDS}`);
+      ctx.waitUntil(cache.put(backupKey, new Response(body, { status: 200, headers })));
       return resp;
     }
 
+    // A refused token (e.g. revoked early) must not be reused until it expires.
+    if (upstream.status === 401) cachedToken = null;
+
     // Pass through non-200s without caching, but don't leak upstream detail.
-    return json({ error: "tdx_error", status: upstream.status }, 502, cors);
+    return backupOr(json({ error: "tdx_error", status: upstream.status }, 502, cors));
   },
 };
 

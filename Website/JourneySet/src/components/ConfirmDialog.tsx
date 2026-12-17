@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useModalFocus } from '../hooks/useModalFocus';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 
 interface ConfirmDialogProps {
   title: string;
@@ -25,9 +26,11 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onCancel,
 }) => {
   const [busy, setBusy] = useState(false);
-  const { modalRef } = useModalFocus(true, () => {
+  const closeUnlessBusy = () => {
     if (!busy) onCancel();
-  });
+  };
+  const { modalRef } = useModalFocus(true, closeUnlessBusy);
+  const backdrop = useBackdropClose(closeUnlessBusy);
 
   const handleConfirm = async () => {
     setBusy(true);
@@ -42,9 +45,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     <div
       className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-[60]"
       role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onCancel();
-      }}
+      {...backdrop}
     >
       <div
         ref={modalRef}

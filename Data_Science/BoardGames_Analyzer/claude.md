@@ -157,6 +157,7 @@ BoardGames_Analyzer/
 │       ├── architecture.png       ← old Fig. 1 (web-style mockup); no longer used by the paper
 │       └── performance_chart.png
 │
+├── tests/test_search.py            ← Engine input and Recommendation page tests (unittest)
 ├── app.py                          ← Original single-page Streamlit app (root)
 ├── recommender.py                  ← Synced copy of engine (kept in sync with App/recommender.py)
 ├── Requirements.txt
@@ -257,6 +258,9 @@ Original single-page Streamlit app, kept for reference. Run with `streamlit run 
 
 # Run the full multi-page App (recommended)
 streamlit run App/app.py
+
+# Run the tests (about 15 s)
+.venv\Scripts\python.exe -m unittest discover tests
 
 # Run the original single-page app (root)
 streamlit run app.py
@@ -670,6 +674,17 @@ Found by a WCAG AA contrast audit (all pages, both themes, OS in both modes), ke
 - **Combined mode excluded seeds by typed name only:** it now also excludes the resolved seed ids. This is defensive: a leak into the top 20 was *not* reproducible even with the old code, because title-similarity scores always outrank trait-only rows.
 - **pandas FutureWarning** (`fillna` downcasting on the object-dtype `score_like` of an empty title result): coerced with `pd.to_numeric` first.
 - **Analytics "Most Reviewed Games"** actually charts `usersrated`: renamed "most-rated games".
+
+## 2026-12-17 fix pass (bugs 21-25, not committed yet)
+The engine's output is unchanged for exact titles: 180 reference searches gave byte-identical results before and after, so the paper's numbers still hold (Notebook 09 only looks up exact, unique names).
+
+- **Bug 21: every second edit to a text box was lost** (`1_Recommendation.py`, root `app.py`). Typing "Catan" and then changing it to "Catan, Azul" snapped back to "Catan". The boxes passed `value=st.session_state[...]`, and a changing `value=` makes Streamlit build a new widget. They now use `key=` (`remembered_text_input()`), which also keeps the text when the visitor opens another page. Never pass a changing `value=` to a widget.
+- **Bug 22: title search needed exact punctuation and accents.** "Ticket to Ride Europe" and "Brass Birmingham" found nothing, and "orleans" picked New Orleans Big Band. `search_titles()` now tries, in order: the exact name, the name without accents and punctuation (`fold_text`), BGG's `alternate` names ("The Settlers of Catan" gives Catan; translated names work too), a substring, then whole words without punctuation.
+- **Bug 23: terms with a comma couldn't be searched**, including "Deck, Bag, and Pool Building" (760 games). `split_titles()` / `split_traits()` keep the commas of known names.
+- **Bug 24: traits BGG doesn't have were ignored without a word.** The page now names them and suggests the closest term ("deck building" gives Deck, Bag, and Pool Building), and does the same for titles ("carcasonne" gives Carcassonne). Unknown traits are left out of the search.
+- **Bug 25: 499 games with no complexity votes counted as Light.** BGG stores 0 for them; the engine and Analytics now read 0 as unknown.
+- Analytics logged a traceback on every run because Streamlit can't hash a column of lists; `top_values()` now takes the raw column.
+- Added `tests/test_search.py` (13 tests for the engine's input handling and the page): `.venv\Scripts\python.exe -m unittest discover tests`. Run it after any change to `recommender.py` or `1_Recommendation.py`; it also checks that the two engine copies are identical.
 
 ---
 

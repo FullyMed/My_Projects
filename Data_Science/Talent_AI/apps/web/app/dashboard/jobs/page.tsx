@@ -21,12 +21,15 @@ export default function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
 
   async function loadJobs(atOffset: number) {
     setLoadingJobs(true);
     try {
-      const data = await apiFetch<Job[]>(`/jobs?limit=${PAGE_SIZE}&offset=${atOffset}`);
-      setJobs(data);
+      // One more than a page, to know whether there is a next page.
+      const data = await apiFetch<Job[]>(`/jobs?limit=${PAGE_SIZE + 1}&offset=${atOffset}`);
+      setJobs(data.slice(0, PAGE_SIZE));
+      setHasMore(data.length > PAGE_SIZE);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -54,7 +57,14 @@ export default function JobsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, raw_text: rawText, required_skills: skills }),
       });
-      await apiFetch(`/jobs/${job.id}/rank`, { method: "POST" });
+      // The job is saved by now. If ranking it fails, still open its page, where
+      // Re-rank tries again. Staying here would invite a second submit, and that
+      // makes a second job, which can't be deleted and counts toward the plan.
+      try {
+        await apiFetch(`/jobs/${job.id}/rank`, { method: "POST" });
+      } catch {
+        // The job page says there's no ranking yet.
+      }
       router.push(`/dashboard/jobs/${job.id}`);
     } catch (err) {
       setError(errorMessage(err));
@@ -156,7 +166,7 @@ export default function JobsPage() {
                 </a>
               ))}
             </div>
-            {(offset > 0 || jobs.length === PAGE_SIZE) && (
+            {(offset > 0 || hasMore) && (
             <div className="flex items-center justify-between">
               <Button
                 variant="secondary"
@@ -167,7 +177,7 @@ export default function JobsPage() {
               </Button>
               <Button
                 variant="secondary"
-                disabled={jobs.length < PAGE_SIZE}
+                disabled={!hasMore}
                 onClick={() => setOffset(offset + PAGE_SIZE)}
               >
                 Next

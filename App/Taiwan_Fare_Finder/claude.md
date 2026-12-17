@@ -10,7 +10,7 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 flutter pub get          # install dependencies
 flutter run              # run on a connected device or emulator
 flutter analyze          # lint (flutter_lints)
-flutter test             # unit + widget tests (test/, 32 tests, real TDX fixtures)
+flutter test             # unit + widget tests (test/, 43 tests, real TDX fixtures)
 flutter gen-l10n         # regenerate the ARB localization stubs (rarely needed)
 flutter build apk        # build Android
 flutter build ios        # build iOS
@@ -82,9 +82,9 @@ All user-facing text (the ARB strings in every language, the store listings, the
 
 - Offline on: returns cached results only. An empty result surfaces the `'offline_no_cache'` error key.
 - `DataMode.mock`: `_searchMock` seeds a deterministic FNV-1a hash with `(queryKey | mode)`, so the same route always gets the same fares and duration.
-- `DataMode.api`: `_searchApi` sends HSR and TRA to `TdxFareService` and uses the mock for every other mode. A mode with no station on the route (Keelung has no HSR) makes `TdxFareService` throw `RouteNotServedException`. `_searchApi` catches it per mode, skips that mode and returns it in `FareSearchResponse.unservedModes` → `FareController.unservedModes`. The UI shows "Not served on this route: HSR" above the other results on Compare, or a "No service on this route" empty state on Search. Any other failure aborts the whole search and falls back to cache with the `'showing_cached_results'` snack key, or `'search_failed'` if the cache is empty too. It never falls back to mock.
-- Cache: up to 100 queries, evicted least-recently-used by `updatedAt`, kept per `userId`.
-- `FareSource`: `mock` (deterministic fake, "Mock data" badge), `live` (fresh from TDX, teal "Live" badge), `cache` (from local storage, grey "Saved" badge). `upsertCache` always stores `live` results as `cache`.
+- `DataMode.api`: `_searchApi` sends HSR and TRA to `TdxFareService` and uses the mock for every other mode. A mode that can't make the trip (Keelung has no HSR; New Taipei and Banqiao share one station) makes `TdxFareService` throw `RouteNotServedException`. `_searchApi` catches it per mode, skips that mode and returns it in `FareSearchResponse.unservedModes` → `FareController.unservedModes`. The UI shows "Not served on this route: HSR" above the other results on Compare, or a "No service on this route" empty state on Search. Any other failure aborts the whole search and falls back to cache with the `'showing_cached_results'` snack key, or `'search_failed'` if the cache is empty too. It never falls back to mock.
+- Cache: up to 100 queries, evicted least-recently-used by `updatedAt`, kept per `userId` (`_writeForUser` leaves other users' rows alone). `replaceCache` drops every older row of the same query first, so a mock HSR fare can't come back offline after API mode said "not served". The card's "Last updated" shows `fetchedAt` (`createdAt`), never `updatedAt`, which moves each time a saved result is opened.
+- `FareSource`: `mock` (deterministic fake, "Mock data" badge), `live` (fresh from TDX, teal "Live" badge), `cache` (from local storage, grey "Saved" badge). `replaceCache` stores everything as `cache`; `FareResult.isMock` still knows a saved estimate by its `mock_` ID, and the card then shows "Mock data" next to "Saved".
 
 Error and snack keys (`'offline_no_cache'`, `'search_failed'`, `'showing_cached_results'`) are raw strings the UI looks up through `TffLocalizations`.
 
@@ -95,11 +95,13 @@ Error and snack keys (`'offline_no_cache'`, `'search_failed'`, `'showing_cached_
 - Proxy mode (set): `TdxFareService` prefixes every request with the proxy URL and sends no `Authorization` header. The Cloudflare Worker in `proxy/` holds the secret and adds the token. This is the only supported release setup. Web builds refuse a direct call, so the secret can never land in `main.dart.js`.
 - Direct mode (unset): `TdxAuthService` (`lib/services/tdx_auth_service.dart`) runs the OAuth2 `client_credentials` flow with `AppConfig.tdxClientId` / `tdxClientSecret` (from the `TDX_CLIENT_ID` / `TDX_CLIENT_SECRET` defines, usually in a gitignored `tdx.env.json`) and keeps the token in memory, refreshing it 60 s before expiry. No secret is stored in source. Without credentials, `getToken()` throws and the search falls back to cache. Local development only.
 
-Station IDs must match `^[0-9A-Za-z]{2,10}$` before they go into the OData `$filter`. The app decodes TDX responses as UTF-8 from the raw bytes and checks their shape; any mismatch throws and the caller falls back to cache. Never use `resp.body`: without a charset header it decodes as Latin-1, which breaks the `成自` matching. `TdxFareService` takes an optional `http.Client` (passed through `FareService(httpClient:)`) so tests can serve fixtures, and creates its default client on first use.
+**Download whole tables, never one route.** TDX allows about 5 calls a minute on this key (measured 2026-12-17: the 6th gets a 429), and all users share the key. Until that day the app asked for one origin-destination pair at a time (about 290 different URLs), so two or three people searching new routes broke live fares for everyone. `TdxFareService._table` now downloads the HSR fares (132 rows), the TRA fares for the 12 stations the app offers (132 rows, one fixed `$filter`) and the HSR timetable, keeps each in memory for 12 hours, and looks the route up in it. Those 3 URLs are the same for every user, so the Worker's cache answers nearly all of them. Anything new that's fetched from TDX should follow the same pattern.
+
+Every request has a 15-second timeout (`requestTimeout`); `http` has none of its own, and a stalled connection used to load forever. Station IDs must match `^[0-9A-Za-z]{2,10}$`. The app decodes TDX responses as UTF-8 from the raw bytes and checks their shape; any mismatch throws and the caller falls back to cache. Never use `resp.body`: without a charset header it decodes as Latin-1, which breaks the `成自` matching. `TdxFareService` takes an optional `http.Client` (passed through `FareService(httpClient:)`) so tests can serve fixtures, and creates its default client on first use.
 
 What `TdxFareService` (`lib/services/tdx_fare_service.dart`) fetches:
 
-- HSR: `THSR/ODFare`, plus `THSR/GeneralTimetable` (cached 12 h in memory) for the shortest direct-train duration. With no direct trains it falls back to the speed estimate. Adult = `TicketType 1 / FareClass 1 / CabinClass 1`. Child and senior both use the concession fare `FareClass 9 / CabinClass 1` (half price, e.g. Taipei→Zuoying 1490 / 745), with 50% as a fallback.
+- HSR: `THSR/ODFare`, plus `THSR/GeneralTimetable` for the shortest direct-train duration. With no direct trains it falls back to the speed estimate. Adult = `TicketType 1 / FareClass 1 / CabinClass 1`. Child and senior both use the concession fare `FareClass 9 / CabinClass 1` (half price, e.g. Taipei→Zuoying 1490 / 745), with 50% as a fallback.
 - TRA: `TRA/ODFare`. Adult = `成自`, child = `孩自`, senior = `愛孩自` (the concession fare for seniors 65+, disabled passengers and children), all Ziqiang. Duration uses the speed estimate, because TRA's many train types make timetable parsing unreliable.
 - Student fares are estimates on both railways, since neither sells a fixed student ticket. The student price is 85% of adult, flagged with `FareBreakdown.studentEstimated = true` (kept in the cache) and shown as "Student (est.)". Mock results don't set the flag, because the whole card already carries the Mock badge.
 - `fetch` throws `ArgumentError` for any other mode. `_searchApi` never sends other modes to it.
@@ -107,8 +109,9 @@ What `TdxFareService` (`lib/services/tdx_fare_service.dart`) fetches:
 Station name → TDX ID maps live in `lib/config/tdx_station_map.dart` (`hsrStationId`, `traStationId`). All IDs were re-checked against the live `Rail/THSR/Station` and `Rail/TRA/Station` endpoints on 2026-10-01. `New Taipei` maps to Banqiao (HSR `1010`, TRA `1020`). Keelung is left out of the HSR map on purpose, because it has no HSR station, so it shows up as "not served".
 
 Tests (`test/`):
-- `services/tdx_fare_service_test.dart` parses real TDX responses captured through the proxy on 2026-10-01 (`test/fixtures/`), served by a `MockClient` with no charset header.
-- `services/fare_service_test.dart` covers mock determinism, not-served, cache fallback, offline mode, LRU (100) and per-user clearing.
+- `services/tdx_fare_service_test.dart` parses real TDX responses captured through the proxy (`test/fixtures/`: fare rows from 2026-12-17, timetable rows from 2026-10-01), served by a `MockClient` with no charset header.
+- `services/fare_service_test.dart` covers mock determinism, not-served, cache fallback, offline mode, LRU (100), keeping other users' rows, and saved mock fares staying marked.
+- `services/location_service_test.dart` covers 臺/台, and `widgets/saved_mock_badge_test.dart` the badges and time on saved cards.
 - `services/saved_routes_test.dart` covers de-duplication that ignores mode order, and keeping other users' rows.
 - `controllers/fare_controller_test.dart` covers the stale-response guard and Search/Compare independence.
 - `widgets/` drives the real `TffApp`: the search → compare → favorite → Saved flow, Settings open/close, a zh_Hant history re-run onto Compare, overflow checks of every page at 375 dp in Indonesian and in a 1280×640 desktop window, every page with real content at 375 dp with 200% system text in Indonesian, with no price or route name cut off (`large_text_layout_test.dart`), and keyboard Tab/Space on the Settings choices with a visible focus ring (`keyboard_focus_test.dart`).
@@ -124,7 +127,7 @@ Tests (`test/`):
 `LocationService` (`lib/services/location_service.dart`) is static-only:
 - `starterLocations`: all 13 locations (12 cities, plus Banqiao as a separate New Taipei stop).
 - `popular()`: a short curated list shown before the user has any history.
-- `filter(query)`: case-insensitive search across all name fields.
+- `filter(query)`: case-insensitive search across all name fields. 臺 counts as 台, here and in `findByAnyName`.
 - `findByAnyName(raw)`: exact match on any localized name.
 - `displayName(raw, locale)` / `routeLabel(origin, destination, locale)`: localized names for stored query tokens (history, favorites, result subtitles).
 - `groupByCityEn(locations)`: groups locations into a `Map<String, List<Location>>` keyed by English city name, for the grouped sections in `LocationPickerSheet`.
@@ -254,7 +257,7 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 - HSR and TRA are live through TDX. Don't revert them to `UnimplementedError`. Adding a mode to the API path means adding it to `TdxFareService.fetch` and to a station map.
 - Offline must always work. The cache and the offline toggle have to function whatever the API is doing.
 - Use `Location` for UI inputs. Never pass raw city-name strings from the UI to controllers; resolve them through `LocationService` and pass `location.queryToken` for cache keys and station lookups. To display a stored token, go through `LocationService.routeLabel` / `displayName` so it's localized.
-- Run `flutter analyze` and `flutter test` before calling a change done. Both were clean on 2026-10-24 (32 tests).
+- Run `flutter analyze` and `flutter test` before calling a change done. Last clean on 2026-12-17 (43 tests).
 - Flutter version: the old laptop ran Flutter 3.29.3; on 2026-12-07 the project moved to a new laptop with Flutter 3.50.1 (`C:\flutter`). That Flutter's `flutter_localizations` needs `intl ^0.20.3`, so `pubspec.yaml` now says `intl: ^0.20.2` instead of the exact `0.20.2` (still fine on 3.29.3), and `pubspec.lock` moved 13 packages. Flutter also added an `analyzer: exclude:` block (build and platform folders) to `analysis_options.yaml`. On 3.50.1, `flutter analyze` reports 41 infos and no errors or warnings: all `deprecated_member_use`, because Flutter 3.47 deprecated `package:flutter/material.dart` in favour of `package:material_ui/material_ui.dart`. Moving the imports over is a separate change; 32 tests pass.
 - Android build on Flutter 3.50.1 (2026-12-07): Flutter 3.50.1 refuses Gradle below 9.3.1, so the Android build moved to Gradle 9.5.0 (`gradle-wrapper.properties`), Android Gradle Plugin 9.3.1 and Kotlin 2.4.20 (`settings.gradle`), the versions in Flutter 3.50.1's own template. Flutter's migrator added `android.builtInKotlin=false` and `android.newDsl=false` to `gradle.properties`, which keep the old DSL (`kotlinOptions`, `minifyEnabled`) and the `kotlin-android` plugin working under AGP 9; leave them until `app/build.gradle` is moved to the new DSL. Also in `gradle.properties`: the hardcoded `org.gradle.java.home` (the old laptop's JDK 17 path) is gone, and Flutter now picks the JDK through `flutter config --jdk-dir` (JDK 21 on the new laptop, because Java 25 is too new for Gradle 8 and the default there). `kotlin.incremental=false` is new too, because Kotlin's incremental cache fails with "Could not close incremental caches" when the project (D:) and the pub cache (C:) are on different drives. NDK 28.2.13676358 was installed with `sdkmanager --package_file`, because cmd splits `ndk;28.2...` on the semicolon. Debug and release APKs both build (the release one debug-signed until the upload keystore is back). The release APK is 51.7 MB instead of 24.3 MB only because AGP 9 stores native libraries uncompressed; the dex is smaller. Nothing has run on a device since the upgrade.
 - Upload keystore: `android/key.properties` points to `C:\Users\felix\keys\taiwan-fare-finder-upload.jks` on the old laptop. It wasn't copied to the new laptop as of 2026-12-07. Until it is, and `storeFile` points to the new location, release builds are debug-signed (the build prints a warning).
@@ -269,6 +272,20 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 ## Open items
 
 Carried over between sessions. Read this before assuming the project is finished.
+
+### 2026-12-17 fix pass (not committed yet)
+
+A full check of the app found these, all fixed with tests first:
+- Live fares broke for everyone after about 5 new routes a minute (the TDX limit). See "Download whole tables" under "TDX API integration".
+- New Taipei to Banqiao failed the whole search in API mode, because both use one station. It's now "not served".
+- A stalled connection left the search loading forever; requests now time out after 15 seconds.
+- Saved estimates showed only "Saved", so a made-up fare looked real. Saved cards also showed the time they were last opened as "Last updated".
+- An old mock HSR fare could come back offline for a route without HSR.
+- Saving a search deleted other users' saved fares (hidden so far, since the app has one local user).
+- Typing 臺北, 臺中 or 臺南 found nothing.
+- Changing the form during a search could save the wrong route to history.
+- The Worker now keeps a 7-day backup of each table and serves it (header `X-TFF-Stale: 1`) when TDX fails or the shared cap is hit, drops a token TDX refuses, and caps TDX calls at 5 a minute instead of 120. 8 Worker tests. **Needs a redeploy.**
+- The Privacy Policy now says the route never leaves the device, and "no service" and "search failed" have clearer text in all languages.
 
 ### Next chat: start here (updated 2026-10-24)
 
@@ -299,10 +316,11 @@ Small things seen on the device and left alone (Felix's call):
 
 Claude can do these (ask Felix first, then follow the rules in this file):
 1. ~~Run the app on the Android emulator~~ (done 2026-10-24, see above). A real phone is still worth a look before release.
-2. ~~Add rate limiting to the proxy~~ (written 2026-10-24, committed in `f25d85e`, deployed 2026-12-11). The Worker uses two `[[ratelimits]]` bindings: `IP_LIMITER` (60 per minute per `CF-Connecting-IP`, on every proxied request) and `UPSTREAM_LIMITER` (120 per minute on one shared key, only on edge-cache misses, so it caps TDX calls whatever the IP or query). Over a limit the Worker answers 429 with `Retry-After: 60`. A missing binding lets requests through, and `/health` then shows `"rateLimit": false`. Wrangler went from 3 to 4 (`proxy/package.json`), because Wrangler 3 drops `[[ratelimits]]` with only a warning. `proxy/package.json` is now `"type": "module"`, and `npm test` runs `proxy/test/worker.test.js` (6 tests). Checked with a `wrangler deploy --dry-run` (both bindings listed) and with `wrangler dev`, where the 61st request from one IP got a 429. A WAF rule can't do this job, because WAF rules belong to a zone and the Worker runs on `workers.dev`. Felix deploys: `cd proxy`, `npm install`, `npx wrangler deploy`, then `curl .../health`. The app shows a 429 like any failed search ("Couldn't get fares", or saved fares if it has them); a person searching won't hit 60 a minute. `npm audit` flags `undici` inside Miniflare, which only runs for `wrangler dev` and doesn't ship; `npm audit fix --force` would downgrade Wrangler to 4.35, so leave it.
+2. ~~Add rate limiting to the proxy~~ (written 2026-10-24, committed in `f25d85e`, deployed 2026-12-11). The Worker uses two `[[ratelimits]]` bindings: `IP_LIMITER` (60 per minute per `CF-Connecting-IP`, on every proxied request) and `UPSTREAM_LIMITER` (120 per minute, lowered to 5 on 2026-12-17, on one shared key, only on edge-cache misses, so it caps TDX calls whatever the IP or query). Over a limit the Worker answers 429 with `Retry-After: 60`. A missing binding lets requests through, and `/health` then shows `"rateLimit": false`. Wrangler went from 3 to 4 (`proxy/package.json`), because Wrangler 3 drops `[[ratelimits]]` with only a warning. `proxy/package.json` is now `"type": "module"`, and `npm test` runs `proxy/test/worker.test.js` (6 tests). Checked with a `wrangler deploy --dry-run` (both bindings listed) and with `wrangler dev`, where the 61st request from one IP got a 429. A WAF rule can't do this job, because WAF rules belong to a zone and the Worker runs on `workers.dev`. Felix deploys: `cd proxy`, `npm install`, `npx wrangler deploy`, then `curl .../health`. The app shows a 429 like any failed search ("Couldn't get fares", or saved fares if it has them); a person searching won't hit 60 a minute. `npm audit` was cleared with a plain `npm audit fix` on 2026-12-17 (never use `--force`; it downgrades Wrangler).
 3. ~~Clean up dead code and stale docs~~ (done 2026-10-24, committed in `f25d85e`). Deleted `lib/ui/tff_fare_table.dart`, the `api_not_ready` error (its branches in `search_page.dart` and `compare_page.dart`, the `UnimplementedError` check in `fare_controller.dart`, the `errorApiNotReady` string and getter) and the stale `architecture.md`, `design_system.md` and `ui_components_notes.md`. A scan for strings nothing reads also removed six more from all four ARB files and `TffLocalizations`: `noResultsBody`, `offlineDataBadge`, `duration`, `transfers`, `fareByCategory`, `selectAtLeastOneMode`. Every remaining file in `lib/` is imported somewhere. Analyze and 32 tests pass. All of it is in git history if a piece is ever wanted back.
 
 Only Felix can do these (Claude can explain the steps):
+- **Redeploy the Worker** (changed 2026-12-17): `cd proxy`, `npx wrangler deploy`, then check `/health`. The app's fixes already work with the old Worker; this adds the safety net below.
 4. Create the Android upload keystore and fill in `android/key.properties` (passwords).
 5. Host the Privacy Policy and a Support page at public URLs, then add them to both store listing files.
 6. Confirm category, age rating and price (suggested: Travel, Everyone/4+, Free).

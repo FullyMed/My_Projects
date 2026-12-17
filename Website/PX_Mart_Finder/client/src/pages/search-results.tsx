@@ -1,6 +1,6 @@
 import { ProductCard } from "@/components/product-card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -12,9 +12,10 @@ import {
 import { CATEGORIES, PRODUCTS, SYNONYMS, countProducts, isInCategory, isInSubCategory } from "@/lib/data";
 import type { Product } from "@/lib/data";
 import { useLanguage, useStore } from "@/lib/i18n";
-import { normalizeAisle } from "@/lib/normalize";
+import { normalizeAisle, normalizeSearchText } from "@/lib/normalize";
 import { usePageMeta } from "@/lib/seo";
 import { useRecentSearches } from "@/lib/storage";
+import { cn } from "@/lib/utils";
 import Fuse from "fuse.js";
 import { motion } from "framer-motion";
 import {
@@ -26,9 +27,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 
 // Big categories have 200+ products; drawing every card at once made these pages slow on phones.
 const PAGE_SIZE = 40;
@@ -55,8 +56,46 @@ const fuse = new Fuse(PRODUCTS, { keys: [...SEARCH_KEYS], threshold: 0.19, ignor
 // them too ran a full Fuse pass per synonym ("milk tea" took up to 11s on a slowed phone) and pulled in
 // junk: "latte" matched every "battery", and "soda" matched hundreds of soaps.
 const searchableText = PRODUCTS.map((p) =>
-  SEARCH_KEYS.flatMap((key) => p[key]).join("\n").toLowerCase()
+  SEARCH_KEYS.flatMap((key) => normalizeSearchText([p[key]].flat().join(" | "))).join("\n")
 );
+
+const CJK_ONLY = /^[\u3400-\u9fff]+$/;
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Tests one typed word against a product's text. Latin words match from the start of a word, so "up" isn't found in "cup". */
+function wordTest(word: string): (text: string) => boolean {
+  if (/^[a-z0-9]/.test(word)) {
+    const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(word)}`);
+    return (text) => pattern.test(text);
+  }
+  // Chinese is typed without spaces ("統一泡麵" is a brand plus a product). If no product has the
+  // whole text, look for products that have both halves of it, wherever it can be split.
+  if (CJK_ONLY.test(word) && word.length >= 4 && !searchableText.some((text) => text.includes(word))) {
+    const halves = Array.from({ length: word.length - 3 }, (_, i) => [word.slice(0, i + 2), word.slice(i + 2)]);
+    return (text) => halves.some(([a, b]) => text.includes(a) && text.includes(b));
+  }
+  return (text) => text.includes(word);
+}
+
+/**
+ * Products that have every typed word, in any order and in any field. Fuse reads the query as one
+ * phrase, so on its own "光泉 鮮乳" (a brand and a product) found nothing.
+ */
+function findAllWords(term: string): Set<Product> {
+  const tests = term.split(" ").map(wordTest);
+  return new Set(PRODUCTS.filter((_, i) => tests.every((test) => test(searchableText[i]))));
+}
+
+const SORTS = ["relevance", "name", "aisle"];
+
+function searchUrl(params: URLSearchParams) {
+  const query = params.toString();
+  return query ? `/search?${query}` : "/search";
+}
+
+// How many products were on screen for the last list, so Back from a product returns to the same
+// place instead of to a list cut down to its first page.
+let lastShown = { key: "", count: PAGE_SIZE };
 
 export default function SearchResults() {
   const { t, language } = useLanguage();
@@ -75,42 +114,72 @@ export default function SearchResults() {
   const [query, setQuery] = useState(q);
   const [debouncedQuery] = useDebounce(query, 300);
   const brandFilter = searchParams.get("brand");
-  const sortBy = searchParams.get("sort") || "relevance";
+  const sortParam = searchParams.get("sort") || "";
+  const sortBy = SORTS.includes(sortParam) ? sortParam : "relevance";
 
   // The count is stored with the list it belongs to, so a new search or filter starts back at
   // one page on the same render instead of flashing the old count first.
-  const listKey = `${debouncedQuery}|${search}`;
-  const [shown, setShown] = useState({ key: listKey, count: PAGE_SIZE });
+  const listKey = search;
+  const [shown, setShown] = useState(lastShown);
   const visibleCount = shown.key === listKey ? shown.count : PAGE_SIZE;
 
+  const showMore = () => {
+    lastShown = { key: listKey, count: visibleCount + PAGE_SIZE };
+    setShown(lastShown);
+  };
+
+  // A new search or filter is a new list, so it starts at the top. The layout only does this when
+  // the path changes. Back and forward are left to the browser, which restores the old position.
+  const previousList = useRef(listKey);
+  const isHistoryMove = useRef(false);
   useEffect(() => {
-    setQuery(q);
+    const onPopState = () => {
+      isHistoryMove.current = true;
+    };
+    // Capture, so this runs before wouter's own listener re-renders the page.
+    window.addEventListener("popstate", onPopState, true);
+    return () => window.removeEventListener("popstate", onPopState, true);
+  }, []);
+  useEffect(() => {
+    if (previousList.current !== listKey && !isHistoryMove.current) window.scrollTo(0, 0);
+    previousList.current = listKey;
+    isHistoryMove.current = false;
+  }, [listKey]);
+
+  // Follow the URL, but keep a space that's still being typed ("green " on the way to "green tea").
+  useEffect(() => {
+    setQuery((current) => (current.trim() === q ? current : q));
   }, [q]);
 
   useEffect(() => {
-    const currentParams = new URLSearchParams(window.location.search);
-    if (debouncedQuery !== (currentParams.get("q") || "")) {
-      const params = new URLSearchParams(window.location.search);
-      if (debouncedQuery) params.set("q", debouncedQuery);
+    const params = new URLSearchParams(window.location.search);
+    const next = debouncedQuery.trim();
+    if (next !== (params.get("q") || "")) {
+      if (next) params.set("q", next);
       else params.delete("q");
-      setLocation(`/search?${params.toString()}`, { replace: true });
+      setLocation(searchUrl(params), { replace: true });
     }
   }, [debouncedQuery, setLocation]);
 
   const expandedTerms = useMemo(() => {
     if (!q) return [];
-    const term = q.toLowerCase().trim();
-    const synonyms = SYNONYMS[term] || [];
+    const synonyms = SYNONYMS[normalizeSearchText(q)] || [];
     return [q, ...synonyms];
   }, [q]);
 
-  // Products matching the text query, best fuzzy matches first, then synonym matches. The result
-  // list and the brand list both read this, so sorting or filtering never searches again.
+  // Products matching the text query: first those with every typed word, then the other fuzzy
+  // matches, then synonym matches. The result list and the brand list both read this, so sorting or
+  // filtering never searches again.
   const queryMatches = useMemo(() => {
     const matches = new Map<string, Product>();
-    if (!q) return matches;
+    const term = normalizeSearchText(q);
+    if (!term) return matches;
 
-    fuse.search(q).forEach((res) => matches.set(res.item.id, res.item));
+    const fuzzy = fuse.search(term).map((res) => res.item);
+    const allWords = findAllWords(term);
+    fuzzy.filter((p) => allWords.has(p)).forEach((p) => matches.set(p.id, p));
+    allWords.forEach((p) => matches.set(p.id, p));
+    fuzzy.forEach((p) => matches.set(p.id, p));
 
     const synonyms = expandedTerms.slice(1).map((s) => s.toLowerCase());
     if (synonyms.length > 0) {
@@ -130,9 +199,7 @@ export default function SearchResults() {
 
     if (categoryId) {
       const category = CATEGORIES.find((c) => c.id === categoryId);
-      if (category) {
-        filtered = filtered.filter((p) => isInCategory(p, category));
-      }
+      filtered = category ? filtered.filter((p) => isInCategory(p, category)) : [];
     }
 
     if (subcategoryName) {
@@ -218,7 +285,7 @@ export default function SearchResults() {
     // Keep the active brand selectable even if the new query no longer matches it,
     // otherwise the Select renders a blank trigger with no way to see what's filtering.
     if (brandFilter) brands.add(brandFilter);
-    return Array.from(brands).sort();
+    return Array.from(brands).sort((a, b) => a.localeCompare(b, "en"));
   }, [q, queryMatches, categoryId, subcategoryName, brandFilter]);
 
   const suggestions = useMemo(() => {
@@ -254,18 +321,17 @@ export default function SearchResults() {
     e.preventDefault();
     const trimmed = query.trim();
     if (trimmed) addSearch(trimmed);
-    const params = new URLSearchParams(window.location.search);
-    if (trimmed) params.set("q", trimmed);
-    else params.delete("q");
-    setLocation(`/search?${params.toString()}`);
+    updateParam("q", trimmed || null);
   };
 
   const updateParam = useCallback(
     (key: string, value: string | null) => {
       const params = new URLSearchParams(window.location.search);
+      // Nothing to change, so don't add a second copy of this page to the Back history.
+      if ((params.get(key) || "") === (value ?? "")) return;
       if (value) params.set(key, value);
       else params.delete(key);
-      setLocation(`/search?${params.toString()}`);
+      setLocation(searchUrl(params));
     },
     [setLocation]
   );
@@ -434,7 +500,7 @@ export default function SearchResults() {
 
             <div className="flex-1 overflow-y-auto px-4 lg:px-6 pb-4">
               <motion.div
-                key={debouncedQuery + sortBy + (brandFilter ?? "")}
+                key={listKey}
                 className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"
               >
                 {results.slice(0, visibleCount).map((product, index) => (
@@ -459,7 +525,7 @@ export default function SearchResults() {
                   <Button
                     variant="outline"
                     className="min-h-11 w-full sm:w-auto px-6 rounded-full tabular-nums"
-                    onClick={() => setShown({ key: listKey, count: visibleCount + PAGE_SIZE })}
+                    onClick={showMore}
                   >
                     {language === "en"
                       ? `${t("showMore")} (${results.length - visibleCount} more)`
@@ -524,11 +590,13 @@ export default function SearchResults() {
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {shortcutCategories.map((cat) => (
-                  <Button
+                  <Link
                     key={cat.id}
-                    variant="ghost"
-                    className="justify-start h-auto py-3 px-4 bg-card hover:bg-primary/5 hover:text-primary rounded-2xl border border-border/60 hover:border-primary/30 whitespace-normal"
-                    onClick={() => setLocation(`/category/${cat.id}`)}
+                    href={`/category/${cat.id}`}
+                    className={cn(
+                      buttonVariants({ variant: "ghost" }),
+                      "justify-start h-auto py-3 px-4 bg-card hover:bg-primary/5 hover:text-primary rounded-2xl border border-border/60 hover:border-primary/30 whitespace-normal"
+                    )}
                   >
                     <div className="flex flex-col items-start text-left">
                       <span className="text-sm font-semibold w-full">
@@ -538,7 +606,7 @@ export default function SearchResults() {
                         {countProducts(cat)} {countProducts(cat) === 1 ? t("itemCount") : t("itemsCount")}
                       </span>
                     </div>
-                  </Button>
+                  </Link>
                 ))}
               </div>
             </div>

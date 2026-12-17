@@ -36,7 +36,8 @@ const PlannerPage: React.FC = () => {
           onDownloadText={async () => {
             if (!user) return;
             // Same source as the print view: Supabase, or the offline copy.
-            downloadWeekAsText(await getPlannerTasks(user.id, currentWeekKey), currentWeekKey);
+            const { items } = await getPlannerTasks(user.id, currentWeekKey);
+            downloadWeekAsText(items, currentWeekKey);
           }}
           label="Export"
         />

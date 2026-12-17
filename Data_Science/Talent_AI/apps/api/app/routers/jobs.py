@@ -20,16 +20,51 @@ from ..services.usage_service import ensure_can_add_job
 router = APIRouter()
 
 
+MAX_TITLE_CHARS = 200
+MAX_JOB_TEXT_CHARS = 20_000  # several times a long job ad; the AI review sends all of it
+MAX_SKILLS = 100
+MAX_SKILL_CHARS = 100
+
+
 class JobCreateRequest(BaseModel):
     title: str
     raw_text: str
     required_skills: list[str] = Field(default_factory=list)
 
 
+def _clean_job(payload: JobCreateRequest) -> tuple[str, str, set[str]]:
+    """Title, text and typed skills, tidied up and checked. Raises ValueError
+    with a sentence for the user. (Pydantic's own limits would answer with a
+    list of errors, which the frontend can only show as "Something went wrong".)"""
+    # NUL can't be stored in Postgres. split() also drops line breaks, which
+    # aren't allowed in the weekly email's subject line.
+    title = " ".join(payload.title.replace("\x00", "").split())
+    raw_text = payload.raw_text.replace("\x00", "").strip()
+    # Lower case, because that's how resume skills are stored.
+    skills = {" ".join(s.replace("\x00", "").lower().split()) for s in payload.required_skills} - {""}
+
+    if not title:
+        raise ValueError("Give the job a title.")
+    if len(title) > MAX_TITLE_CHARS:
+        raise ValueError(f"Keep the job title under {MAX_TITLE_CHARS} characters.")
+    if not raw_text:
+        raise ValueError("Paste the job description.")
+    if len(raw_text) > MAX_JOB_TEXT_CHARS:
+        raise ValueError(f"Keep the job description under {MAX_JOB_TEXT_CHARS:,} characters.")
+    if len(payload.required_skills) > MAX_SKILLS or any(len(s) > MAX_SKILL_CHARS for s in skills):
+        raise ValueError(f"Add up to {MAX_SKILLS} skills, each under {MAX_SKILL_CHARS} characters.")
+    return title, raw_text, skills
+
+
 @router.post("")
 def create_job(
     payload: JobCreateRequest, user: CurrentUser = Depends(get_current_user)
 ) -> dict:
+    try:
+        title, raw_text, typed_skills = _clean_job(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     client = get_scoped_client(user.token)
     try:
         ensure_can_add_job(client=client, user=user)
@@ -37,24 +72,22 @@ def create_job(
         # Trial plan's job-count cap reached.
         raise HTTPException(status_code=402, detail=str(exc)) from exc
 
-    embedding = embed_text(payload.raw_text)
+    embedding = embed_text(raw_text)
 
     # Auto-detect required skills from the JD text (as the original Streamlit
     # app did) and union them with anything the user typed by hand -- the
     # extractor covers the common cases, the manual field catches the rest.
-    required_skills = sorted(
-        set(payload.required_skills) | set(extract_skills(payload.raw_text))
-    )
+    required_skills = sorted(typed_skills | set(extract_skills(raw_text)))
 
     row = {
         "tenant_id": user.tenant_id,
-        "title": payload.title,
-        "raw_text": payload.raw_text,
+        "title": title,
+        "raw_text": raw_text,
         "required_skills": required_skills,
         "embedding": embedding.tolist(),
     }
     result = client.table("job_descriptions").insert(row).execute()
-    return result.data[0]
+    return {key: value for key, value in result.data[0].items() if key != "embedding"}
 
 
 @router.get("")
@@ -104,7 +137,7 @@ def set_email_reports(
     )
     if not result.data:
         raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
-    return result.data[0]
+    return {key: value for key, value in result.data[0].items() if key != "embedding"}
 
 
 @router.get("/{job_id}/results")

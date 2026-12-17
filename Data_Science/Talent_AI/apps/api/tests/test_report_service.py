@@ -29,12 +29,33 @@ RANKED = [
 ]
 
 
-def test_run_weekly_reports_only_processes_opted_in_jobs():
+def _admin(jobs: list[dict], profiles: list[dict], server_cap: int = 1000) -> MagicMock:
+    """An admin client whose jobs query pages like PostgREST does."""
     admin = MagicMock()
-    admin.table.return_value.select.return_value.eq.return_value.execute.side_effect = [
-        _resp([JOB]),  # job_descriptions where email_reports_enabled = true
-        _resp([{"email": "owner@acme.com", "role": "owner"}]),  # profiles for tenant-1
-    ]
+    filtered = admin.table.return_value.select.return_value.eq.return_value
+    filtered.execute.return_value = _resp(profiles)
+
+    def _range(start, end):
+        response = _resp(jobs[start : min(end + 1, start + server_cap)])
+        response.count = len(jobs)
+        return MagicMock(execute=lambda: response)
+
+    filtered.order.return_value.range.side_effect = _range
+    return admin
+
+
+def test_run_weekly_reports_reads_past_the_response_cap():
+    jobs = [{**JOB, "id": f"job-{i}"} for i in range(5)]
+    admin = _admin(jobs, [{"email": "owner@acme.com", "role": "owner"}], server_cap=2)
+    admin.rpc.return_value.execute.return_value = _resp(RANKED)
+    with patch.object(rs, "get_admin_client", return_value=admin), patch.object(
+        rs.email_service, "send_email", return_value=True
+    ):
+        assert rs.run_weekly_reports()["jobs_processed"] == 5
+
+
+def test_run_weekly_reports_only_processes_opted_in_jobs():
+    admin = _admin([JOB], [{"email": "owner@acme.com", "role": "owner"}])
     admin.rpc.return_value.execute.return_value = _resp(RANKED)
 
     with patch.object(rs, "get_admin_client", return_value=admin), patch.object(
@@ -61,11 +82,7 @@ def test_run_weekly_reports_only_processes_opted_in_jobs():
 
 
 def test_run_weekly_reports_skips_job_with_no_recipient():
-    admin = MagicMock()
-    admin.table.return_value.select.return_value.eq.return_value.execute.side_effect = [
-        _resp([JOB]),
-        _resp([]),  # no profiles for this tenant
-    ]
+    admin = _admin([JOB], [])  # no profiles for this tenant
 
     with patch.object(rs, "get_admin_client", return_value=admin), patch.object(
         rs.email_service, "send_email"
@@ -80,8 +97,7 @@ def test_run_weekly_reports_skips_job_with_no_recipient():
 
 
 def test_run_weekly_reports_empty_when_nothing_opted_in():
-    admin = MagicMock()
-    admin.table.return_value.select.return_value.eq.return_value.execute.return_value = _resp([])
+    admin = _admin([], [])
 
     with patch.object(rs, "get_admin_client", return_value=admin):
         result = rs.run_weekly_reports()

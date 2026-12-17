@@ -17,7 +17,7 @@ function isAdminLoggedIn() {
     if (!isset($_SESSION['admin_login_time']) || (time() - $_SESSION['admin_login_time']) > SESSION_TIMEOUT) {
         // Drop the admin identity but keep the session itself alive (not session_destroy()),
         // so the CSRF token generated for the login form right after this gets saved.
-        unset($_SESSION['admin_id'], $_SESSION['admin_email'], $_SESSION['admin_login_time']);
+        unset($_SESSION['admin_id'], $_SESSION['admin_email'], $_SESSION['admin_password_mark'], $_SESSION['admin_login_time']);
         session_regenerate_id(true);
         return false;
     }
@@ -71,18 +71,27 @@ function validateCsrfToken($token) {
     return isset($_SESSION['csrf_token']) && is_string($token) && hash_equals($_SESSION['csrf_token'], $token);
 }
 
+/**
+ * A short mark of the current password, kept in the session. It changes with every new
+ * password, so sessions that signed in with the old one can be told apart.
+ */
+function passwordMark($passwordHash) {
+    return hash('sha256', $passwordHash);
+}
+
 function requireAdminLogin($pdo = null) {
     if (isAdminLoggedIn() && $pdo !== null) {
-        // Re-check the account on every request so a deleted admin loses access immediately,
-        // instead of staying signed in until their session times out.
+        // Re-check the account on every request, so a deleted admin, or anyone signed in with
+        // a password that has since been changed, loses access immediately instead of staying
+        // signed in until their session times out.
         try {
-            $stmt = $pdo->prepare('SELECT email FROM admin_users WHERE id = ? LIMIT 1');
+            $stmt = $pdo->prepare('SELECT email, password_hash FROM admin_users WHERE id = ? LIMIT 1');
             $stmt->execute([$_SESSION['admin_id']]);
-            $email = $stmt->fetchColumn();
-            if ($email === false) {
+            $account = $stmt->fetch();
+            if (!$account || !hash_equals(passwordMark($account['password_hash']), $_SESSION['admin_password_mark'] ?? '')) {
                 logoutAdmin();
             } else {
-                $_SESSION['admin_email'] = $email;
+                $_SESSION['admin_email'] = $account['email'];
             }
         } catch (Exception $e) {
             error_log('Admin session check failed: ' . $e->getMessage());
@@ -126,6 +135,7 @@ function loginAdmin($pdo, $email, $password) {
 
         $_SESSION['admin_id'] = $admin['id'];
         $_SESSION['admin_email'] = $admin['email'];
+        $_SESSION['admin_password_mark'] = passwordMark($admin['password_hash']);
         $_SESSION['admin_login_time'] = time();
 
         return ['success' => true, 'message' => 'Logged in.'];

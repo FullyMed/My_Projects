@@ -117,7 +117,7 @@ class FareService {
         DataMode.api => await _searchApi(query: query, unserved: unserved),
         DataMode.mock => _searchMock(query: query),
       };
-      await upsertCache(userId: query.userId, results: results);
+      await replaceCache(userId: query.userId, queryKey: queryKey, results: results);
       return FareSearchResponse(results: results, usedCache: false, unservedModes: unserved);
     } catch (e) {
       debugPrint('FareService: online search failed, attempting cache fallback: $e');
@@ -186,18 +186,20 @@ class FareService {
     }
   }
 
-  Future<void> upsertCache({required String userId, required List<FareResult> results}) async {
+  /// Saves [results] as everything known about [queryKey]. Rows an earlier
+  /// search left behind go too, e.g. a mock HSR fare for a route that API mode
+  /// now reports as not served.
+  Future<void> replaceCache({required String userId, required String queryKey, required List<FareResult> results}) async {
     try {
       final all = await _readAll(userId: userId);
-      final map = <String, FareResult>{for (final r in all) '${r.queryKey}__${r.mode.storageKey}': r};
-      for (final r in results) {
-        map['${r.queryKey}__${r.mode.storageKey}'] = r.copyWith(source: FareSource.cache, updatedAt: DateTime.now());
-      }
-
-      final trimmed = _evictLruQueries(map.values.toList());
-      await _writeAll(trimmed);
+      final now = DateTime.now();
+      final next = [
+        ...all.where((r) => r.queryKey != queryKey),
+        ...results.map((r) => r.copyWith(source: FareSource.cache, updatedAt: now)),
+      ];
+      await _writeForUser(userId, _evictLruQueries(next));
     } catch (e) {
-      debugPrint('FareService: upsertCache failed: $e');
+      debugPrint('FareService: replaceCache failed: $e');
     }
   }
 
@@ -235,20 +237,14 @@ class FareService {
         }
       }
       if (!changed) return;
-      await _writeAll(_evictLruQueries(next));
+      await _writeForUser(userId, _evictLruQueries(next));
     } catch (e) {
       debugPrint('FareService: touchQueryKey failed: $e');
     }
   }
 
   Future<void> clearCache({required String userId}) async {
-    final all = await storage.readList(_cacheKey);
-    final kept = <Map<String, dynamic>>[];
-    for (final item in all) {
-      final r = FareResult.fromJson(item);
-      if (r == null || r.userId != userId) kept.add(item);
-    }
-    await storage.writeList(_cacheKey, kept);
+    await _writeForUser(userId, const []);
   }
 
   Future<List<FareResult>> _readAll({required String userId}) async {
@@ -261,7 +257,12 @@ class FareService {
     return out;
   }
 
-  Future<void> _writeAll(List<FareResult> all) => storage.writeList(_cacheKey, all.map((e) => e.toJson()).toList());
+  /// Replaces only [userId]'s rows; other users' rows stay as they are.
+  Future<void> _writeForUser(String userId, List<FareResult> mine) async {
+    final all = await storage.readList(_cacheKey);
+    final others = all.where((item) => item['userId'] != userId);
+    await storage.writeList(_cacheKey, [...others, ...mine.map((e) => e.toJson())]);
+  }
 
   int _estimateDistanceKm(String origin, String destination) {
     final a = _cityKm[origin] ?? 0;

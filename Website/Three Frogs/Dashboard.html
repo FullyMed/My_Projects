@@ -16,6 +16,8 @@
         <meta property="og:title" content="User Dashboard | Three Frogs Boardgame" />
         <meta property="og:description" content="Your profile and bookings at Three Frogs Boardgame." />
         <meta property="og:url" content="https://threefrogsboardgame.com/Dashboard.html" />
+        <meta property="og:image" content="https://threefrogsboardgame.com/Assets/Images/Three%20Frogs%20Boardgame.jpg" />
+        <meta name="robots" content="noindex, follow" />
         
         <!-- Favicon Support -->
         <link rel="icon" type="image/png" sizes="32x32" href="Assets/Images/favicon_io/favicon-32x32.png" />
@@ -29,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
     <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-10-24" />
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-17" />
 
     </head>
 
@@ -49,24 +51,24 @@
         </div>
 
         <section class="dashboard-container hidden">
-            <h2>Your profile</h2>
+            <h1>Your profile</h1>
             
             <div class="avatar-profile">
                 <img id="currentAvatar" src="Assets/Images/Avatars/Clam.jpg" alt="Avatar" class="user-avatar" />
-                <span class="edit-avatar" id="editAvatarBtn" title="Change avatar" role="button" tabindex="0" aria-label="Change avatar">🖉</span>
+                <span class="edit-avatar" id="editAvatarBtn" title="Change avatar" role="button" tabindex="0" aria-label="Change avatar" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span>
             </div>
 
             <div id="userInfo"></div>
 
             <div id="verifyNotice" class="notice-box hidden">
-                <h3>Please verify your email</h3>
+                <h2>Please verify your email</h2>
                 <p>Check your inbox for the link we sent when you signed up. You can look around already, but you need to verify before you book a table.</p>
                 <button type="button" id="resendVerificationBtn">Resend email</button>
                 <p class="notice-result" id="resendVerificationResult"></p>
             </div>
             
             <div id="avatarChangeContainer" class="hidden">
-                <h3>Change avatar</h3>
+                <h2 class="avatar-heading">Change avatar</h2>
                 
                 <form id="changeAvatarForm" action="Assets/PHP/update_avatar.php" method="POST">
                     <div class="avatar-scroll-wrapper">
@@ -156,11 +158,11 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
         
-        <script src="Assets/JS/Notify.js?v=2026-10-24"></script>
-        <script src="Assets/JS/Loading.js?v=2026-10-24"></script>
-        <script src="Assets/JS/Verify.js?v=2026-10-24"></script>
-        <script src="Assets/JS/Dashboard.js?v=2026-10-24"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-10-24"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-17"></script>
+        <script src="Assets/JS/Loading.js?v=2026-12-17"></script>
+        <script src="Assets/JS/Verify.js?v=2026-12-17"></script>
+        <script src="Assets/JS/Dashboard.js?v=2026-12-17"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-17"></script>
 
     </body>
 

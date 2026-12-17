@@ -7,8 +7,8 @@ Taiwan Fare Finder runs on the user's device. The only server is a small TDX rel
 ### The TDX secret stays out of the app
 
 - No secret lives in the source. `AppConfig` (`lib/config/app_config.dart`) reads everything from `--dart-define`, normally passed in from a gitignored `tdx.env.json` passed with `--dart-define-from-file`. The app compiles in no credentials file.
-- The Worker in `proxy/` holds `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` as Worker secrets. It forwards only read-only `Rail/THSR/*` and `Rail/TRA/*` requests, gets its own bearer token, and caches responses at the edge for 6 hours.
-- The Worker rate-limits itself (`[[ratelimits]]` in `proxy/wrangler.toml`, which needs Wrangler 4): 60 requests a minute per IP, and 120 TDX calls a minute in total for requests that miss the edge cache. Over either limit it answers `429`. `/health` shows `"rateLimit": true` when both limits are active.
+- The Worker in `proxy/` holds `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` as Worker secrets. It forwards only read-only `Rail/THSR/*` and `Rail/TRA/*` requests, gets its own bearer token, and caches responses at the edge for 6 hours. A 7-day backup copy is served only when TDX can't answer.
+- The Worker rate-limits itself (`[[ratelimits]]` in `proxy/wrangler.toml`, which needs Wrangler 4): 60 requests a minute per IP, and 5 TDX calls a minute in total (TDX's own limit is about 5) for requests that miss the edge cache. Over either limit it answers `429`. `/health` shows `"rateLimit": true` when both limits are active.
 - You point the app at the Worker with `--dart-define=TFF_PROXY_BASE_URL=...`. In proxy mode the app never calls `TdxAuthService`.
 - Direct mode (the `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` defines) is for local development only. A release built that way contains the secret as a plain string. R8 and Dart's `--obfuscate` don't hide string constants; this was checked against a release APK. Ship with the proxy.
 - Web builds refuse to call TDX directly when no proxy is set (`TdxFareService.fetch` throws), so the secret can't end up in `main.dart.js`.
@@ -19,7 +19,8 @@ Taiwan Fare Finder runs on the user's device. The only server is a small TDX rel
 - All TDX traffic uses HTTPS, and `lib/` contains no cleartext endpoints.
 - The bearer token lives in memory only. The app never writes it to disk.
 - The app decodes TDX responses as UTF-8 and checks their shape (`is List`, `is Map`, positive integers). A malformed or hostile response raises a handled exception, and the app falls back to cached results.
-- Station IDs must match `^[0-9A-Za-z]{2,10}$` before they go into the OData `$filter` string. That keeps the filter safe if the station maps ever come from an API instead of constants.
+- Requests to TDX don't depend on what the user searches. The app downloads whole fare tables with a fixed `$filter` and finds the route on the device, so a search never leaves it.
+- Every request times out after 15 seconds.
 
 ### Local storage
 
@@ -48,7 +49,7 @@ Done:
 
 Still open:
 - [ ] Rotate the TDX client secret in the TDX portal, then update the Worker with `npx wrangler secret put TDX_CLIENT_SECRET`. An earlier value sat in plain text in a local file and a test APK, so treat it as exposed. This hasn't been confirmed as done.
-- [ ] Deploy the rate-limited Worker (written 2026-10-24): `cd proxy`, `npm install` (it moves Wrangler from 3 to 4), `npx wrangler deploy`, then check that `/health` shows `"rateLimit": true`. Until then anyone who finds the URL can burn through your TDX quota.
+- [ ] Redeploy the Worker (changed 2026-12-17): `cd proxy`, `npx wrangler deploy`, then check that `/health` shows `"rateLimit": true`. The version live since 2026-12-11 has rate limits, but its TDX cap of 120 a minute is far above what TDX allows, so someone sending odd queries can block live fares. The new one caps at 5 and serves its backup copy meanwhile.
 - [ ] Create an upload keystore, fill in `android/key.properties`, and keep the `.jks` file outside the repo.
 - [ ] Keep `build/symbols/` from every obfuscated build so you can read crash traces.
 - [ ] Run `flutter pub outdated` now and then.

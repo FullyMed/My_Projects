@@ -4,11 +4,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Function to check session via backend
   async function checkSession() {
     try {
-      const response = await fetch("Assets/PHP/check_session.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      });
-      const result = await response.json();
+      const result = await fetchSession();
       csrfToken = result.csrfToken || null;
       return result.loggedIn ? result.user : null;
     } catch (error) {
@@ -62,13 +58,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       // Always re-fetch — see the matching comment in Login.js (parallel
       // first-visit session checks can leave a token from a discarded session).
+      const submitBtn = signupForm.querySelector('button[type="submit"]');
+      setButtonLoading(submitBtn, "Signing up...");
       await checkSession();
 
       const formData = new FormData(signupForm);
       if (csrfToken) formData.append("csrf_token", csrfToken);
-
-      const submitBtn = signupForm.querySelector('button[type="submit"]');
-      setButtonLoading(submitBtn, "Signing up...");
 
       try {
         const response = await fetch("Assets/PHP/signup.php", {
@@ -83,7 +78,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             ? `We've sent a verification link to <strong>${escapeHtml(email)}</strong>. Open it before your first booking.`
             : `Please verify your email before your first booking. You can ask for the link on your Dashboard.`;
           resultBox.innerHTML = `
-            <h3>Welcome, ${escapeHtml(result.user.name)}!</h3>
+            <h2>Welcome, ${escapeHtml(result.user.name)}!</h2>
             <p>${emailNote}</p>
             <p>Taking you to your dashboard…</p>
           `;

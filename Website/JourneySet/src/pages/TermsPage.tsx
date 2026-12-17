@@ -5,7 +5,8 @@ import { usePageMeta } from '../hooks/usePageMeta';
 const TermsPage: React.FC = () => {
   usePageMeta(
     'Terms of Use | JourneySet',
-    'The rules for using JourneySet, in plain English.'
+    'The rules for using JourneySet, in plain English.',
+    '/terms'
   );
 
   return (

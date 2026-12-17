@@ -8,9 +8,11 @@ regressions.
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock, patch
 
 import numpy as np
+import pytest
 
 from app.deps import CurrentUser
 from app.services.candidate_service import (
@@ -98,6 +100,72 @@ def test_process_and_store_resume_rejects_empty_pdf_text():
     # The trial-cap check is allowed to touch the DB, but no candidate row or
     # Storage object should ever be written for empty/unparseable text.
     mock_client.table.return_value.insert.assert_not_called()
+
+
+def _store(client, filename="resume.pdf", category=None, raw_text=SAMPLE_RAW_TEXT):
+    """process_and_store_resume with the parse/embed/Storage steps mocked.
+    Returns (result, Storage upload mock, Storage delete mock)."""
+    user = CurrentUser(user_id="user-1", tenant_id="tenant-1", token="fake-token")
+    client.table.return_value.select.return_value.execute.return_value.count = 0
+    with (
+        patch("app.services.candidate_service.extract_text", return_value=raw_text),
+        patch("app.services.candidate_service.anonymize_text", return_value="text"),
+        patch(
+            "app.services.candidate_service.extract_all",
+            return_value={"skills": [], "education": [], "experience": []},
+        ),
+        patch("app.services.candidate_service.embed_text", return_value=np.zeros(384, dtype="float32")),
+        patch("app.services.candidate_service._upload_to_storage") as upload,
+        patch("app.services.candidate_service._delete_from_storage") as delete,
+    ):
+        try:
+            result = process_and_store_resume(
+                client=client, user=user, filename=filename, file_bytes=b"%PDF-1.4", category=category
+            )
+        except Exception as exc:
+            result = exc
+    return result, upload, delete
+
+
+@pytest.mark.parametrize("filename", ["John.Doe", "cv.pdf?x=1", "cv.pdf#2", "履歷.final版", "resume"])
+def test_storage_path_never_depends_on_the_uploaded_filename(filename):
+    # The suffix used to come from the filename, and a "?", "#" or non-ASCII
+    # one gives a Storage key that's refused or can't be opened again.
+    _, upload, _ = _store(MagicMock(), filename=filename)
+    assert re.fullmatch(r"tenant-1/[0-9a-f-]{36}\.pdf", upload.call_args.kwargs["path"])
+
+
+def test_failed_insert_removes_the_uploaded_file():
+    client = MagicMock()
+    client.table.return_value.insert.return_value.execute.side_effect = RuntimeError("db down")
+    result, upload, delete = _store(client)
+    assert isinstance(result, RuntimeError)
+    delete.assert_called_once_with(token="fake-token", path=upload.call_args.kwargs["path"])
+
+
+def test_response_leaves_out_the_unredacted_text_and_embedding():
+    client = MagicMock()
+    client.table.return_value.insert.return_value.execute.return_value.data = [
+        {"id": "c1", "raw_text": "Jane Doe", "embedding": "[0]", "skills": []}
+    ]
+    result, _, _ = _store(client)
+    assert result == {"id": "c1", "skills": []}
+
+
+@pytest.mark.parametrize("typed, stored", [("  Design ", "Design"), ("   ", None), ("", None), (None, None)])
+def test_category_is_trimmed_and_blank_means_none(typed, stored):
+    # A category of spaces showed as an empty, unclickable link.
+    client = MagicMock()
+    _store(client, category=typed)
+    assert client.table.return_value.insert.call_args.args[0]["category"] == stored
+
+
+def test_a_pdf_with_far_too_much_text_is_refused():
+    # spaCy raises its own developer-style ValueError past 1,000,000
+    # characters, and needs gigabytes of memory well before that.
+    result, upload, _ = _store(MagicMock(), raw_text="word " * 30_000)
+    assert isinstance(result, ValueError) and "too much text" in str(result)
+    upload.assert_not_called()
 
 
 def test_delete_candidate_removes_storage_object_then_db_row():

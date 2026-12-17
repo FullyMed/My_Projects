@@ -64,7 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const here = currentPageName() || "index.html";
       navLinks.querySelectorAll("a[href]").forEach(a => {
         const href = a.getAttribute("href");
-        if (href === here || (href === "Dashboard.html" && here === "Dashboard.html")) {
+        if (href === here) {
           a.setAttribute("aria-current", "page");
         }
       });
@@ -92,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Close mobile nav when a link is tapped
       navLinks.addEventListener("click", e => {
-        if (e.target.tagName === "A") closeMobileNav();
+        if (e.target.closest("a")) closeMobileNav();
       });
     })
     .catch(err => {

@@ -23,43 +23,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     bookingResult.innerHTML = `<p class="form-error"><strong>${escapeHtml(message)}</strong></p>`;
   }
 
-  function todayLocal() {
-    return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
-  }
-
   function lastBookableDate() {
-    const d = new Date();
-    d.setDate(d.getDate() + MAX_DAYS_AHEAD);
-    return d.toLocaleDateString("en-CA");
-  }
-
-  function nowHHMM() {
-    return new Date().toTimeString().slice(0, 5);
+    return addDays(cafeNow().date, MAX_DAYS_AHEAD);
   }
 
   let csrfToken = null;
 
   async function checkSession() {
-    try {
-      const response = await fetch("Assets/PHP/check_session.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      });
-      const result = await response.json();
-      csrfToken = result.csrfToken || null;
-      return result.loggedIn ? result.user : null;
-    } catch (error) {
-      console.error("Session check failed:", error);
-      return null;
-    }
+    const result = await fetchSession();
+    csrfToken = result.csrfToken || null;
+    return result.loggedIn ? result.user : null;
   }
 
-  const currentUser = await checkSession();
+  let currentUser;
+  try {
+    currentUser = await checkSession();
+  } catch (error) {
+    console.error("Session check failed:", error);
+    bookingLoadingState.textContent = "We couldn't reach the server. Please refresh the page in a moment.";
+    return;
+  }
   bookingLoadingState?.classList.add("hidden");
 
   if (!currentUser && bookingForm) {
-    popup.classList.remove("hidden");
-    document.getElementById("authPopupLoginBtn")?.focus();
+    openDialog(popup, document.getElementById("authPopupLoginBtn"));
     return;
   }
 
@@ -99,7 +86,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const nameField = document.getElementById("name");
     if (nameField && !nameField.value) nameField.value = currentUser.name;
     if (dateField) {
-      dateField.min = todayLocal();
+      dateField.min = cafeNow().date;
       dateField.max = lastBookableDate();
     }
 
@@ -118,7 +105,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      if (date < todayLocal()) {
+      const now = cafeNow();
+      if (date < now.date) {
         showError("That date has already passed.");
         return;
       }
@@ -138,7 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      if (date === todayLocal() && start <= nowHHMM()) {
+      if (date === now.date && start <= now.time) {
         showError("That start time has already passed today. Pick a later one.");
         return;
       }
@@ -146,10 +134,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) {
         showError(`A booking can be for 1 to ${MAX_PEOPLE} people.`);
         return;
-      }
-
-      if (!csrfToken) {
-        await checkSession();
       }
 
       const submitBtn = bookingForm.querySelector('button[type="submit"]');
@@ -178,7 +162,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             ? `<p>We've emailed a confirmation to <strong>${escapeHtml(currentUser.email)}</strong>.</p>`
             : `<p>You can see this booking any time on your <a href="Dashboard.html">Dashboard</a>.</p>`;
           bookingResult.innerHTML = `
-            <h3>You're booked!</h3>
+            <h2>You're booked!</h2>
             <p>Thanks, <strong>${escapeHtml(name)}</strong>. We've saved a table for <strong>${escapeHtml(b.people)} ${b.people === 1 ? "person" : "people"}</strong> on <strong>${escapeHtml(b.date)}</strong>, <strong>${escapeHtml(b.start)}</strong> to <strong>${escapeHtml(b.end)}</strong>.</p>
             ${emailLine}
           `;

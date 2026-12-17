@@ -1,6 +1,7 @@
 import { supabase } from '../utils/supabaseClient';
 import { PlannerTask } from '../types';
 import { storage } from '../utils/storage';
+import { fetchAllRows, requireSession, type Loaded } from './fetchRows';
 
 const SYNC_KEY = 'journeyset:v1:last_sync';
 
@@ -28,23 +29,25 @@ const toTask = (row: PlannerTaskRow): PlannerTask => ({
   updatedAt: row.updated_at
 });
 
-export const getPlannerTasks = async (userId: string, weekKey: string): Promise<PlannerTask[]> => {
+export const getPlannerTasks = async (userId: string, weekKey: string): Promise<Loaded<PlannerTask>> => {
   try {
-    const { data, error } = await supabase
-      .from('planner_tasks')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('week_key', weekKey)
-      .order('created_at', { ascending: true });
+    const rows = await fetchAllRows<PlannerTaskRow>((from, to) =>
+      supabase
+        .from('planner_tasks')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('week_key', weekKey)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
 
-    if (error) throw error;
-
-    const tasks = (data || []).map(toTask);
+    const tasks = rows.map(toTask);
     replaceCachedWeek(userId, weekKey, tasks);
-    return tasks;
+    return { items: tasks, fromCache: false };
   } catch (err) {
     console.error('Error fetching planner tasks:', err);
-    return getLocalCache(userId).filter(t => t.weekKey === weekKey);
+    return { items: getLocalCache(userId).filter(t => t.weekKey === weekKey), fromCache: true };
   }
 };
 
@@ -111,6 +114,7 @@ export const updatePlannerTask = async (userId: string, taskId: string, updates:
 
 export const deletePlannerTask = async (userId: string, taskId: string): Promise<boolean> => {
   try {
+    await requireSession();
     const { error } = await supabase
       .from('planner_tasks')
       .delete()

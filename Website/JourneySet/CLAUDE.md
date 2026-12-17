@@ -36,12 +36,26 @@ VITE_SUPABASE_ANON_KEY=...
 
 **Paused again in December 2026, despite the ping.** The daily runs succeeded up to 2026-12-04, then every run from 2026-12-05 to 2026-12-10 failed with `HTTP 000` (the step took about 30s each time: three instant failures 10s apart, which is a hostname that doesn't resolve). The project logs are empty until 2026-12-11 01:00 UTC, and then every service boots at once: Supabase's management API restored the project at 01:16 UTC (a dashboard or MCP restore from before the 2026-12-11 check; Postgres start time `2026-12-11 01:15:26+00`). So the project was paused for about six days while the ping was running daily. Why is not known: the pings were answering 200 until 12-04, so the 7-day idle rule alone doesn't explain it. Supabase emails the owner when it pauses a project, so that email should give the reason. Also note GitHub runs this cron hours late (03:17 UTC scheduled, 12:00 to 18:22 UTC actual in December). If the next runs are green the ping still works; if the project pauses again with green runs, the ping isn't counted as activity any more and needs a different approach.
 
+**Fix pass (2026-12-17)**: in the working tree, not committed yet. No migration, no new env var. Every bug was first reproduced in a browser against a mocked Supabase, then fixed and re-checked (`tsc`, lint and build pass too):
+- **Signing out offline didn't sign you out.** The landing page showed, but the session stayed in the browser and the next reload opened the account again (see "Sign-out" under Auth initialisation pattern).
+- **A tab left open over a deploy went blank** on the next page it opened (see "Stale page files" under Deployment).
+- **Deleted or renamed weekly tasks came back** after going back a week and forward, and were doubled when next week couldn't be read (see "Recurring tasks" under Key behaviours).
+- **A failed load looked like an empty account**, and an expired sign-in with the server unreachable sent you to the landing page (see Data layer and Auth).
+- **Only the first 1000 events loaded**, oldest first, so the newest were missing.
+- **Selecting text and letting go outside a dialog closed it** and lost what was typed.
+- Smaller: labels for the planner and goal form fields, the sign-in error is announced, focus moves into the print view and back, the printed goal percentage matches the card, -1 takes off 1 on a goal that's past its target, the "Clear the offline copy?" button says "Clear", and a failed profile read no longer rewrites the name. `robots.txt`, `sitemap.xml`, canonical links and structured data were added, and `npm audit fix` cleared `semver`.
+
+Known and left alone: weekly tasks are copied only when you press Next week, so opening the app in a new week shows no weekly tasks until you go back and forward; an event's date can't be changed in the edit dialog; signing out ends the session on every device.
+
+To check signed-in pages without a real account, run `npm run build` and `npx vite preview`, and in Playwright intercept `https://awpkrppcpdgrvnmnanjp.supabase.co/**` with an in-memory mock, plus a made-up `sb-awpkrppcpdgrvnmnanjp-auth-token` in localStorage (`access_token`, `refresh_token`, a future `expires_at`, `user`).
+
 **New laptop check (2026-12-11)**: the project is at `D:\My Projects\Website\JourneySet` (it was `C:\CSIE\My Projects\...`). `.env` is present and points at the right project; its key is the newer `sb_publishable_...` format, which works with supabase-js and in the keep-alive `apikey`/`Authorization` headers (200 `[]` from here with both). `node_modules` is installed for Windows (Node 26.14, npm 11.21, Rollup's `win32-x64` binaries), and `sharp` + `png-to-ico` load, so `npm run icons` should work. `npm run typecheck`, `npm run lint` (0 problems) and `npm run build` pass, and before the audit fix below the build's main chunk (`index-CNHKSr_J.js`, 434 kB) was the same file the live site serves, so production matched the code. The dev server starts from `.claude/launch.json` (`journeyset-dev`, port 5173) with no console errors and reads Supabase. This laptop has no WSL, so the WSL note above only matters on another machine. Vercel deploys from GitHub on push, so the Vercel CLI isn't needed here. **Audit fix (2026-12-11, owner's OK)**: the check found 3 new production advisories (2 high) in `react-router` 7.18.3 (server-rendering and turbo-stream issues this client-only SPA doesn't use) and `ws` 8.21.3 (a Node-only dependency of `@supabase/realtime-js`). `npm audit fix` without `--force` moved them to `react-router`/`react-router-dom` 7.18.7 and `ws` 8.23.2, along with patch/minor bumps to dev tools (`typescript-eslint` 8.69 → 8.75, Tailwind's own dependencies, which dropped an old `glob` chain). Only `package-lock.json` changed; `package.json` ranges already allowed these versions. Afterwards `npm audit --omit=dev` is **clean**, and the full audit dropped from 16 to 2 (esbuild's dev-server issue via Vite 5, which needs the Vite major upgrade; see Known gaps). Typecheck, lint (0 problems) and build pass (main chunk `index-DGOOyENx.js`, 434.7 kB), and in the dev server `/terms`, `/privacy`, `/reset-password` (no session: "This reset link isn't valid"), `/app/planner` (signed out: redirects to `/`), the 404 page and the Sign in dialog all work with no console errors. The live site picks this up after the owner commits and pushes.
 
 ## Deployment (Vercel)
 
 Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fullymeds-projects`). **Pushing to `main` auto-deploys to production.** Verified on 2026-09-30: commit `e5fe82d` went to production READY within minutes, and the deep-link fix was then live. The owner commits and pushes himself. `vercel.json` has two parts:
-- **`rewrites`**: every path → `/index.html`, so deep links and refreshes (`/app/planner`, `/terms`, …) reach the SPA router. Vercel serves real static files (`/assets/*`, favicons) before applying rewrites. **Don't remove this.** Without it Vercel returns its own plain-text 404 for every route except `/`. That was the live behaviour until 2026-09-30.
+- **`rewrites`**: every path except `/assets/*` → `/index.html`, so deep links and refreshes (`/app/planner`, `/terms`, …) reach the SPA router. Vercel serves real static files (`/assets/*`, favicons, `robots.txt`) before applying rewrites. **Don't remove this.** Without it Vercel returns its own plain-text 404 for every route except `/`. That was the live behaviour until 2026-09-30. `/assets/` is left out (2026-12-17) so a missing file is a real 404 instead of the home page with a 200.
+- **Stale page files**: every deploy renames the page chunks, so a tab opened before it asks for files that are gone. `utils/staleChunk.ts` reloads once on Vite's `vite:preloadError` (at most once a minute, never when the browser is offline), and `ErrorBoundary` (around the routes, and again inside `AppLayout`) shows "We couldn't open this page" if that doesn't help. Before 2026-12-17 the page went blank.
 - **`headers`**: CSP + security headers. The CSP is **duplicated** as a `<meta http-equiv>` tag in `index.html` (the meta copy can't carry `frame-ancestors`). Allowing a new external host means editing **both**.
 
 ## Stack
@@ -90,7 +104,11 @@ Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fully
 Each API file (`plannerApi`, `goalsApi`, `eventsApi`) follows the same pattern:
 1. Reads from / writes to Supabase (primary source of truth). Each file has one row type (`PlannerTaskRow` / `GoalRow` / `EventRow`) and one mapper (`toTask` / `toGoal` / `toEvent`). All `snake_case` → `camelCase` conversion happens there, and DB `null`s become `undefined`.
 2. On a successful fetch it writes a user-scoped localStorage cache. Successful create/update/delete calls also patch that cache, so the offline copy doesn't go stale after edits.
-3. On network failure, reads fall back to the cache so the UI still renders. Writes return `null`/`false`, and the component shows an `ErrorBanner`.
+3. On failure, reads fall back to the cache so the UI still renders. Every `get*` function returns `{ items, fromCache }` (`Loaded<T>` in `fetchRows.ts`); when `fromCache` is true the page shows `OfflineNotice` with a "Try again" button, so an old or empty list isn't taken for the real one. Writes return `null`/`false`, and the component shows an `ErrorBanner`.
+
+**`fetchAllRows` (`src/api/fetchRows.ts`)** does every read. It pages with `.range()`, because Supabase cuts a response off at 1000 rows with no error (so the query needs an order that ends in `id`), and it gives up after 10 seconds. It calls `requireSession()` first, and so do the deletes: when the sign-in can't be renewed, supabase-js quietly uses the anon key, RLS answers with no rows, and that would empty the cache or make a delete look like it worked.
+
+**`useReload`** gives the pages a key that refetches, on "Try again" and when the browser comes back online.
 
 **Planner cache holds every fetched week**, not just the last one. `getPlannerTasks(userId, weekKey)` replaces only that week's slice of `journeyset:v1:planner:{userId}`, and the fallback filters by `weekKey`. Before 2026-09-30 the cache was overwritten per fetch, so offline you'd see the last-loaded week's tasks under whatever week you navigated to.
 
@@ -114,6 +132,8 @@ Each API file (`plannerApi`, `goalsApi`, `eventsApi`) follows the same pattern:
 ### Modals (`src/hooks/useModalFocus.ts`)
 
 Every modal (`AuthModal`, `EditTaskModal`, the `EventCalendar` event modal, the `SettingsPage` reset dialog, `ConfirmDialog`, `DeleteAccountDialog`) uses `useModalFocus(isOpen, onClose)`: Escape closes it, Tab is trapped, and focus is restored on close. The dialog element gets `ref={modalRef}`, `role="dialog"`, `aria-modal` and `aria-labelledby`. Initial focus goes to an element marked **`data-autofocus`** if there is one (the event modal's Title input), else the first focusable element. Don't use React's `autoFocus` inside these, because the hook's focus call would override it. `onClose` is stored in a ref, so passing an inline arrow is fine. (Previously it was an effect dependency, so any parent re-render re-ran the effect and yanked focus back to the first field.)
+
+**Backdrop clicks** go through `useBackdropClose(onClose)` (`{...backdrop}` on the backdrop element). It closes only when the press also started on the backdrop. Don't use a plain `onClick` with `e.target === e.currentTarget`: that also fires when text is selected inside the dialog and the mouse is let go outside it.
 
 ### Delete confirmations (`src/components/ConfirmDialog.tsx`)
 
@@ -142,9 +162,11 @@ Both are thin content components wrapped in `LegalPageLayout` (`src/components/L
 
 This is a client-rendered SPA with no SSR, so there's no head-management library (react-helmet, etc.); `usePageMeta(title, description)` sets `document.title` and the `<meta name="description">` content directly in a `useEffect`, restoring the previous values on unmount. Every route-level component calls it once near the top of the component body: `LandingPage`, `NotFoundPage`, and each page in `src/pages/` (`PlannerPage`, `GoalsPage`, `CalendarPage`, `SettingsPage`). When adding a new route, add a `usePageMeta` call with a distinct title/description rather than leaving the previous page's meta in place.
 
+Public pages (`/`, `/terms`, `/privacy`) also pass their path as the third argument, which adds a canonical link. A new public page needs that and a line in `public/sitemap.xml`. `public/robots.txt` keeps crawlers out of `/app/` and `/reset-password`. The structured data is in `index.html`; the CSP allows it because browsers don't run `application/ld+json`.
+
 ### Storage (`src/utils/storage.ts`)
 
-Typed `localStorage` wrapper. Fixed keys are in the `StorageKey` union type (add new keys there, or `tsc` rejects them; `last_sync` was missing until 2026-09-30). User-scoped cache keys are generated by `storage.getUserKey(feature, userId)` (which returns `StorageKey` via a cast) and look like `journeyset:v1:planner:{userId}`. `storage.clearUserCache(userId)` removes all three; it's called by `logout` (so a shared device doesn't keep the previous user's data) and by Settings → Clear offline copy.
+Typed `localStorage` wrapper. Fixed keys are in the `StorageKey` union type (add new keys there, or `tsc` rejects them; `last_sync` was missing until 2026-09-30). User-scoped cache keys are generated by `storage.getUserKey(feature, userId)` (which returns `StorageKey` via a cast) and look like `journeyset:v1:planner:{userId}`. `storage.clearUserCache(userId)` removes the three data caches (Settings → Clear offline copy). `storage.clearUserData(userId)` removes those and `weekly_copies`; sign-out and account deletion call it, so a shared device doesn't keep the previous user's data.
 
 ### DB ↔ TypeScript naming
 
@@ -235,7 +257,9 @@ A **5 s safety timer** also ends the loading state if `INITIAL_SESSION` never ar
 
 **Sign-in form**: the 8-character `minLength` applies to **register only**. On login it would block existing accounts created under Supabase's 6-character default.
 
-**Sign-out**: `logout` falls back to `signOut({ scope: 'local' })` if the server call errors (offline / paused project), then clears the user's cache and the last-sync stamp.
+**Sign-out**: `logout` calls `signOut()`, waits at most 4 seconds, and then always runs `endLocalSession()`, which removes the saved session from localStorage by hand and clears the user's data and the last-sync stamp. **Keep the removal by hand.** When the server can't be reached, `signOut()` returns an error and keeps the session, and so does `signOut({ scope: 'local' })`, because it calls the server first too. Until 2026-12-17 that meant the next reload signed the person back in.
+
+**Offline with an expired sign-in**: supabase-js retries for up to 30 seconds and then reports no session, but keeps the saved one (it deletes it only when the server rejects it). So on the 5-second timer, or on an `INITIAL_SESSION` with no session, `AuthContext` shows the user from `getStoredAuthUser()` with their offline copy, and supabase-js renews the sign-in by itself later. `currentUserId` is a ref that `endLocalSession` resets; without that, signing in again as the same person would do nothing.
 
 **Password reset**:
 1. `AuthModal` login mode has a "Forgot password?" link, which opens an internal `forgot` sub-step (not a third `mode` prop) that calls `requestPasswordReset(email)` → `resetPasswordForEmail(email, { redirectTo: origin + '/reset-password' })`. The "check your email" message is deliberately neutral ("If an account exists…"), so it doesn't reveal which emails are registered.
@@ -246,11 +270,11 @@ Testing note: the error text only appears on a real page load. Changing just the
 
 **Account deletion**: Settings → Danger zone → **Delete account** opens `DeleteAccountDialog`. The user must type their email to enable the button. `deleteAccount()` calls `supabase.rpc('delete_my_account')`, then signs out locally, clears the cache and goes to `/`. The SQL function is in `20261006090000_add_delete_my_account.sql` (see Database schema; applied).
 
-**Expected console noise on delete**: right after the RPC, `signOut({ scope: 'local' })` still POSTs `/auth/v1/logout`. The user is already gone, so Supabase answers **403 `user_not_found`** ("User from sub claim in JWT does not exist"). supabase-js deliberately ignores 401/403/404 there and removes the local session anyway. The browser still prints the failed request in red. There's no public API to drop the session without that call, so leave it; it is not a bug.
+**Expected console noise on delete**: right after the RPC, `signOut({ scope: 'local' })` still POSTs `/auth/v1/logout`. The user is already gone, so Supabase answers **403 `user_not_found`** ("User from sub claim in JWT does not exist"). supabase-js deliberately ignores 401/403/404 there and removes the local session anyway. The browser still prints the failed request in red. Leave it; it is not a bug.
 
 ## Key behaviours to preserve
 
-- **Recurring tasks**: when advancing to the next week (`handleNextWeek` in `WeeklyPlanner`), tasks marked `recurring: 'weekly'` are created via `createPlannerTask` in Supabase for the new week before the week state changes. Do not revert to client-only UUID generation. `handleNextWeek` first fetches the target week and skips any recurring task already present (matched on `dayKey|time|title`) so navigating forward → back → forward doesn't create duplicates. Keep that guard.
+- **Recurring tasks**: when advancing to the next week (`handleNextWeek` in `WeeklyPlanner`), tasks marked `recurring: 'weekly'` are created via `createPlannerTask` in Supabase for the new week before the week state changes. Do not revert to client-only UUID generation. `handleNextWeek` first fetches the target week and skips any recurring task already present (matched on `dayKey|time|title`) so navigating forward → back → forward doesn't create duplicates. Keep that guard. Since 2026-12-17 there are two more: the ids already copied into a week are remembered in this browser (`utils/weeklyCopies.ts`, key `weekly_copies`, latest 20 weeks), so a copy the user deleted or renamed isn't made again; and nothing is copied when the target week comes from the cache, because then we can't tell what's there. The memory is per browser and cleared on sign-out; doing it across devices would need a column on `planner_tasks`.
 - **Event delete in modal**: the Delete button inside the event edit modal opens `ConfirmDialog`, whose confirm must call `deleteEventHandler` (closes modal + updates state), not the raw `deleteEvent` API import.
 - **No one-click deletes**: tasks, goals and events are deleted only through `ConfirmDialog`; the account only through `DeleteAccountDialog` (type-your-email). Keep new destructive actions behind a confirmation too.
 - **Parsing `YYYY-MM-DD`**: use date-fns `parseISO(dateISO)` (local midnight), never `new Date(dateISO)` (UTC midnight, which is the previous day for anyone west of UTC). Or compare the strings directly, as `PrintView` does.
@@ -291,9 +315,9 @@ On 2026-10-16 the owner had all user-facing text, the legal pages and both docs 
 
 Not broken, not asked for yet. Flagged here so a future session (or a fresh chat) has the context without re-deriving it:
 
-**Start here: the owner's open to-do list (as of 2026-12-11).** Everything is committed, pushed and live, and the new laptop is fully set up (see Environment → New laptop check). Supabase is `ACTIVE_HEALTHY` again, but it was paused from about 2026-12-05 to 2026-12-11 even though the keep-alive was running (see Environment → Paused again in December 2026). If sign-in ever fails everywhere again, first look at the latest keep-alive run and `get_project`. These are the remaining optional steps, most important first. Offer them, don't do them unasked.
+**Start here: the owner's open to-do list (as of 2026-12-17).** Everything up to 2026-12-11 is committed, pushed and live, the 2026-12-17 fix pass is waiting in the working tree, and the new laptop is fully set up (see Environment → New laptop check). Supabase is `ACTIVE_HEALTHY` again, but it was paused from about 2026-12-05 to 2026-12-11 even though the keep-alive was running (see Environment → Paused again in December 2026). If sign-in ever fails everywhere again, first look at the latest keep-alive run and `get_project`. These are the remaining optional steps, most important first. Offer them, don't do them unasked.
 
-0. **Confirm the keep-alive works again** (new 2026-12-11): press "Run workflow" on the JourneySet keep-alive in GitHub Actions, or wait for the next scheduled run; it should be green. Read Supabase's pause email for the reason. (The three new production `npm audit` advisories found the same day are fixed in the working tree; commit and push `package-lock.json` to ship them.)
+0. **Commit and push the 2026-12-17 fix pass** (owner). Vercel deploys it. Then check that `https://journeyset.vercel.app/robots.txt` shows text, not the app, and that `/assets/nope.js` is a 404. The keep-alive is fine again: every daily run from 2026-12-11 to 2026-12-16 was green.
 
 1. **One password reset on the live site.** The reset flow is proven on `localhost:5173`, but the production redirect (`https://journeyset.vercel.app/reset-password`) hasn't been used yet. Needs the owner's inbox and a throwaway account (about 2 minutes).
 2. **A real-phone check.** All phone testing so far was in an emulated 375px viewport. Tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
@@ -309,7 +333,7 @@ The bullets below have the detail and history for each.
   - calendar: correct local date on edit, time/description cleared to NULL, search shows dates
   - `updated_at` trigger moves on edit only
   - print CSS hides `#root` and leaves only the report
-  - sign-out clears the three per-user caches + `last_sync`
+  - sign-out clears the three per-user caches, `weekly_copies` and `last_sync`, and removes the saved session even offline
   - real password-reset email → `/reset-password` → new password
   - Delete account: button gated on exact email (case-insensitive); user + profile + tasks cascade-deleted (users 7 → 6)
 

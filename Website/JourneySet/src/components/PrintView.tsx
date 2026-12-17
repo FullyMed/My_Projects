@@ -6,6 +6,9 @@ import { Printer, X, Loader2 } from 'lucide-react';
 import { PlannerTask, Goal, Event } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { getCategoryLabel } from '../constants/categories';
+import { useModalFocus } from '../hooks/useModalFocus';
+import { useReload } from '../hooks/useReload';
+import OfflineNotice from './OfflineNotice';
 import { getPlannerTasks } from '../api/plannerApi';
 import { getGoals } from '../api/goalsApi';
 import { getEvents } from '../api/eventsApi';
@@ -25,7 +28,11 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
   const [goals, setGoals] = useState<Goal[]>([]);
   const [events, setEvents] = useState<Event[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fromCache, setFromCache] = useState(false);
+  const { reloadKey, reload } = useReload();
   const [today] = useState(new Date());
+  // Keeps Tab inside the preview. Escape is handled on the document below, so it also works after a click on the report.
+  const { modalRef } = useModalFocus(true, () => undefined);
   const currentDate = month ?? today;
 
   const activeWeekKey = weekKey ?? dateToWeekKey(today);
@@ -55,14 +62,17 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
         if (view === 'planner') {
           // Fetch from Supabase rather than the localStorage cache, which may be stale
           const fetched = await getPlannerTasks(user.id, activeWeekKey);
-          setTasks(fetched);
+          setTasks(fetched.items);
+          setFromCache(fetched.fromCache);
         } else if (view === 'goals') {
           const fetched = await getGoals(user.id);
-          setGoals(fetched);
+          setGoals(fetched.items);
+          setFromCache(fetched.fromCache);
         } else {
           // 'calendar'
           const fetched = await getEvents(user.id);
-          setEvents(fetched);
+          setEvents(fetched.items);
+          setFromCache(fetched.fromCache);
         }
       } catch (err) {
         console.error('PrintView: failed to load data', err);
@@ -70,7 +80,7 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
         setIsLoading(false);
       }
     })();
-  }, [user, view, activeWeekKey]);
+  }, [user, view, activeWeekKey, reloadKey]);
 
   /* ── Planner ──────────────────────────────────────────── */
   const renderPlannerView = () => {
@@ -195,7 +205,7 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
                           {goal.currentValue} / {goal.targetValue} {goal.unit}
                         </span>
                         <span className="progress-percent">
-                          {Math.round(Math.min(progress, 100))}%
+                          {Math.round(goal.allowExceedTarget ? progress : Math.min(progress, 100))}%
                         </span>
                       </div>
                       <div className="progress-bar-container">
@@ -275,6 +285,7 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
 
   return createPortal(
     <div
+      ref={modalRef}
       role="dialog"
       aria-modal="true"
       aria-label={`${titles[view]} print preview`}
@@ -291,6 +302,7 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={() => window.print()}
+            aria-label="Print"
             disabled={isLoading}
             className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-on-accent rounded-lg transition duration-200 cursor-pointer shadow-sm"
           >
@@ -299,6 +311,8 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
           </button>
           <button
             onClick={onClose}
+            aria-label="Close"
+            data-autofocus
             className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -309,6 +323,15 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
 
       {/* ── Preview body ── */}
       <div className="print:p-0 p-4 xs:p-8 max-w-4xl mx-auto pb-16 print:pb-0">
+        {fromCache && !isLoading && (
+          <div className="print:hidden mb-4">
+            <OfflineNotice
+              what={view === 'planner' ? 'tasks' : view === 'goals' ? 'goals' : 'events'}
+              empty={(view === 'planner' ? tasks : view === 'goals' ? goals : events).length === 0}
+              onRetry={reload}
+            />
+          </div>
+        )}
         {isLoading ? (
           <div className="print:hidden flex flex-col items-center justify-center py-24 gap-4">
             <Loader2 className="h-10 w-10 text-indigo-500 animate-spin" />

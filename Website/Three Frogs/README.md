@@ -2,16 +2,17 @@
 
 The website for Three Frogs, a boardgame café in Surabaya, Indonesia. Visitors can browse the games, create an account and book a table.
 
-Live site: [threefrogsboardgame.com](https://threefrogsboardgame.com)
+Site: threefrogsboardgame.com (offline since the domain lapsed; see step 0 below)
 
 ---
 
-## Before you deploy (as of 2026-10-24)
+## Before you deploy (as of 2026-12-17)
 
-None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22 and the "reset logs out every device" fix from 2026-10-24. All of it passes the local test suite (`bash tests/run-tests.sh`, 253 checks) and a run-through in the browser.
+None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22, the "reset logs out every device" fix from 2026-10-24 and the fix pass from 2026-12-17. All of it passes the local test suite (`bash tests/run-tests.sh`, 285 checks) and a run-through in the browser.
 
 Do these production steps in order:
 
+- [ ] 0. Register `threefrogsboardgame.com` again (it wasn't registered on 2026-12-17, so the live site and its emails are down), and check that the Hostinger hosting and database still exist. For a different domain, see step 0 in CLAUDE.md.
 - [ ] 1. In phpMyAdmin, run `SHOW COLUMNS FROM bookings;`. If there's no `id` column, run `ALTER TABLE bookings ADD COLUMN id INT AUTO_INCREMENT PRIMARY KEY FIRST;`
 - [ ] 2. Run `Data/schema.sql`. It only creates tables that are missing. If `password_reset_tokens` is missing today, forgot-password is broken on the live site right now.
 - [ ] 3. Run `Data/migrations/2026-10-15-verification-and-staff.sql` once. It adds the email-verified and staff columns and marks every existing account as verified. Running it a second time gives an error.
@@ -26,6 +27,19 @@ After deploying, also try the site on a real phone. So far it's only been tested
 ---
 
 ## What changed recently
+
+### Fix pass (2026-12-17, not deployed)
+
+We tried to break every page and endpoint, then fixed what broke. No database change is needed.
+
+- Staff page: quick clicks on Prev/Next could show one day's bookings under another date; an ended login left it loading for ever; the hourly grid could show "8/4" tables.
+- Sign-up: a double click created the account and then showed an error; odd characters were silently removed from the email address; only the first 72 characters of a password counted, so that's now the limit.
+- Password reset: the link did nothing in a browser that was still logged in, and after too many wrong tries you stayed locked out even with the new password.
+- Booking and Dashboard now use Surabaya time wherever the visitor is, and say so when the server can't be reached instead of asking you to log in.
+- Collection search ignores punctuation, accents and extra spaces, takes words in any order and also matches the category ("bang dice", "memoir 44"). Letters with no games aren't links.
+- The café's email address no longer gets cut off on phones. The Booking popup has a way back, and popups keep keyboard focus inside.
+- SEO: `sitemap.xml`, canonical links, a share image, structured data for the café, and one main heading per page.
+- 32 new checks (285 in total).
 
 ### A password reset logs out every device (2026-10-24, not deployed)
 
@@ -139,7 +153,7 @@ Run the tests after any change. It's one command, and it never touches your dev 
 bash tests/run-tests.sh
 ```
 
-It rebuilds a throwaway `threefrogs_test` database, starts its own Apache and mail catcher, runs the 253 checks in `tests/api_test.sh`, fails if PHP logged any warning, and cleans up afterwards.
+It rebuilds a throwaway `threefrogs_test` database, starts its own Apache and mail catcher, runs the 285 checks in `tests/api_test.sh`, fails if PHP logged any warning, and cleans up afterwards.
 
 This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 
@@ -160,6 +174,7 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 ├── .htaccess                       HTTPS redirect, security headers and CSP, ErrorDocument 404, file lockdown
 ├── .gitignore                      Ignores db_config.php and tests/.tmp/
 ├── robots.txt                      Disallows /Assets/PHP/, /Data/, /tests/, Staff.html, Verify-email.html
+├── sitemap.xml                     The public pages, for search engines
 ├── index.html                      Home: 12 random games, and a login prompt for the full list
 ├── Collection.html                 All games, A to Z (login required)
 ├── Booking.html                    Booking form (login required)
@@ -178,7 +193,7 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 │   ├── CSS/
 │   │   └── Boardgame.css           The one shared stylesheet
 │   ├── JS/
-│   │   ├── Notify.js               escapeHtml, showToast, redirect-with-message; loads first on every page
+│   │   ├── Notify.js               escapeHtml, showToast, session check, café time, popups; loads first on every page
 │   │   ├── Navbar.js               Builds the navbar on every page and sets the footer year
 │   │   ├── Verify.js               The "Resend verification email" button (Dashboard and Booking)
 │   │   ├── Loading.js              Button loading states (setButtonLoading / clearButtonLoading)
@@ -222,7 +237,7 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 tests/                              Blocked by tests/.htaccess; don't upload it to Hostinger
 ├── run-tests.sh                    The whole end-to-end test run in one command (throwaway database)
 ├── dev-server.sh                   Local server on :8080 that catches emails
-├── api_test.sh                     The 253 checks
+├── api_test.sh                     The 285 checks
 ├── smtp_sink.py                    Saves outgoing emails as .eml files
 ├── lib.sh / httpd.conf.template    Shared helpers and the Apache config template
 └── .tmp/                           Generated and git-ignored: configs, logs, caught emails

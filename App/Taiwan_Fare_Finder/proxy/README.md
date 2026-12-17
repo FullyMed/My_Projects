@@ -1,6 +1,6 @@
 # TDX proxy (Cloudflare Worker)
 
-This Worker keeps the TDX `client_id` and `client_secret` out of the app. The Flutter app calls it without any credentials. The Worker holds the secret, gets its own bearer token, and forwards read-only HSR and TRA fare and timetable requests to TDX. Cloudflare caches successful responses at the edge for 6 hours.
+This Worker keeps the TDX `client_id` and `client_secret` out of the app. The Flutter app calls it without any credentials. The Worker holds the secret, gets its own bearer token, and forwards read-only HSR and TRA fare and timetable requests to TDX. Cloudflare caches successful responses at the edge for 6 hours. A backup copy stays for 7 days and is served, with an `X-TFF-Stale: 1` header, only when TDX can't answer.
 
 ## One-time setup
 
@@ -55,7 +55,7 @@ Cloudflare's bot check rejects some default clients (Python's `urllib` gets erro
 npm test
 ```
 
-These run the Worker in Node with a fake cache, fake rate limiters and a mocked `fetch`, so they never call TDX or Cloudflare. They cover `/health`, the per-IP limit, the shared TDX limit, cache hits and refused paths.
+These run the Worker in Node with a fake cache, fake rate limiters and a mocked `fetch`, so they never call TDX or Cloudflare. They cover `/health`, the per-IP limit, the shared TDX limit, cache hits, the backup copy, a refused token and refused paths.
 
 ## Hardening
 
@@ -64,8 +64,8 @@ These run the Worker in Node with a fake cache, fake rate limiters and a mocked 
 - It doesn't pass upstream error details back to clients.
 - It has two rate limits, set in `wrangler.toml`:
   - 60 requests a minute per IP, on every proxied request. One search in the app makes at most 3, so a person searching never gets close.
-  - 120 calls a minute to TDX in total, counted only when a request misses the edge cache. This is what protects your TDX quota: someone can dodge the per-IP limit with many IPs, and dodge the cache by changing the query, but every call that reaches TDX counts here. TDX allows about 50 calls a second, so this stays far below it.
+  - 5 calls a minute to TDX in total, counted only when a request misses the edge cache. This is what protects your TDX quota: someone can dodge the per-IP limit with many IPs, and dodge the cache by changing the query, but every call that reaches TDX counts here. TDX allows about 5 calls a minute on this key (measured 2026-12-17; the 6th gets a 429). That's enough because the app only ever asks for 3 different URLs: the HSR fares, the HSR timetable and the TRA fares.
 
-  Both answer with `429`, a `Retry-After: 60` header and `{"error":"rate_limited"}` or `{"error":"upstream_busy"}`. The app treats that like any failed request and shows saved fares if it has them. Cloudflare counts these limits per data center and only roughly, so a burst can go a little over. If a limit binding is missing, the Worker lets requests through rather than failing, and `/health` shows `"rateLimit": false`.
+  Both answer with `429`, a `Retry-After: 60` header and `{"error":"rate_limited"}` or `{"error":"upstream_busy"}`. For the second one the Worker serves its backup copy instead if it has one. The app treats a `429` like any failed request and shows saved fares if it has them. Cloudflare counts these limits per data center and only roughly, so a burst can go a little over. If a limit binding is missing, the Worker lets requests through rather than failing, and `/health` shows `"rateLimit": false`.
 - A WAF rate limiting rule in the dashboard doesn't fit here, because WAF rules belong to a zone (your own domain) and this Worker runs on `workers.dev`. If you move it to your own domain later, you can add one there as well.
 - If you put the web build on a public site, narrow `ALLOWED_ORIGINS` in `wrangler.toml` from `*` to your web app's origin.

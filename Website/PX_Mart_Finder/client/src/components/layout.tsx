@@ -6,6 +6,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { STORE_LIST } from "@/lib/data";
+import { useGoBack } from "@/lib/go-back";
 import { useLanguage, useStore } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Check, ChevronDown, Heart, Home as HomeIcon, MapPin, Search } from "lucide-react";
@@ -108,6 +109,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { language, t } = useLanguage();
   const { selectedStore, setStore } = useStore();
   const [location] = useLocation();
+  const goBack = useGoBack();
   const isHome = location === "/";
 
   // SPA navigation keeps the previous page's scroll offset; start each new page at the top.
@@ -133,7 +135,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => window.history.back()}
+                onClick={goBack}
                 aria-label={t("back")}
                 className="text-brand-foreground hover:bg-white/10 hover:text-brand-foreground focus-visible:ring-offset-brand -ml-2.5 rounded-full shrink-0"
               >
@@ -158,7 +160,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   className="relative flex items-center min-w-0 h-8 px-2.5 rounded-full bg-white/10 border border-white/25 text-xs font-medium max-w-[9rem] transition-[background-color,transform] duration-150 ease-out hover:bg-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-y-1.5 after:inset-x-0"
                 >
                   <MapPin className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
-                  <span className="truncate mr-1">
+                  {/* Below 360px there's only room for a letter or two, so the pin stands alone there. */}
+                  <span className="truncate mr-1 max-[359px]:hidden">
                     {language === "en" ? selectedStore.nameEn : selectedStore.nameZh}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 opacity-70 shrink-0" aria-hidden="true" />

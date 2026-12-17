@@ -125,6 +125,14 @@ streamlit run app.py
 
 Then open `http://localhost:8501` in your browser.
 
+### Test
+
+```bash
+python -m unittest discover tests
+```
+
+The tests load the real data files and take about 15 seconds.
+
 ---
 
 ## Deployment
@@ -210,7 +218,7 @@ The same-series cap allows at most 2 results from any BGG series a seed game bel
 An overview, a few stats, and links to the other pages.
 
 ### Recommendation
-Type one or more games (comma-separated), traits, or both, and pick a mode: Title-Based, Trait-Based or Combined. You can also set a difficulty. The page shows which game each typed title matched and warns you about titles it couldn't find. You get a ranked table and cards for the top 5, each with its reason. A search with no results shows a "No matches" card with ideas for widening it.
+Type one or more games (comma-separated), traits, or both. Accents and punctuation don't matter ("orleans", "brass birmingham"), and BGG's alternate names work too. Then pick a mode: Title-Based, Trait-Based or Combined. You can also set a difficulty. The page shows which game each typed title matched and warns you about titles or traits it couldn't find, with the closest match. You get a ranked table and cards for the top 5, each with its reason. A search with no results shows a "No matches" card with ideas for widening it.
 
 ### Analytics
 Charts of the dataset, with sidebar controls for the minimum number of ratings, the years shown and the bars per chart:

@@ -1,15 +1,30 @@
 import categoriesJson from "../data/categories.json";
 import productsUrl from "../data/products.json?url";
+import { showBootError } from "./boot-error";
 
 // products.json is over 1.5 MB, so it isn't bundled as JavaScript: Vite copies it to a hashed
 // assets/products-*.json file and the app fetches it. The browser parses JSON much faster than
 // the same data as a JS module, and the file is cached separately from the app code. The
 // top-level await keeps PRODUCTS a plain array for every module that imports it.
-const productsResponse = await fetch(productsUrl);
-if (!productsResponse.ok) {
-  throw new Error(`Couldn't load products.json (HTTP ${productsResponse.status})`);
+async function loadProducts(): Promise<Product[]> {
+  const response = await fetch(productsUrl);
+  if (!response.ok) {
+    throw new Error(`Couldn't load products.json (HTTP ${response.status})`);
+  }
+  return response.json();
 }
-const productsJson: unknown = await productsResponse.json();
+
+// One quick retry covers a dropped connection; after that, show a message instead of a spinner
+// that never ends. Throwing keeps the rest of the app from starting without products.
+const productsJson = await loadProducts()
+  .catch(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return loadProducts();
+  })
+  .catch((error: unknown) => {
+    showBootError();
+    throw error;
+  });
 
 export type Store = {
   id: string;
@@ -85,7 +100,7 @@ export type Category = {
 }
 
 export const CATEGORIES: Category[] = categoriesJson as Category[];
-export const PRODUCTS: Product[] = productsJson as Product[];
+export const PRODUCTS: Product[] = productsJson;
 
 export function isInCategory(product: Product, category: Category): boolean {
   return product.category_en === category.en || product.category_zh === category.zh;

@@ -16,7 +16,7 @@ function respond($status, $data) {
     exit;
 }
 
-$token = trim($_POST['token'] ?? '');
+$token = trim(text_field($_POST, 'token'));
 
 if ($token === '' || strlen($token) > 64) {
     respond(400, ["success" => false, "error" => "This verification link doesn't work. Please open the full link from your email."]);

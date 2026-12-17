@@ -12,8 +12,8 @@ function respond($status, $data) {
     exit;
 }
 
-$token       = trim($_POST['token'] ?? '');
-$newPassword = trim($_POST['password'] ?? '');
+$token       = trim(text_field($_POST, 'token'));
+$newPassword = trim(text_field($_POST, 'password'));
 
 if (empty($token) || empty($newPassword)) {
     respond(400, ["success" => false, "error" => "Please open the full link from your email and enter a new password."]);
@@ -23,8 +23,8 @@ if (strlen($newPassword) < 8) {
     respond(400, ["success" => false, "error" => "Your password needs at least 8 characters."]);
 }
 
-if (strlen($newPassword) > 200) {
-    respond(400, ["success" => false, "error" => "That password is too long (200 characters max)."]);
+if (strlen($newPassword) > MAX_PASSWORD_BYTES) {
+    respond(400, ["success" => false, "error" => "That password is too long (" . MAX_PASSWORD_BYTES . " characters max)."]);
 }
 
 $ip = client_ip();
@@ -54,6 +54,9 @@ if (new DateTime('now') > new DateTime($row['expires_at'])) {
 $email          = $row['email'];
 $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
 
+// All or nothing, so a used link can't stay valid if a later step fails.
+$conn->begin_transaction();
+
 // Opening the emailed reset link proves the user owns this address, so it
 // also counts as email verification (lets the real owner reclaim an address
 // someone else signed up with and never verified).
@@ -73,6 +76,11 @@ $del = $conn->prepare("DELETE FROM password_reset_tokens WHERE token = ?");
 $del->bind_param("s", $token);
 $del->execute();
 $del->close();
+
+$conn->commit();
+
+// The failed tries that led here shouldn't block the new password.
+clear_attempts($conn, 'login_email', strtolower($email));
 
 $conn->close();
 respond(200, ["success" => true, "message" => "Password updated successfully."]);

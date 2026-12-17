@@ -34,9 +34,11 @@ Taipei, New Taipei (Banqiao), Taoyuan, Hsinchu, Miaoli, Taichung, Changhua, Yunl
 | Bus | Mock estimate |
 | YouBike | Mock estimate |
 
-The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). The other modes use a seeded mock, so the same route always gets the same numbers. If a live request fails, the app falls back to the results it cached earlier.
+The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). The other modes use a seeded mock, so the same route always gets the same numbers. If a live request fails, the app falls back to the results it cached earlier. Saved estimates keep their "Mock data" badge.
 
-When a city has no station for a mode, the app marks that mode as not served on this route and still shows the others. Keelung has no HSR station, for example. New Taipei uses Banqiao station.
+TDX allows only about 5 calls a minute per key, so the app doesn't ask for single routes. It downloads the whole HSR and TRA fare tables (a few KB compressed), keeps them for 12 hours and looks your route up on the device.
+
+When a city has no station for a mode, the app marks that mode as not served on this route and still shows the others. Keelung has no HSR station, for example. New Taipei uses Banqiao station, so a trip between New Taipei and Banqiao isn't served by HSR or TRA.
 
 ---
 
@@ -101,8 +103,8 @@ lib/
 └── utils/           # IdGenerator, travel_duration (the speed and boarding-time estimate)
 
 test/
-├── fixtures/        # real TDX responses (THSR and TRA fares, a timetable sample), captured 2026-10-01
-├── services/        # TDX parsing, FareService (mock, API, cache, offline, LRU), favorites and history
+├── fixtures/        # real TDX responses (THSR and TRA fares, a timetable sample)
+├── services/        # TDX parsing, FareService (mock, API, cache, offline, LRU), favorites and history, city search
 ├── controllers/     # stale-response guard, Search and Compare staying separate
 └── widgets/         # full-app flows, overflow checks (phone, desktop, 200% text), keyboard focus
 ```
@@ -174,7 +176,7 @@ A Play Store build also needs `android/key.properties` (gitignored) with `storeP
 - [x] Run the app on an Android emulator. Done 2026-10-24 on a Pixel 6 (Android 14) with a release build. It caught a missing `INTERNET` permission that broke every live search in release builds, plus fixes for TalkBack, the place picker, 200% text and some Indonesian wording. See "Open items" in [`CLAUDE.md`](CLAUDE.md).
 - [ ] Try it on a real Android phone and on iOS.
 - [ ] `.flutter-plugins-dependencies` is committed even though `.gitignore` lists it. Remove it from the index with `git rm --cached .flutter-plugins-dependencies`.
-- [ ] Deploy the proxy's new rate limits (60 requests a minute per IP, 120 TDX calls a minute in total). They're written and tested; run `npm install` and `npx wrangler deploy` in `proxy/`, then check that `/health` shows `"rateLimit": true`. See [`proxy/README.md`](proxy/README.md).
+- [ ] Redeploy the proxy. The rate limits went live on 2026-12-11; the 2026-12-17 version adds a 7-day backup for when TDX can't answer and lowers the TDX cap to 5 calls a minute. It's written and tested; run `npx wrangler deploy` in `proxy/`, then check that `/health` shows `"rateLimit": true`. See [`proxy/README.md`](proxy/README.md).
 - [ ] Rotate the old TDX client secret and update the Worker secret (see [`SECURITY.md`](SECURITY.md)).
 - [x] Remove dead code (2026-10-24): the unused `TffFareTable` widget, the `api_not_ready` error nothing could trigger, seven strings no screen showed, and the stale `architecture.md`, `design_system.md` and `ui_components_notes.md`. `CLAUDE.md` and this README are the references.
 

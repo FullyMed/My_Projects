@@ -10,6 +10,7 @@ error_reporting(E_ALL);
 
 header("Content-Type: application/json");
 require_once("db_connect.php");
+require_once("booking_rules.php");
 
 function respond($status, $data) {
     http_response_code($status);
@@ -47,7 +48,7 @@ if ($bookingId === false || $bookingId < 1) {
 }
 
 // Optional note for the customer, single line, plain text.
-$reason = trim(preg_replace('/\s+/u', ' ', (string) ($input['reason'] ?? '')));
+$reason = trim(preg_replace('/\s+/u', ' ', text_field($input, 'reason')));
 if (mb_strlen($reason) > 300) {
     respond(400, ["success" => false, "error" => "Please keep the reason to 300 characters or fewer."]);
 }
@@ -89,7 +90,7 @@ $emailSent = send_site_email(
     . "  Time:   {$b['start_time']} - {$b['end_time']}\r\n"
     . "  People: {$b['people']}\r\n\r\n"
     . ($reason !== '' ? "Reason: $reason\r\n\r\n" : "")
-    . "This doesn't count toward your 2 cancellations for the month. We'd love to see you another time, and you can book again here:\r\n"
+    . "This doesn't count toward your " . CANCEL_LIMIT . " cancellations for the month. We'd love to see you another time, and you can book again here:\r\n"
     . site_url() . "/Booking.html\r\n\r\n"
     . "Questions? Email us at threefrogs@threefrogsboardgame.com.\r\n\r\n"
     . "Sorry again,\r\n"

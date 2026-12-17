@@ -39,10 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $product) {
 
             if ($imageUrl === '') {
                 $error = 'Enter an image URL.';
-            } elseif (!preg_match('/^https?:\/\//i', $imageUrl)) {
-                $error = 'The image URL must start with http:// or https://.';
             } elseif (strlen($imageUrl) > 500) {
                 $error = 'That image URL is too long. Use one of 500 characters or fewer.';
+            } elseif (!is_valid_image_url($imageUrl)) {
+                $error = 'The image URL must start with https://. Browsers won\'t show http:// photos on this site.';
             } else {
                 try {
                     $stmt = $pdo->prepare('INSERT INTO product_images (product_id, image_url, alt_text, sort_order) VALUES (?, ?, ?, ?)');
@@ -158,12 +158,12 @@ if ($product) {
                             <div class="form-grid">
                                 <div class="form-group full">
                                     <label for="image_url">Image URL <span class="required">*</span></label>
-                                    <input type="url" id="image_url" name="image_url" required>
+                                    <input type="url" id="image_url" name="image_url" maxlength="500" placeholder="https://" required>
                                 </div>
 
                                 <div class="form-group full">
                                     <label for="alt_text">Alt text</label>
-                                    <input type="text" id="alt_text" name="alt_text" placeholder="What the photo shows, for screen readers">
+                                    <input type="text" id="alt_text" name="alt_text" maxlength="255" placeholder="What the photo shows, for screen readers">
                                 </div>
 
                                 <div class="form-group full">

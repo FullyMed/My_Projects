@@ -12,7 +12,9 @@ $admin = getAdminSession();
 $message = '';
 $error = '';
 $edit_category = null;
-$edit_id = isset($_GET['edit']) ? (int)$_GET['edit'] : null;
+$edit_id = get_query_param('edit', 0, FILTER_VALIDATE_INT) ?: null;
+// What was typed into the "New category" form, shown again if saving fails.
+$new_category = ['name' => '', 'slug' => '', 'description' => ''];
 
 /**
  * '' when the values fit their columns (name/slug VARCHAR(255), description TEXT = 65,535 bytes),
@@ -63,6 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = 'We couldn\'t create the category. Another category may already use that name or slug.';
                 }
             }
+            if ($error !== '') {
+                $new_category = ['name' => $name, 'slug' => post_string('slug'), 'description' => $description];
+            }
         } elseif ($action === 'update') {
             $id = (int)post_string('id');
             $name = post_string('name');
@@ -75,15 +80,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = $lengthError;
             } else {
                 try {
-                    $stmt = $pdo->prepare('UPDATE categories SET name = ?, slug = ?, description = ?, updated_at = NOW() WHERE id = ?');
-                    $stmt->execute([$name, $slug, $description ?: null, $id]);
-                    $message = 'Category saved.';
-                    $edit_category = null;
-                    $edit_id = null;
+                    $existsStmt = $pdo->prepare('SELECT 1 FROM categories WHERE id = ? LIMIT 1');
+                    $existsStmt->execute([$id]);
+                    if (!$existsStmt->fetchColumn()) {
+                        $error = 'We couldn\'t find that category. It may already be deleted.';
+                    } else {
+                        $stmt = $pdo->prepare('UPDATE categories SET name = ?, slug = ?, description = ?, updated_at = NOW() WHERE id = ?');
+                        $stmt->execute([$name, $slug, $description ?: null, $id]);
+                        $message = 'Category saved.';
+                        $edit_category = null;
+                        $edit_id = null;
+                    }
                 } catch (Exception $e) {
                     error_log('Failed to update category: ' . $e->getMessage());
                     $error = 'We couldn\'t save the category. Another category may already use that name or slug.';
                 }
+            }
+            if ($error !== '' && $edit_category) {
+                $edit_category = ['name' => $name, 'slug' => post_string('slug'), 'description' => $description] + $edit_category;
             }
         } elseif ($action === 'delete') {
             $id = (int)post_string('id');
@@ -99,7 +113,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $stmt = $pdo->prepare('DELETE FROM categories WHERE id = ?');
                     $stmt->execute([$id]);
-                    $message = 'Category deleted.' . ($orphaned > 0 ? ' ' . $orphaned . ($orphaned === 1 ? ' product now has' : ' products now have') . ' no category.' : '');
+                    if ($stmt->rowCount() > 0) {
+                        $message = 'Category deleted.' . ($orphaned > 0 ? ' ' . $orphaned . ($orphaned === 1 ? ' product now has' : ' products now have') . ' no category.' : '');
+                    } else {
+                        $error = 'We couldn\'t find that category. It may already be deleted.';
+                    }
                     if ($edit_id === $id) {
                         $edit_category = null;
                         $edit_id = null;
@@ -208,17 +226,17 @@ $categories = $stmt->fetchAll();
 
                             <div class="form-group">
                                 <label for="name">Name</label>
-                                <input type="text" id="name" name="name" maxlength="255" required>
+                                <input type="text" id="name" name="name" maxlength="255" value="<?php echo htmlspecialchars($new_category['name']); ?>" required>
                             </div>
 
                             <div class="form-group">
                                 <label for="slug">Slug</label>
-                                <input type="text" id="slug" name="slug" maxlength="255" placeholder="Leave blank to make one from the name">
+                                <input type="text" id="slug" name="slug" maxlength="255" value="<?php echo htmlspecialchars($new_category['slug']); ?>" placeholder="Leave blank to make one from the name">
                             </div>
 
                             <div class="form-group">
                                 <label for="description">Description</label>
-                                <textarea id="description" name="description"></textarea>
+                                <textarea id="description" name="description"><?php echo htmlspecialchars($new_category['description']); ?></textarea>
                             </div>
 
                             <button type="submit" class="btn">Create category</button>

@@ -69,6 +69,10 @@ check     "404 status"                       "404"                          "$(c
 check     "db_config.php blocked"            "403"                          "$(curl -s -o /dev/null -w '%{http_code}' "$B/db_config.php")"
 check     "schema.sql blocked"               "403"                          "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/Data/schema.sql")"
 check     "migration blocked"                "403"                          "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/Data/migrations/2026-10-15-verification-and-staff.sql")"
+check     "example config blocked"           "403"                          "$(curl -s -o /dev/null -w '%{http_code}' "$B/db_config.example.php")"
+check     "sitemap served"                   "<loc>https://threefrogsboardgame.com/</loc>" "$(curl -s "$BASE/sitemap.xml")"
+check     "robots.txt names the sitemap"     "Sitemap: https://"            "$(curl -s "$BASE/robots.txt")"
+check     "home has structured data"         '"@type": "CafeOrCoffeeShop"'  "$(curl -s "$BASE/")"
 check     "tests/ blocked"                   "403"                          "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/tests/run-tests.sh")"
 for page in index Booking Collection Dashboard Login Signup About Forgot-password Terms-of-Use Privacy-Policy Staff Verify-email; do
   HTML=$(curl -s "$BASE/$page.html")
@@ -77,6 +81,7 @@ for page in index Booking Collection Dashboard Login Signup About Forgot-passwor
   check_not "$page.html has no jQuery"        "jquery"                       "$HTML"
   check   "$page.html logo links home"        'href="index.html" class="logo"' "$HTML"
   check   "$page.html back-to-top labelled"   'aria-label="Back to top"'     "$HTML"
+  check   "$page.html has a main heading"     "<h1"                          "$HTML"
   check_not "$page.html no emoji buttons"     "⬆️"                           "$HTML"
   # Every CSS/JS link carries ?v=<date> so returning visitors fetch new files
   check_not "$page.html CSS link versioned"   '.css"'                        "$HTML"
@@ -115,6 +120,20 @@ check "name starting with ' rejected"    'have to start with a letter'     "$(si
 check "name with digits rejected"        'have to start with a letter'     "$(signup x 'R2D2' 'x3@example.com')"
 check "blank name rejected"              '[400]'                        "$(signup x '   ' 'x4@example.com')"
 check "short password rejected"          'at least 8'                   "$(t=$(tok x); post_form x signup.php -d "name=Bob&email=bob@example.com&password=short&csrf_token=$t")"
+check "email with odd characters refused" "email address doesn't look right" "$(signup x 'Bob' 'b ob(x)@example.com')"
+check "nothing stored for it"            '0'                            "$($DB "SELECT COUNT(*) FROM users WHERE email='bobx@example.com'")"
+check "password over 72 bytes refused"   'passwords up to 72'           "$(t=$(tok x); post_form x signup.php -d "name=Bob&email=bob@example.com&password=$(printf 'a%.0s' {1..73})&csrf_token=$t")"
+clear_rate_limits
+for i in 1 2 3 4; do tok race$i >/dev/null; done
+RACE=$(for i in 1 2 3 4; do signup race$i 'Same Person' 'same@example.com' & done; wait)
+check "4 sign-ups at once: one account"  '1'                            "$(grep -o '\[201\]' <<< "$RACE" | wc -l | tr -d ' ')"
+check_not "4 sign-ups at once: no 500"   '[500]'                        "$RACE"
+check "array email: clean 400"           '[400]'                        "$(t=$(tok x); post_form x login.php -d "email[]=a&password=b&csrf_token=$t")"
+check "array csrf token: clean 403"      '[403]'                        "$(post_form x login.php -d 'email=a&password=b&csrf_token[]=x')"
+check "array reset email: clean 400"     '[400]'                        "$(post_form nobody request_reset.php -d 'email[]=a')"
+check "array reset token: clean 400"     '[400]'                        "$(post_form nobody forgot_password.php -d 'token[]=a&password=password123')"
+check "array verify token: clean 400"    '[400]'                        "$(post_form nobody verify_email.php -d 'token[]=a')"
+clear_rate_limits
 check "email stored lowercase"           'alice@example.com'            "$($DB "SELECT email FROM users WHERE name='Alice Tester'")"
 
 echo "=== Email verification"
@@ -179,6 +198,8 @@ check "booking 0 people"                 '1 to 8 people'              "$(book a 
 check "booking 2.5 people"               '1 to 8 people'              "$(book a $TOMORROW 14:00 16:00 2.5)"
 check "booking bad time"                 'time isn'                 "$(book a $TOMORROW 1400 16:00 2)"
 check "booking name with <"              'characters we can'           "$(book a $TOMORROW 14:00 16:00 2 'A<b>')"
+check "booking name sent as a list"      'fill in every field'          "$(t=$(tok a); post_json a booking.php "{\"name\":[\"x\"],\"date\":\"$TOMORROW\",\"start\":\"14:00\",\"end\":\"15:00\",\"people\":2,\"csrf_token\":\"$t\"}")"
+check "booking name only odd spaces"     'fill in every field'          "$(book a $TOMORROW 14:00 16:00 2 '\u00a0')"
 check "booking empty body"               '[400]'                        "$(post_json a booking.php 'nope')"
 check "booking 30 days ahead ok"         '[201]'                        "$(book h $D30 12:00 13:00 2)"
 
@@ -231,6 +252,10 @@ check "staff list (role checked in DB)"  '"success":true'               "$SL"
 check "staff sees booking names"         "Siti Nur'aini"                "$SL"
 check "hourly: 4/4 at 15:00"             '"15:00":4'                    "$SL"
 check "hourly: 0 at 14:00"               '"14:00":0'                    "$SL"
+$DB "DELETE FROM bookings WHERE date='$D30'"
+for i in 1 2 3 4; do for t in "14:00','14:30" "14:30','15:00"; do $DB "INSERT INTO bookings (name,email,date,start_time,end_time,people) VALUES ('N','n$i@example.com','$D30','$t',2)"; done; done
+check "hourly: back-to-back shares a table" '"14:00":4'                 "$(staff_list c $D30)"
+$DB "DELETE FROM bookings WHERE date='$D30'"
 check "totals"                           '"totals":{"bookings":4,"people":12}' "$SL"
 check "staff list bad date"              '[400]'                        "$(staff_list c 2026-13-01)"
 login c userc@example.com >/dev/null
@@ -293,6 +318,14 @@ echo "=== Rate limiting"
 clear_rate_limits
 for i in 1 2 3 4 5; do login r userd@example.com wrongwrong >/dev/null; done
 check "login locked after 5 failures"    '[429]'                        "$(login r userd@example.com password123)"
+post_form nobody request_reset.php -d 'email=userd@example.com' >/dev/null
+post_form nobody forgot_password.php -d "token=$($DB "SELECT token FROM password_reset_tokens WHERE email='userd@example.com'")&password=newpassword3" >/dev/null
+check "a reset lifts the lock"           '"success":true'               "$(login r userd@example.com newpassword3)"
+clear_rate_limits
+for i in 1 2 3 4; do login r userd@example.com wrongwrong >/dev/null; done
+login r userd@example.com newpassword3 >/dev/null
+check "right password clears the count"  '[401]'                        "$(login r userd@example.com wrongwrong)"
+check "and the next try still works"     '"success":true'               "$(login r userd@example.com newpassword3)"
 
 echo "=== Emails"
 MAILS=$(all_mail)

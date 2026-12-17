@@ -22,10 +22,14 @@ function fakeLimiter(max) {
 }
 
 let upstreamCalls;
+let upstreamStatus;
+let tokenCalls;
 let cacheStore;
 
 beforeEach(() => {
   upstreamCalls = [];
+  upstreamStatus = 200;
+  tokenCalls = 0;
   cacheStore = new Map();
   globalThis.caches = {
     default: {
@@ -41,10 +45,11 @@ beforeEach(() => {
   globalThis.fetch = async (url) => {
     const u = String(url);
     if (u.includes("/openid-connect/token")) {
+      tokenCalls++;
       return Response.json({ access_token: "test-token", expires_in: 3600 });
     }
     upstreamCalls.push(u);
-    return new Response("[]", { status: 200 });
+    return new Response("[]", { status: upstreamStatus });
   };
 });
 
@@ -131,4 +136,43 @@ test("missing or failing limiters let requests through", async () => {
   const broken = { async limit() { throw new Error("binding error"); } };
   const failing = env({ IP_LIMITER: broken, UPSTREAM_LIMITER: broken });
   assert.equal((await worker.fetch(get(fareQuery("b")), failing, ctx)).status, 200);
+});
+
+// Forget the fresh copies, as if the 6 hours were over. Backups stay.
+function expireFreshCopies() {
+  for (const [url, resp] of cacheStore) {
+    if (resp.headers.get("Cache-Control") === "public, max-age=21600") cacheStore.delete(url);
+  }
+}
+
+test("when TDX fails or the shared cap is hit, the last good copy is served", async () => {
+  const path = fareQuery("backup");
+  assert.equal((await worker.fetch(get(path), env(), ctx)).status, 200);
+  expireFreshCopies();
+
+  upstreamStatus = 429;
+  const old = await worker.fetch(get(path), env(), ctx);
+  assert.equal(upstreamCalls.length, 2, "TDX was asked again first");
+  assert.equal(old.status, 200);
+  assert.equal(old.headers.get("X-TFF-Stale"), "1");
+  assert.equal(old.headers.get("Cache-Control"), "no-store");
+  assert.equal(old.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.equal(await old.text(), "[]");
+
+  const capped = await worker.fetch(get(path), env({ UPSTREAM_LIMITER: fakeLimiter(0) }), ctx);
+  assert.equal(capped.status, 200);
+  assert.equal(upstreamCalls.length, 2, "over the cap, TDX isn't called");
+
+  const unknown = await worker.fetch(get(fareQuery("never-seen")), env(), ctx);
+  assert.equal(unknown.status, 502);
+  assert.deepEqual(await unknown.json(), { error: "tdx_error", status: 429 });
+});
+
+test("a token TDX refuses is dropped, so the next request gets a new one", async () => {
+  upstreamStatus = 401;
+  assert.equal((await worker.fetch(get(fareQuery("t1")), env(), ctx)).status, 502);
+  upstreamStatus = 200;
+  const before = tokenCalls;
+  assert.equal((await worker.fetch(get(fareQuery("t2")), env(), ctx)).status, 200);
+  assert.equal(tokenCalls, before + 1);
 });

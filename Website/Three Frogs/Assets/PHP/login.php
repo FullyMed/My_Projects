@@ -22,8 +22,8 @@ if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
 
 // Lowercased to match signup.php, so the per-email rate limit can't be
 // sidestepped by changing letter case.
-$email = strtolower(trim($_POST['email'] ?? ''));
-$password = trim($_POST['password'] ?? '');
+$email = strtolower(trim(text_field($_POST, 'email')));
+$password = trim(text_field($_POST, 'password'));
 
 if (!$email || !$password) {
     respond(400, [
@@ -54,6 +54,7 @@ $result = $stmt->get_result();
 
 if ($user = $result->fetch_assoc()) {
     if (password_verify($password, $user['password'])) {
+        clear_attempts($conn, 'login_email', $email);
         session_regenerate_id(true);
         $_SESSION['user'] = [
             "name" => $user['name'] ?? 'Unknown User',

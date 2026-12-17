@@ -57,10 +57,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Fill in the name, SKU, category and price.';
         } elseif ($form['slug'] === '') {
             $error = 'The slug needs at least one letter or number.';
-        } elseif (!is_numeric($form['price_display']) || (float)$form['price_display'] < 0 || (float)$form['price_display'] > 99999999.99) {
-            $error = 'Enter the price in rupiah as digits only, between 0 and 99,999,999 (for example 350000).';
+        } elseif (!is_valid_price($form['price_display'])) {
+            $error = 'Enter the price in rupiah as digits only, between 0 and 99,999,999 (write 350000, not 350.000).';
         } elseif (!is_valid_buy_link($form['buy_link_shopee']) || !is_valid_buy_link($form['buy_link_tokopedia']) || !is_valid_buy_link($form['buy_link_other'])) {
-            $error = 'Buy links must start with http:// or https://.';
+            $error = 'Buy links must be full web addresses that start with http:// or https://.';
         } elseif (mb_strlen($form['name'], 'UTF-8') > 255 || mb_strlen($form['sku'], 'UTF-8') > 255 || mb_strlen($form['slug'], 'UTF-8') > 255) {
             // VARCHAR(255) columns. A strict production MySQL rejects longer values; XAMPP silently cuts them.
             $error = 'Keep the name, SKU and slug to 255 characters or fewer.';
@@ -219,7 +219,7 @@ $categories = $stmt->fetchAll();
 
                             <div class="form-group">
                                 <label for="price_display">Price (Rp) <span class="required">*</span></label>
-                                <input type="number" id="price_display" name="price_display" min="0" max="99999999" step="1" value="<?php echo htmlspecialchars(isset($form['price_display']) && is_numeric($form['price_display']) ? (string)(0 + $form['price_display']) : ($form['price_display'] ?? '')); ?>" required>
+                                <input type="number" id="price_display" name="price_display" min="0" max="99999999" step="1" value="<?php echo htmlspecialchars(isset($form['price_display']) && is_numeric($form['price_display']) ? (is_valid_price($form['price_display']) ? (string)(0 + $form['price_display']) : $form['price_display']) : ($form['price_display'] ?? '')); ?>" required>
                             </div>
 
                             <div class="form-group full">

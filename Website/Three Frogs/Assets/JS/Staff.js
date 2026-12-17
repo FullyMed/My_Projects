@@ -18,39 +18,45 @@ document.addEventListener("DOMContentLoaded", async () => {
   let csrfToken = null;
   let bookings = [];
   let selected = null;
+  let latestLoad = 0;
 
   async function checkSession() {
-    try {
-      const response = await fetch("Assets/PHP/check_session.php", { method: "POST" });
-      const result = await response.json();
-      csrfToken = result.csrfToken || null;
-      return result.loggedIn ? result.user : null;
-    } catch (err) {
-      console.error("Session check failed:", err);
-      return null;
-    }
+    const result = await fetchSession();
+    csrfToken = result.csrfToken || null;
+    return result.loggedIn ? result.user : null;
   }
 
-  // Dates as local YYYY-MM-DD strings (no UTC shifting)
-  function toISO(d) { return d.toLocaleDateString("en-CA"); }
-  function shiftDate(iso, days) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return toISO(new Date(y, m - 1, d + days));
-  }
   function prettyDate(iso) {
     const [y, m, d] = iso.split("-").map(Number);
     return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   }
 
-  const user = await checkSession();
-  if (!user) {
+  function goToLogin() {
     redirectWithMessage("Login.html", "login_required", "Staff.html");
+  }
+
+  let user;
+  try {
+    user = await checkSession();
+  } catch (err) {
+    console.error("Session check failed:", err);
+    loadingState.textContent = "We couldn't reach the server. Please refresh the page in a moment.";
+    return;
+  }
+  if (!user) {
+    goToLogin();
     return;
   }
 
-  // Returns false if the server says this account isn't staff.
+  // Shows one date. Returns false if the server says this account isn't staff.
   async function loadDate(iso) {
+    // Only the newest request may fill the page: with quick clicks on Prev/Next,
+    // a slow answer for an earlier date would otherwise land under the new one.
+    const load = ++latestLoad;
     dateInput.value = iso;
+    bookings = [];
+    summary.textContent = prettyDate(iso);
+    hoursGrid.innerHTML = "";
     list.innerHTML = `<div class="loading-state"><span class="spinner" aria-hidden="true"></span>Loading bookings…</div>`;
 
     const response = await fetch("Assets/PHP/staff_bookings.php", {
@@ -59,8 +65,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       body: JSON.stringify({ date: iso })
     });
     const result = await response.json();
+    if (load !== latestLoad) return true;
 
-    if (response.status === 401 || response.status === 403) return false;
+    if (response.status === 401) {
+      goToLogin();
+      return true;
+    }
+    if (response.status === 403) return false;
     if (!result.success) {
       list.innerHTML = `<p>${escapeHtml(result.error || "We couldn't load the bookings.")}</p>`;
       return true;
@@ -96,64 +107,71 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function safeLoad(iso) {
+    const load = latestLoad + 1;
     try {
-      return await loadDate(iso);
+      const allowed = await loadDate(iso);
+      if (!allowed) {
+        panel.classList.add("hidden");
+        deniedSection.classList.remove("hidden");
+      }
+      return allowed;
     } catch (err) {
       console.error("Staff bookings error:", err);
+      if (load !== latestLoad) return true;
       list.innerHTML = "<p>We couldn't reach the server. Please try again in a moment.</p>";
       return true;
     }
   }
 
-  const allowed = await safeLoad(toISO(new Date()));
+  const allowed = await safeLoad(cafeNow().date);
   loadingState.classList.add("hidden");
-  if (!allowed) {
-    deniedSection.classList.remove("hidden");
-    return;
-  }
+  if (!allowed) return;
   panel.classList.remove("hidden");
 
+  // The date field can be empty if someone clears it
+  const shownDate = () => dateInput.value || cafeNow().date;
+
   dateInput.addEventListener("change", () => { if (dateInput.value) safeLoad(dateInput.value); });
-  document.getElementById("prevDayBtn").addEventListener("click", () => safeLoad(shiftDate(dateInput.value, -1)));
-  document.getElementById("nextDayBtn").addEventListener("click", () => safeLoad(shiftDate(dateInput.value, 1)));
-  document.getElementById("todayBtn").addEventListener("click", () => safeLoad(toISO(new Date())));
+  document.getElementById("prevDayBtn").addEventListener("click", () => safeLoad(addDays(shownDate(), -1)));
+  document.getElementById("nextDayBtn").addEventListener("click", () => safeLoad(addDays(shownDate(), 1)));
+  document.getElementById("todayBtn").addEventListener("click", () => safeLoad(cafeNow().date));
 
   list.addEventListener("click", e => {
     const btn = e.target.closest(".cancelBtn");
     if (!btn) return;
     selected = bookings.find(b => String(b.id) === btn.dataset.id);
     if (!selected) return;
-    popupText.textContent = `${selected.name}, ${selected.start_time} - ${selected.end_time} (${selected.people} people). We'll email the customer, and it won't count toward their monthly cancellations.`;
+    popupText.textContent = `${selected.name}, ${selected.start_time} - ${selected.end_time} (${selected.people} ${selected.people === 1 ? "person" : "people"}). We'll email the customer, and it won't count toward their monthly cancellations.`;
     reasonInput.value = "";
-    popup.classList.remove("hidden");
-    document.getElementById("staffClosePopup").focus();
+    openDialog(popup, document.getElementById("staffClosePopup"));
   });
 
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && !popup.classList.contains("hidden")) {
-      popup.classList.add("hidden");
+      closeDialog(popup);
       selected = null;
     }
   });
 
   document.getElementById("staffClosePopup").addEventListener("click", () => {
-    popup.classList.add("hidden");
+    closeDialog(popup);
     selected = null;
   });
 
   confirmBtn.addEventListener("click", async () => {
     if (!selected) return;
-    await checkSession(); // fresh CSRF token
+    const bookingId = selected.id;
     setButtonLoading(confirmBtn, "Cancelling...");
     try {
+      await checkSession(); // fresh CSRF token
       const response = await fetch("Assets/PHP/staff_cancel_booking.php", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: selected.id, reason: reasonInput.value, csrf_token: csrfToken })
+        body: JSON.stringify({ id: bookingId, reason: reasonInput.value, csrf_token: csrfToken })
       });
       const result = await response.json();
       clearButtonLoading(confirmBtn);
-      popup.classList.add("hidden");
+      closeDialog(popup);
       selected = null;
       if (result.success) {
         showToast(result.emailSent
@@ -163,7 +181,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         showToast(result.error || "Couldn't cancel the booking.", "error");
       }
-      safeLoad(dateInput.value);
+      safeLoad(shownDate());
     } catch (err) {
       console.error("Staff cancel error:", err);
       clearButtonLoading(confirmBtn);

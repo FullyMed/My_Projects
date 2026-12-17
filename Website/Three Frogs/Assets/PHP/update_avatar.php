@@ -27,7 +27,7 @@ if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
 }
 
 $email = $_SESSION['user']['email'];
-$newAvatar = trim($_POST['avatar'] ?? '');
+$newAvatar = trim(text_field($_POST, 'avatar'));
 
 // Validate avatar input
 if (empty($newAvatar)) {

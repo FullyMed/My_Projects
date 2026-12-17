@@ -6,20 +6,21 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 
 ## What it does
 
-- Weekly planner: add tasks to any day, with an optional time. Tasks marked "weekly" are copied into next week when you move forward.
+- Weekly planner: add tasks to any day, with an optional time. Tasks marked "weekly" are copied into next week when you move forward. If you delete or rename a copy, it stays that way.
 - Goal tracker: set a target in any unit and press +1 as you go. A goal can stop at its target or be allowed to go past it.
 - Event calendar: a monthly view with colour-coded categories. It warns you when two events share a time.
 - Export menu: print the week you're looking at, your goals or the month you're looking at, or save them as a PDF. Only the report prints, not the app around it. On the planner the same menu also downloads the week as a text file.
 - Accessible on phones and keyboards: readable contrast in every theme, 16px text fields (so iPhones don't zoom), touch-sized buttons, visible keyboard focus, a skip link, and short animations that switch off when your system asks for reduced motion.
 - Five themes (Light, Dark, Sky, Gold, Forest). The browser remembers your choice and follows your system's dark mode on the first visit.
 - A compact mode that shrinks the sidebar to icons.
-- Offline copy: if Supabase can't be reached, the app shows your last-loaded data from the browser (the planner keeps each week separately). Failed saves show an error you can dismiss.
-- Signing out removes your offline copy, so the next person on a shared computer can't see it.
+- Offline copy: if Supabase can't be reached, the app shows your last-loaded data from the browser (the planner keeps each week separately), says that it's the saved copy, and offers to try again. Failed saves show an error you can dismiss.
+- Signing out removes your offline copy and your saved sign-in, even without a connection, so the next person on a shared computer can't see your data.
+- If a page can't be opened (after an update, for example), the app reloads itself once, then shows a message instead of a blank screen.
 - Password reset by email ("Forgot password?" in the sign-in window leads to `/reset-password`).
 - Self-serve account deletion in Settings. You confirm by typing your email, and every task, goal and event goes with the account.
 - Deleting a task, goal or event asks you to confirm first.
 - A 404 page for unknown addresses, both on the public site and inside the app.
-- Each page sets its own title and meta description, and shared links show a preview card with the logo (Open Graph and Twitter tags plus a 1200×630 image).
+- Each page sets its own title and meta description, and shared links show a preview card with the logo (Open Graph and Twitter tags plus a 1200×630 image). Search engines get a `robots.txt`, a sitemap, canonical links and structured data.
 - Pages and the print view load on demand, which keeps the first download small.
 - A full-page loader while sign-in resolves, plus a spinner per list, so an empty list never flashes before your data arrives.
 - Terms of Use and Privacy Policy at `/terms` and `/privacy`, linked from the landing page footer, the sign-up form and Settings.
@@ -77,7 +78,7 @@ supabase/migrations/
 
 > **Free-tier note**: Supabase pauses free projects after about a week without activity. While paused, nobody can sign in. Restore it from the Supabase dashboard.
 >
-> To stop that happening, a GitHub Actions job (`.github/workflows/journeyset-keepalive.yml` at the root of the monorepo) runs one small read query against the project every day. It ran green from 2026-10-26 to 2026-12-04, but the project was still paused from about 2026-12-05 until it was restored on 2026-12-11, so check the latest run if sign-in fails. It needs two repository secrets, `JOURNEYSET_SUPABASE_URL` and `JOURNEYSET_SUPABASE_ANON_KEY` (the same values as in `.env`). If a run fails, GitHub emails you; the run log says whether a secret is wrong or the project is already paused.
+> To stop that happening, a GitHub Actions job (`.github/workflows/journeyset-keepalive.yml` at the root of the monorepo) runs one small read query against the project every day. It ran green from 2026-10-26 to 2026-12-04, but the project was still paused from about 2026-12-05 until it was restored on 2026-12-11, and every run since then has been green (checked 2026-12-17). Check the latest run if sign-in fails. It needs two repository secrets, `JOURNEYSET_SUPABASE_URL` and `JOURNEYSET_SUPABASE_ANON_KEY` (the same values as in `.env`). If a run fails, GitHub emails you; the run log says whether a secret is wrong or the project is already paused.
 
 All tables have Row Level Security enabled, so users can only read and write their own data.
 
@@ -99,6 +100,7 @@ npm run icons      # regenerate favicons + og-image.png from SVG
 ```
 src/
 ├── api/              # Supabase CRUD + localStorage cache fallback
+│   ├── fetchRows.ts          # Reads every row in pages, with a time limit
 │   ├── plannerApi.ts
 │   ├── goalsApi.ts
 │   └── eventsApi.ts
@@ -109,6 +111,8 @@ src/
 │   ├── EventCalendar.tsx     # Calendar feature
 │   ├── AuthModal.tsx         # Login / register (shows "check your email" when confirmation is required)
 │   ├── ErrorBanner.tsx       # Dismissible error shown when a save fails
+│   ├── ErrorBoundary.tsx     # Message shown when a page can't be opened
+│   ├── OfflineNotice.tsx     # "This is the saved copy" notice with Try again
 │   ├── ConfirmDialog.tsx     # "Delete …?" confirmation for tasks, goals, events
 │   ├── DeleteAccountDialog.tsx # Type-your-email confirmation for account deletion
 │   ├── LandingPage.tsx       # Marketing page
@@ -118,11 +122,11 @@ src/
 │   └── PrintView.tsx         # Print view (portalled to <body>)
 ├── contexts/         # React contexts (Auth, Theme, CompactMode)
 ├── pages/            # Route-level wrappers (thin, delegate to components), incl. ResetPasswordPage
-├── hooks/            # useModalFocus (trap + Escape handling), usePageMeta (per-route title/description)
+├── hooks/            # useModalFocus (trap + Escape), useBackdropClose, useReload, usePageMeta (title, description, canonical)
 ├── constants/        # EVENT_CATEGORIES, THEMES (the 5 theme definitions), shared messages
 ├── data/             # Static quotes array
 ├── types/            # Shared TypeScript interfaces
-└── utils/            # storage.ts (localStorage), supabaseClient.ts, weekKey.ts, exportWeekText.ts
+└── utils/            # storage.ts (localStorage), supabaseClient.ts, weekKey.ts, weeklyCopies.ts, staleChunk.ts, exportWeekText.ts
 scripts/
 └── generate-icons.mjs  # favicons + Open Graph image (sharp + png-to-ico)
 supabase/
@@ -178,7 +182,7 @@ Every table enforces `auth.uid() = user_id` through RLS policies, and a shared t
 
 ## Deployment
 
-Hosted on Vercel; every push to `main` auto-deploys to production. `vercel.json` rewrites every route to `index.html`, so deep links and page refreshes (`/app/planner`, `/terms`, ...) load the app instead of Vercel's 404. It also sets the security headers (CSP, HSTS, etc.). The CSP is mirrored in a `<meta>` tag in `index.html`, so change both together.
+Hosted on Vercel; every push to `main` auto-deploys to production. `vercel.json` rewrites every route except `/assets/` to `index.html`, so deep links and page refreshes (`/app/planner`, `/terms`, ...) load the app instead of Vercel's 404. It also sets the security headers (CSP, HSTS, etc.). The CSP is mirrored in a `<meta>` tag in `index.html`, so change both together.
 
 ## Roadmap / possible next steps
 
@@ -190,7 +194,7 @@ Nothing here is broken. These are known gaps, written down so they don't get los
 - Email provider: emails have gone out through custom SMTP (Gmail) since 2026-10-06. That's fine at this scale. Switch to a dedicated provider (e.g. Resend) if sign-ups grow past Gmail's daily sending limit.
 - Supabase hardening: leaked-password protection is off (it needs a paid plan). If the tables grow, rewrite the RLS policies to use `(select auth.uid())`, which is faster at scale.
 - Legal review: the Terms of Use and Privacy Policy (`/terms`, `/privacy`) were drafted, not written by a lawyer. Have someone check them before the app has paying users, and add GDPR or CCPA wording if those laws start to apply.
-- Tooling upgrades: `npm audit` flags the build tools (esbuild through Vite 5). The app that ships to users has no known vulnerabilities (rechecked and fixed with `npm audit fix` on 2026-12-11). Clearing the rest means upgrading to Vite 8.
+- Tooling upgrades: `npm audit` flags the build tools (esbuild through Vite 5). The app that ships to users has no known vulnerabilities (rechecked on 2026-12-17). Clearing the rest means upgrading to Vite 8.
 
 ## License
 

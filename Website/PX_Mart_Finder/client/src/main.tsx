@@ -1,11 +1,14 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { reloadOnStaleChunk } from "./lib/stale-chunk";
 import { validateData } from "./lib/validateData";
 
 if (import.meta.env.DEV) {
   validateData();
 }
+
+reloadOnStaleChunk();
 
 createRoot(document.getElementById("root")!).render(<App />);
 

@@ -45,6 +45,8 @@ def load_games() -> pd.DataFrame:
     for col in ["bayesaverage", "average", "usersrated", "averageweight", "yearpublished", "numcomments"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
+    # BGG stores 0 when nobody has voted on the weight; that's unknown, not "light"
+    df["averageweight"] = df["averageweight"].replace(0, np.nan)
     for candidate in ["primary", "name", "title"]:
         if candidate in df.columns:
             df["game_name"] = df[candidate].astype(str)
@@ -62,7 +64,6 @@ def load_sentiment() -> pd.DataFrame:
     return df.dropna(subset=["id"])
 
 
-@st.cache_data
 def parse_list_col(series: pd.Series) -> pd.Series:
     def _parse(x):
         if pd.isna(x) or not str(x).strip():
@@ -81,10 +82,11 @@ def parse_list_col(series: pd.Series) -> pd.Series:
     return series.apply(_parse)
 
 
+# Takes the raw text column: Streamlit can't hash a column of lists and logged a traceback every run
 @st.cache_data
-def top_values(parsed_series: pd.Series, n: int = 20) -> pd.Series:
+def top_values(raw_series: pd.Series, n: int = 20) -> pd.Series:
     counter: Counter = Counter()
-    for items in parsed_series:
+    for items in parse_list_col(raw_series):
         counter.update(items)
     return pd.Series(dict(counter.most_common(n)))
 
@@ -282,15 +284,13 @@ mc1, mc2 = st.columns(2)
 
 with mc1:
     if "boardgamemechanic" in df.columns:
-        parsed_mechs = parse_list_col(df["boardgamemechanic"])
-        top_mechs = top_values(parsed_mechs, n=top_n_bars)
+        top_mechs = top_values(df["boardgamemechanic"], n=top_n_bars)
         hbar_chart(top_mechs.rename_axis("mechanic").reset_index(name="games"), "mechanic", "games",
                    colors["primary"], "Games", title="Mechanics")
 
 with mc2:
     if "boardgamecategory" in df.columns:
-        parsed_cats = parse_list_col(df["boardgamecategory"])
-        top_cats = top_values(parsed_cats, n=top_n_bars)
+        top_cats = top_values(df["boardgamecategory"], n=top_n_bars)
         hbar_chart(top_cats.rename_axis("category").reset_index(name="games"), "category", "games",
                    colors["secondary"], "Games", title="Categories")
 

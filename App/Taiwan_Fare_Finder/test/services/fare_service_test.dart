@@ -35,7 +35,7 @@ FareService _service({http.Client? client}) => FareService(
 final _traOk = MockClient((req) async {
   if (req.url.path.endsWith('/Rail/TRA/ODFare')) {
     return http.Response.bytes(
-        File('test/fixtures/tra_odfare_1000_4400.json').readAsBytesSync(), 200);
+        File('test/fixtures/tra_odfare_table.json').readAsBytesSync(), 200);
   }
   return http.Response('nope', 404);
 });
@@ -169,5 +169,57 @@ void main() {
     await s.clearCache(userId: 'u1');
     expect((await s.getCacheStats(userId: 'u1')).cachedQueries, 0);
     expect((await s.getCacheStats(userId: 'u2')).cachedQueries, 1);
+  });
+
+  test('searching as one user keeps the other user\'s saved fares', () async {
+    final s = _service();
+    for (final u in ['u1', 'u2']) {
+      await s.search(
+          query: _q('Taipei', 'Tainan', [TransportMode.bus], userId: u),
+          offline: false,
+          dataMode: DataMode.mock);
+    }
+    expect((await s.getCacheStats(userId: 'u1')).cachedQueries, 1);
+    expect((await s.getCacheStats(userId: 'u2')).cachedQueries, 1);
+  });
+
+  test('saved made-up fares stay marked as mock, live ones are not', () async {
+    final s = _service(client: _traOk);
+    final q = _q('Taipei', 'Kaohsiung', [TransportMode.tra, TransportMode.bus]);
+    await s.search(query: q, offline: false, dataMode: DataMode.api);
+    final saved =
+        await s.search(query: q, offline: true, dataMode: DataMode.api);
+
+    FareResult of(TransportMode m) =>
+        saved.results.firstWhere((r) => r.mode == m);
+    expect(of(TransportMode.bus).source, FareSource.cache);
+    expect(of(TransportMode.bus).isMock, isTrue);
+    expect(of(TransportMode.tra).isMock, isFalse);
+  });
+
+  test('a new search replaces every saved fare for that query', () async {
+    // Mock mode makes up an HSR fare for Keelung, which has no HSR. Once API
+    // mode has said "not served", offline mode must not bring it back.
+    final s = _service(client: _traOk);
+    final q =
+        _q('Keelung', 'Kaohsiung', [TransportMode.hsr, TransportMode.tra]);
+    await s.search(query: q, offline: false, dataMode: DataMode.mock);
+    await s.search(query: q, offline: false, dataMode: DataMode.api);
+    final saved =
+        await s.search(query: q, offline: true, dataMode: DataMode.api);
+    expect(saved.results.map((r) => r.mode), [TransportMode.tra]);
+  });
+
+  test('looking at a saved fare does not change when it was fetched', () async {
+    final s = _service();
+    final q = _q('Taipei', 'Tainan', [TransportMode.bus]);
+    final first =
+        await s.search(query: q, offline: false, dataMode: DataMode.mock);
+    for (var i = 0; i < 3; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final saved =
+          await s.search(query: q, offline: true, dataMode: DataMode.mock);
+      expect(saved.results.single.fetchedAt, first.results.single.fetchedAt);
+    }
   });
 }

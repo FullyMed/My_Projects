@@ -11,6 +11,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 import NotFoundPage from './components/NotFoundPage';
 import LoadingScreen from './components/LoadingScreen';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Route-level code-splitting: the landing page, auth modal and app shell stay
 // in the main bundle (first paint); everything else loads on demand.
@@ -46,6 +47,7 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen transition-colors duration-300">
+      <ErrorBoundary resetKey={location.pathname}>
       <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/" element={
@@ -70,6 +72,7 @@ const AppContent: React.FC = () => {
           <Route path="/app/*" element={
             <ProtectedRoute>
               <AppLayout>
+                <ErrorBoundary resetKey={location.pathname}>
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/planner" element={<PlannerPage />} />
@@ -80,6 +83,7 @@ const AppContent: React.FC = () => {
                     <Route path="*" element={<NotFoundPage fullPage={false} />} />
                   </Routes>
                 </Suspense>
+                </ErrorBoundary>
               </AppLayout>
             </ProtectedRoute>
           } />
@@ -87,6 +91,7 @@ const AppContent: React.FC = () => {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
+      </ErrorBoundary>
     </div>
   );
 };

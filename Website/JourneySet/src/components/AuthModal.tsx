@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { X, Eye, EyeOff, Compass, Loader2, MailCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useModalFocus } from '../hooks/useModalFocus';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 
 interface AuthModalProps {
   mode: 'login' | 'register';
@@ -23,6 +24,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ mode, onClose, onSwitchMode }) =>
   const [resetSentTo, setResetSentTo] = useState<string | null>(null);
   const { login, register, requestPasswordReset } = useAuth();
   const { modalRef } = useModalFocus(true, onClose);
+  const backdrop = useBackdropClose(onClose);
 
   // The modal stays mounted when switching between sign-in and sign-up, so
   // clear any message left over from the other mode.
@@ -92,7 +94,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ mode, onClose, onSwitchMode }) =>
     <div
       className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe"
       role="presentation"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdrop}
     >
       <div
         ref={modalRef}
@@ -247,7 +249,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ mode, onClose, onSwitchMode }) =>
             )}
 
             {error && (
-              <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-lg px-4 py-3">
+              <div role="alert" className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-lg px-4 py-3">
                 <p className="text-rose-600 dark:text-rose-400 text-sm">{error}</p>
               </div>
             )}

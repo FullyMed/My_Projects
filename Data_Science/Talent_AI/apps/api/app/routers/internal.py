@@ -16,9 +16,10 @@ def trigger_weekly_reports(x_report_token: str = Header(default="")) -> dict:
     # /billing/webhook) -- a scheduler calls this, not a signed-in browser,
     # so there's no Supabase session to require. This shared-secret header
     # is the entire access control; hmac.compare_digest avoids a timing
-    # side-channel on the comparison.
+    # side-channel on the comparison. It compares bytes, because it raises on
+    # a str with non-ASCII characters in it.
     if not settings.report_trigger_secret or not hmac.compare_digest(
-        x_report_token, settings.report_trigger_secret
+        x_report_token.encode(), settings.report_trigger_secret.encode()
     ):
         raise HTTPException(status_code=401, detail="Invalid or missing report token")
 

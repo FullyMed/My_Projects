@@ -7,6 +7,7 @@ Postgres to enforce tenant_id correctness, not just app code.
 
 from __future__ import annotations
 
+import logging
 import tempfile
 import uuid
 from pathlib import Path
@@ -26,6 +27,16 @@ from ..messages import CANDIDATE_NOT_FOUND
 from .db_utils import fetch_one
 from .usage_service import ensure_can_add_candidate
 
+logger = logging.getLogger(__name__)
+
+# About 30 full pages. spaCy needs roughly 1 GB of memory per 100,000
+# characters, and raises an error of its own past 1,000,000.
+MAX_RESUME_CHARS = 100_000
+MAX_CATEGORY_CHARS = 100
+
+# Columns the caller never needs back: the unredacted text and the embedding.
+_PRIVATE_COLUMNS = {"raw_text", "embedding"}
+
 
 def process_and_store_resume(
     *,
@@ -40,15 +51,15 @@ def process_and_store_resume(
     ensure_can_add_candidate(client=client, user=user)
 
     candidate_id = str(uuid.uuid4())
-    suffix = Path(filename).suffix or ".pdf"
+    category = (category or "").replace("\x00", "").strip()[:MAX_CATEGORY_CHARS] or None
 
     # extract_text() needs a real filesystem path (PyMuPDF/pdf2image both take
     # a path, not bytes), so the uploaded bytes are written to a temp file
     # that's cleaned up as soon as parsing finishes. delete=False + an
     # explicit close before extract_text() runs -- NOT delete=True's "with"
-    # pattern -- because on Windows a second handle (fitz's own file open)
+    # pattern -- because on Windows a second handle (PyMuPDF's own file open)
     # can't read a file that this process still holds open for writing.
-    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
     try:
         tmp.write(file_bytes)
         tmp.close()
@@ -58,12 +69,16 @@ def process_and_store_resume(
 
     if not raw_text.strip():
         raise ValueError("We couldn't read any text in this PDF.")
+    if len(raw_text) > MAX_RESUME_CHARS:
+        raise ValueError("That PDF has too much text to be one resume. Upload each resume as its own file.")
 
     anonymized_text = anonymize_text(raw_text)
     extracted = extract_all(raw_text)
     embedding = embed_text(anonymized_text)
 
-    storage_path = f"{user.tenant_id}/{candidate_id}{suffix}"
+    # Always ".pdf", never the uploaded name's own ending: "cv.pdf?x" or
+    # "履歷.final版" would give a key Storage refuses or can't open again.
+    storage_path = f"{user.tenant_id}/{candidate_id}.pdf"
     _upload_to_storage(token=user.token, path=storage_path, file_bytes=file_bytes)
 
     profile = CandidateProfile(
@@ -90,8 +105,17 @@ def process_and_store_resume(
         "experience": profile.experience,
         "embedding": profile.embedding,
     }
-    result = client.table("candidates").insert(row).execute()
-    return result.data[0]
+    try:
+        result = client.table("candidates").insert(row).execute()
+    except Exception:
+        # Without its row nobody could see or delete the file, so take it back
+        # out rather than keep someone's resume around.
+        try:
+            _delete_from_storage(token=user.token, path=storage_path)
+        except Exception:
+            logger.exception("Could not remove %s after a failed insert", storage_path)
+        raise
+    return {key: value for key, value in result.data[0].items() if key not in _PRIVATE_COLUMNS}
 
 
 def _upload_to_storage(*, token: str, path: str, file_bytes: bytes) -> None:

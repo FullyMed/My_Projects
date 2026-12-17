@@ -3,7 +3,7 @@ import { useSearch } from "wouter";
 import { useLanguage, useStore } from "@/lib/i18n";
 import { MapPin, Map as MapIcon } from "lucide-react";
 import { motion } from "framer-motion";
-import { STORE_LIST } from "@/lib/data";
+import { PRODUCTS, STORE_LIST } from "@/lib/data";
 import { usePageMeta } from "@/lib/seo";
 
 export default function StoreMap() {
@@ -13,8 +13,13 @@ export default function StoreMap() {
   const searchParams = new URLSearchParams(useSearch());
   const storeId = searchParams.get("store");
   // The aisle number belongs to the store in the link; hide it once the user switches branches.
-  const highlightedAisle =
-    !storeId || storeId === selectedStore.id ? searchParams.get("aisle") : null;
+  // It also has to be an aisle we know, so a made-up link can't put its own text on this page.
+  const linkedAisle = !storeId || storeId === selectedStore.id ? searchParams.get("aisle") : null;
+  const highlightedAisle = PRODUCTS.some(
+    (p) => p.locationsByStore[selectedStore.id]?.aisle === linkedAisle
+  )
+    ? linkedAisle
+    : null;
 
   usePageMeta(
     t("metaStoreMapTitle"),

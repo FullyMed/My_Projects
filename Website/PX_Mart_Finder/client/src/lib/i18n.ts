@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { STORE_LIST, Store } from "./data";
+import type { Store } from "./data";
 
 export type Language = "en" | "zh";
 
@@ -34,6 +34,9 @@ export const translations = {
     searchProducts: "Search products",
     backToHome: "Back to home",
     goBack: "Go back",
+    loadErrorTitle: "This page didn't load",
+    loadErrorBody: "Check your internet connection, then try again.",
+    tryAgain: "Try again",
     metaHomeTitle: "Find a product's aisle and shelf",
     metaHomeDesc: "Search products at PX Mart's Wufeng branch and see which aisle and shelf they're on. An unofficial demo in English and Traditional Chinese.",
     metaSearchTitle: "Search products",
@@ -71,7 +74,7 @@ export const translations = {
     skipToContent: "Skip to content",
     recentSearches: "Recent searches",
     toggleTheme: "Switch between light and dark mode",
-    legalLastUpdated: "Last updated: October 2026",
+    legalLastUpdated: "Last updated: December 2026",
     footerDisclaimer: "PX Mart Finder is an independent portfolio project. PX Mart (全聯福利中心) doesn't run or endorse it.",
     termsTitle: "Terms of Use",
     termsIntro: "These terms cover your use of PX Mart Finder. By using the app, you agree to them. If you don't agree, please don't use it.",
@@ -93,8 +96,8 @@ export const translations = {
     privacySection1Body: "The app uses your browser's local storage to remember your language, your chosen branch, light or dark mode, your saved products and your recent searches. None of it leaves your device, because the app has no server to send it to.",
     privacySection2Title: "No accounts, no tracking",
     privacySection2Body: "You don't need an account. The app sets no tracking cookies and runs no analytics or ad scripts. I don't collect names, emails, locations or any other personal information.",
-    privacySection3Title: "Images from Unsplash",
-    privacySection3Body: "Some product photos load from Unsplash. When your browser fetches them, Unsplash receives the usual request details, such as your IP address. Unsplash's own privacy policy covers that.",
+    privacySection3Title: "Images and fonts from other sites",
+    privacySection3Body: "Some product photos load from Unsplash, and the fonts load from Google Fonts. When your browser fetches them, those services receive the usual request details, such as your IP address. Their own privacy policies cover that.",
     privacySection4Title: "Clearing your data",
     privacySection4Body: "To delete everything the app stored, clear this site's data in your browser settings. A private or incognito window keeps nothing once you close it.",
     privacySection5Title: "Changes to this policy",
@@ -130,6 +133,9 @@ export const translations = {
     searchProducts: "搜尋商品",
     backToHome: "回到首頁",
     goBack: "返回上一頁",
+    loadErrorTitle: "頁面載入失敗",
+    loadErrorBody: "請檢查網路連線，然後再試一次。",
+    tryAgain: "再試一次",
     metaHomeTitle: "查詢商品的走道與貨架",
     metaHomeDesc: "搜尋全聯霧峰門市的商品，看看它在哪條走道、哪層貨架。非官方示範專案，提供中英雙語。",
     metaSearchTitle: "搜尋商品",
@@ -167,7 +173,7 @@ export const translations = {
     skipToContent: "跳到主要內容",
     recentSearches: "最近搜尋",
     toggleTheme: "切換淺色／深色模式",
-    legalLastUpdated: "最後更新：2026 年 10 月",
+    legalLastUpdated: "最後更新：2026 年 12 月",
     footerDisclaimer: "PX Mart Finder 是獨立製作的作品集專案，並非由全聯福利中心經營或背書。",
     termsTitle: "使用條款",
     termsIntro: "這份條款說明你使用 PX Mart Finder 的規則。使用這個應用程式，就表示你同意這些條款；如果不同意，請不要使用。",
@@ -189,8 +195,8 @@ export const translations = {
     privacySection1Body: "應用程式會用瀏覽器的本機儲存空間，記住你的語言、選擇的門市、淺色或深色模式、收藏的商品和最近的搜尋。這些資料都不會離開你的裝置，因為應用程式沒有伺服器可以傳送。",
     privacySection2Title: "不用帳號，也不追蹤",
     privacySection2Body: "你不需要帳號。應用程式不設追蹤用的 Cookie，也不執行任何分析或廣告程式。我不會收集姓名、電子郵件、位置或任何其他個人資料。",
-    privacySection3Title: "來自 Unsplash 的圖片",
-    privacySection3Body: "部分商品圖片會從 Unsplash 載入。瀏覽器下載這些圖片時，Unsplash 會收到一般的連線資訊，例如你的 IP 位址，這部分適用 Unsplash 自己的隱私權政策。",
+    privacySection3Title: "來自其他網站的圖片和字型",
+    privacySection3Body: "部分商品圖片會從 Unsplash 載入，字型則從 Google Fonts 載入。瀏覽器下載這些檔案時，這些服務會收到一般的連線資訊，例如你的 IP 位址，這部分適用它們各自的隱私權政策。",
     privacySection4Title: "清除你的資料",
     privacySection4Body: "想刪除應用程式存下的所有資料，只要在瀏覽器設定中清除這個網站的資料即可。使用無痕視窗時，關閉視窗後就不會留下任何資料。",
     privacySection5Title: "政策變更",

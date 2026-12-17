@@ -78,6 +78,18 @@ function is_preview_mode() {
 }
 
 /**
+ * Mark the response as temporarily unavailable (the database is down). Visitors still see the
+ * sample items, but search engines keep our real pages instead of indexing the samples.
+ * Call it before any output.
+ */
+function send_unavailable_status() {
+    if (!headers_sent()) {
+        http_response_code(503);
+        header('Retry-After: 600');
+    }
+}
+
+/**
  * Get formatted currency (IDR)
  */
 function format_currency($amount) {
@@ -161,12 +173,31 @@ function is_valid_url($url) {
 
 /**
  * Validate an admin-entered outbound buy link. Empty is allowed (link is optional);
- * a non-empty value must start with http:// or https:// so it can never resolve to a
- * javascript:/data: URI or other non-http scheme when rendered as a redirect target.
+ * a non-empty value must start with http:// or https:// and name a site, so it can never
+ * resolve to a javascript:/data: URI or other non-http scheme when used as a redirect target.
  */
 function is_valid_buy_link($url) {
     $url = trim((string)$url);
-    return $url === '' || preg_match('/^https?:\/\//i', $url) === 1;
+    return $url === '' || preg_match('/^https?:\/\/[^\s\/?#]+[^\x00-\x1F]*$/iD', $url) === 1;
+}
+
+/**
+ * Validate a product photo URL. It must be https://, because the Content-Security-Policy in
+ * config.php (and browsers on an https site) block http:// images.
+ */
+function is_valid_image_url($url) {
+    return strlen($url) <= 500 && preg_match('/^https:\/\/[^\s\/?#]+[^\x00-\x1F]*$/iD', $url) === 1;
+}
+
+/**
+ * Validate a price typed as plain digits (DECIMAL(10,2) column). Indonesian thousands
+ * separators are refused: PHP and MySQL would both read "350.000" as Rp 350.
+ */
+function is_valid_price($price) {
+    return is_numeric($price)
+        && (float)$price >= 0
+        && (float)$price <= 99999999.99
+        && !preg_match('/^\d{1,3}(\.\d{3})+$/', $price);
 }
 
 /**

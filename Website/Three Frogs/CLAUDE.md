@@ -8,12 +8,13 @@ Three Frogs is a static HTML and PHP website for a boardgame café in Surabaya, 
 
 Live domain: `threefrogsboardgame.com`, hosted on Hostinger.
 
-## Pending before deploy (as of 2026-10-24)
+## Pending before deploy (as of 2026-12-17)
 
-Nothing from 2026-09-29 onward is live. That covers the security hardening, 404 page, loading states, legal pages and image compression, plus the 2026-09-29 fix pass, the 2026-10-15 improvement pass (email verification, staff page, booking limits), the writing pass after it, the 2026-10-19 design pass, the 2026-10-22 asset version tags and the 2026-10-24 session_version fix (a password reset logs out every device). All of it passes `bash tests/run-tests.sh` (253 checks) and a browser run-through on the local database.
+Nothing from 2026-09-29 onward is live. That covers the security hardening, 404 page, loading states, legal pages and image compression, plus the 2026-09-29 fix pass, the 2026-10-15 improvement pass (email verification, staff page, booking limits), the writing pass after it, the 2026-10-19 design pass, the 2026-10-22 asset version tags, the 2026-10-24 session_version fix (a password reset logs out every device) and the [2026-12-17 fix pass](#2026-12-17-fix-pass). All of it passes `bash tests/run-tests.sh` (285 checks) and a browser run-through on the local database.
 
 Do the production steps in this order. Tick them off or delete them once they're done.
 
+- [ ] 0. Register `threefrogsboardgame.com` again, or pick a new domain. On 2026-12-15 and 2026-12-17 it was not registered (no DNS, and the registry answers 404), so the live site and its email sender are down. Check that the Hostinger hosting and database still exist too. A new domain means changing it in `site_url()` and `send_site_email()` (`security.php`), every page's `canonical`/`og:` tags, the structured data in `index.html`, `sitemap.xml`, `robots.txt` and the legal pages.
 - [ ] 1. Check that production `bookings` has an `id` column (`SHOW COLUMNS FROM bookings;` in phpMyAdmin). If not, run `ALTER TABLE bookings ADD COLUMN id INT AUTO_INCREMENT PRIMARY KEY FIRST;`.
 - [ ] 2. Run `Data/schema.sql` on the production database (phpMyAdmin → SQL). It only creates missing tables, such as `rate_limits`, `password_reset_tokens` and `email_verification_tokens`. If `password_reset_tokens` is missing today, forgot-password is already broken on the live site.
 - [ ] 3. Run `Data/migrations/2026-10-15-verification-and-staff.sql` exactly once. It adds `users.email_verified_at` and `users.is_staff` and marks every existing account as verified, so nobody suddenly loses the ability to book. Its `ADD COLUMN` lines fail if you run it twice.
@@ -23,12 +24,43 @@ Do the production steps in this order. Tick them off or delete them once they're
 - [ ] 6. On the live site, check that all four email types arrive: sign up a test account (verification), book (confirmation), reset a password, and cancel a booking from the Staff page (cancellation notice). Check spam. If they land there, the `noreply@threefrogsboardgame.com` sender may need SPF/DKIM in Hostinger. New signups can't book until the verification email arrives, so this matters.
 - [ ] 7. Have a lawyer review `Terms-of-Use.html` and `Privacy-Policy.html` before anyone treats them as final. They describe the site accurately but haven't been checked against Indonesia's UU PDP or any other law.
 
-### Next steps (as of 2026-12-11)
+### Next steps (as of 2026-12-17)
 
-Everything is committed, including the 2026-10-24 session_version fix (`2a2dae5`). What's left, in order:
+The 2026-12-17 fix pass is not committed yet; everything before it is. What's left, in order:
 
-1. The owner deploys, following the checklist above.
-2. After deploying, test on a real phone. So far only phone widths in the browser have been tested.
+1. The owner commits the fix pass.
+2. The owner sorts out the domain (step 0), then deploys, following the checklist above. The fix pass needs no database change.
+3. After deploying, test on a real phone. So far only phone widths in the browser have been tested.
+
+### 2026-12-17 fix pass
+
+Every bug below was reproduced first, then fixed and checked again in the browser or through the API. 32 new checks in `tests/api_test.sh`.
+
+Staff page:
+
+- Quick clicks on Prev/Next could show one day's bookings under another day's date, so staff could have cancelled the wrong one. `Staff.js` now ignores every answer except the newest (`latestLoad`).
+- If the login ended while the page was open, it showed "Loading bookings…" for ever. It now goes to Login and comes back.
+- The hourly grid could show "8/4": it counted back-to-back bookings twice. It now uses `peak_tables_in_use()` in `booking_rules.php`, the same function `booking.php` uses to decide if a table is free.
+
+Accounts:
+
+- A double click on "Sign up" created the account, then said "There's already an account with that email". Buttons are now disabled before the first `await`. Two sign-ups at the same moment get a 409, not a 500.
+- `signup.php` used to strip odd characters from the email, so `b ob(x)@example.com` registered `bobx@example.com`. It now refuses the address.
+- bcrypt reads only 72 bytes, but 200 were allowed, so the rest of a long password didn't count. New passwords are capped at `MAX_PASSWORD_BYTES` (72); `login.php` still accepts longer ones from older accounts.
+- After 5 wrong passwords, a password reset still left the owner locked out for 15 minutes. A reset, or a correct login, now clears the failed tries for that email.
+- A reset link opened in a logged-in browser went to the Dashboard and never showed the form.
+- Fields sent as arrays (`email[]=x`) crashed with a 500. Read text fields with `text_field()`.
+
+Booking, Dashboard and Collection:
+
+- The date limits, "already passed" checks and the Dashboard's upcoming/past split used the visitor's own timezone. They use `cafeNow()` (Surabaya) now.
+- When the server couldn't be reached, Booking and Dashboard said "please log in". They now say what happened.
+- Back after logging in or out could show a stuck button or the old Dashboard. `Loading.js` reloads a page restored by Back.
+- The Booking login popup had no way out; it has a "Back to the home page" link. Tab stays inside open popups, and closing one returns the focus.
+- Search needed exact punctuation and spacing ("catan ", "bang dice" and "memoir 44" found nothing) and ignored the category.
+- The A to Z rail had dead links (V, X and Z always, most letters while searching).
+
+Pages and SEO: the café's email was cut off on phones (About and the legal pages), 8 pages had no `<h1>`, the Collection search had no label, and the avatar pencil was a character many phones can't draw (now an SVG). Added `sitemap.xml`, canonical links, `og:image`, structured data on the home page, and `noindex` on Dashboard and Forgot-password.
 
 ## Working rules
 
@@ -61,7 +93,7 @@ On 2026-10-15 the owner had all visitor-facing text and both docs rewritten with
 
 Set up on this PC on 2026-09-29, with test tooling added on 2026-10-15. Everything runs from Git Bash, and XAMPP's MariaDB has to be running (XAMPP Control Panel → MySQL).
 
-`bash tests/run-tests.sh` runs the whole test suite (253 checks):
+`bash tests/run-tests.sh` runs the whole test suite (285 checks):
 
 - It rebuilds a throwaway `threefrogs_test` database from `Data/schema.sql`, so it never touches dev data.
 - It starts its own Apache on port 8081 (XAMPP binaries, this folder as the document root, so `.htaccess`, the CSP and the 404 page behave as in production) and a mail catcher on port 2526.
@@ -98,9 +130,10 @@ XAMPP's PHP can't deliver email, so outside those two scripts `mail()` fails. Re
 | `404.html` | Custom error page served by `.htaccess` through `ErrorDocument 404 /404.html` (see [404 page](#404-page)) |
 | `Terms-of-Use.html`, `Privacy-Policy.html` | Legal pages, linked from every page's footer (see [Legal pages](#legal-pages)) |
 | `.htaccess` | Root Apache/LiteSpeed config: HTTPS redirect, security headers and CSP, no directory listings, `ErrorDocument 404` |
+| `robots.txt`, `sitemap.xml` | For search engines. Add a new public page to the sitemap; gated pages stay out. |
 | `.gitignore` | Ignores `Assets/PHP/db_config.php` and `tests/.tmp/` |
 | `Assets/CSS/Boardgame.css` | The one stylesheet every page shares |
-| `Assets/JS/Notify.js` | `escapeHtml()`, `showToast()`, `redirectWithMessage()`, `safeNextPage()`. Loads first on every page (see [Shared frontend helpers](#shared-frontend-helpers)). |
+| `Assets/JS/Notify.js` | `escapeHtml()`, `showToast()`, `redirectWithMessage()`, `safeNextPage()`, `fetchSession()`, `cafeNow()`, `openDialog()`/`closeDialog()`. Loads first on every page (see [Shared frontend helpers](#shared-frontend-helpers)). |
 | `Assets/JS/Navbar.js` | Builds the navbar, runs the hamburger menu and fills in the footer year, on every page |
 | `Assets/JS/Verify.js` | `wireResendVerification()`, the "Resend email" button on Dashboard and Booking |
 | `Assets/JS/Loading.js` | `setButtonLoading()` and `clearButtonLoading()`, on every page with a form that sends a request (see [Loading states](#loading-states)) |
@@ -180,6 +213,7 @@ The numbers live in `Assets/PHP/booking_rules.php`: `TABLE_COUNT`, `MAX_PEOPLE`,
 - `Staff.html` shows one date at a time, with prev, next, today and a date picker. For that date it shows the number of bookings and people, a "tables in use per hour" grid for 12:00 to 21:00 (red when all 4 are taken), and every booking: time, booking name (plus the account name if it differs) and email as a mailto link.
 - Active bookings that haven't ended get a "Cancel booking" button. It opens a popup with an optional reason of up to 300 characters, which goes into the customer's email.
 - The page is `noindex` and disallowed in `robots.txt`.
+- Only the newest `loadDate()` request may fill the page (`latestLoad`). Keep that check, or a slow answer can land under the wrong date.
 
 ### Shared frontend helpers
 
@@ -189,6 +223,9 @@ The numbers live in `Assets/PHP/booking_rules.php`: `TABLE_COUNT`, `MAX_PEOPLE`,
 - `showToast(message, "success" | "error" | "info")`: an on-page message at the bottom of the screen (`.toast` CSS, clear of the phone's safe areas, `aria-live`). It replaced every `alert()`; the site has none left.
 - `redirectWithMessage(page, msgKey, nextPage)` with the `?msg=` keys in `FLASH_MESSAGES`. The message shows as a toast on the next page and is then removed from the URL. Only those fixed keys work, never free text from the URL.
 - `safeNextPage()`: after logging in, Login sends the user to `?next=<Page>.html`. It only accepts bare `Name.html` values, so `?next=https://evil.example` is ignored (no open redirect).
+- `fetchSession()`: asks `check_session.php`. It throws when the server can't be reached, so "not logged in" and "no connection" get different messages.
+- `cafeNow()` returns `{ date, time }` in Surabaya, and `addDays(iso, n)` shifts a date. Use them for anything about bookings, never `new Date()` in the visitor's timezone.
+- `openDialog(el, focusEl)` and `closeDialog(el)`: every popup uses them. They keep Tab inside and put the focus back afterwards.
 - Every page's footer copyright is `&copy; <span class="copyright-years">2025–2026</span> ...`, and `Navbar.js` fills in the current year.
 
 ### 404 page
@@ -201,7 +238,7 @@ The numbers live in `Assets/PHP/booking_rules.php`: `TABLE_COUNT`, `MAX_PEOPLE`,
 
 There are two kinds. Both use existing CSS in `Boardgame.css` (`.spinner`, `.spinner-sm`, `.loading-state`, `.btn-loading`, `.nav-loading`) and the existing design tokens.
 
-1. Button loading. `Assets/JS/Loading.js` provides `setButtonLoading(button, loadingText)` and `clearButtonLoading(button)`. Call `setButtonLoading` right before the `fetch` a button triggers, and `clearButtonLoading` in every branch afterwards (success, failure and `catch`), unless success navigates away straight after, as in `Login.js`. `Login.js`, `Signup.js`, `Booking.js`, `Dashboard.js` (avatar and cancel), `Forgot-password.js`, `Verify.js` and `Staff.js` use them. Any page with a new button like this needs a `<script>` tag for `Loading.js` before its own script.
+1. Button loading. `Assets/JS/Loading.js` provides `setButtonLoading(button, loadingText)` and `clearButtonLoading(button)`. Call `setButtonLoading` before the first `await` in the handler (that's what stops a double click from sending twice), and `clearButtonLoading` in every branch afterwards (success, failure and `catch`), unless success navigates away straight after, as in `Login.js`. `Login.js`, `Signup.js`, `Booking.js`, `Dashboard.js` (avatar and cancel), `Forgot-password.js`, `Verify.js` and `Staff.js` use them. Any page with a new button like this needs a `<script>` tag for `Loading.js` before its own script.
 2. Page gating. A `.loading-state` block (spinner and a short message) shows while the page's `check_session.php` call is pending, and the real content replaces it once the page knows who's there.
    - `Booking.html`: `#bookingLoadingState` shows by default and `.booking-form` ships with `class="hidden"`. `Booking.js` hides the loading state and reveals exactly one of the form, `#authPopup` or `#verifyNotice`.
    - `Dashboard.html`: `#dashboardLoadingState` shows by default and `.dashboard-container` ships with `class="hidden"`. `Dashboard.js` reveals the container only after `checkSession()` confirms a logged-in user. Logged-out visitors are redirected, so they never see it.
@@ -248,7 +285,7 @@ The whole flow is in `Forgot-password.html`, `Forgot-password.js`, `request_rese
 
 The games are a hard-coded JavaScript array in `Assets/JS/Boardgame.js` (218 of them), not database rows. To add a game, add an object with `{ name, category, players, duration, image, description, tags[] }` to the array and put the image in `Assets/Images/`. Write the description in the style of the others (see [Writing style](#writing-style)).
 
-Every category used in the array needs an `<option>` in the filter dropdown in `Collection.html`, or nobody can filter to its games. The current categories are Party, Family, Abstract, Strategy, Dexterity, Thematic, Word Game, Cooperative, Card Game, Bluffing, Deduction, Social Deduction, Puzzle, Kids and Horror, plus the one-game categories Adventure, Casual, City Building, Classic, Duel, Memory, Negotiation and Storytelling. Collection search matches names and tags.
+Every category used in the array needs an `<option>` in the filter dropdown in `Collection.html`, or nobody can filter to its games. The current categories are Party, Family, Abstract, Strategy, Dexterity, Thematic, Word Game, Cooperative, Card Game, Bluffing, Deduction, Social Deduction, Puzzle, Kids and Horror, plus the one-game categories Adventure, Casual, City Building, Classic, Duel, Memory, Negotiation and Storytelling. Collection search matches names, tags and the category: every typed word has to appear somewhere, and capitals, accents and punctuation don't matter (`matchesSearch()`).
 
 Resize new cover images to about 900px on the longest side before committing them, to match the rest (see below). There's no build step or image pipeline, so a 3000px phone photo would go to every visitor's browser as it is.
 
@@ -266,6 +303,7 @@ Both `<img>` templates in `Boardgame.js` (`renderBoardgames()` and the Collectio
 - Every endpoint sets `Content-Type: application/json`.
 - Endpoints that use the session call `secure_session_start()` from `Assets/PHP/security.php`, never plain `session_start()`. It sets the `HttpOnly`, `Secure` and `SameSite=Lax` cookie options first.
 - They all use `require_once("db_connect.php")`.
+- Read text fields with `text_field($_POST, 'email')` (or the decoded JSON body), not `$_POST[...]` directly. A field sent as an array then counts as empty instead of crashing `trim()`.
 - Each has a local `respond($status, $data)` helper that prints JSON and calls `exit`.
 - Booking and cancellation endpoints take a JSON body (`php://input`); login-type endpoints take a form POST.
 - Passwords use `password_hash` and `password_verify` (bcrypt).
@@ -281,7 +319,7 @@ Both `<img>` templates in `Boardgame.js` (`renderBoardgames()` and the Collectio
 - Rate limiting. `rate_limit_exceeded()` and `record_attempt()` in `security.php` use the `rate_limits` table, keyed by action and identifier (IP and/or email). They cover `login.php` (per IP and per email), `signup.php` (per IP), `request_reset.php` (per IP and per email), `forgot_password.php` (per IP), `verify_email.php` (per IP) and `resend_verification.php` (per email, 3 an hour). If the table doesn't exist, the limits switch off rather than block anyone, so a missed migration can't lock every user out. Create the table (`Data/schema.sql`) to enforce them. Before 2026-09-29 this wasn't true: strict mysqli mode threw on the missing table and crashed login, signup and reset. The helpers catch it now, which was verified locally by renaming the table.
 - Session fixation. `login.php` and `signup.php` call `session_regenerate_id(true)` right after setting `$_SESSION['user']`.
 - Log out everywhere on reset. A password reset bumps `users.session_version`, and every logged-in request checks it (see [Session versions](#session-versions)).
-- Server hardening. The root `.htaccess` forces HTTPS in production, but skips the redirect when `HTTP_HOST` is `localhost` or `127.0.0.1` (with or without a port) so local development works on any port. It sets security headers (CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), turns off directory listings, serves `404.html` through `ErrorDocument`, and blocks web access to `db_config.php` and to `*.xlsx`, `*.sql`, `*.log`, `*.md` and `.git*` files. `Data/.htaccess` blocks that whole folder, and `tests/.htaccess` blocks `tests/`. The CSP's `script-src` is only `'self'`, since the site loads no third-party scripts. Keep it free of `unsafe-inline` and `unsafe-eval`. If you need an inline `<script>` or an `onclick=` attribute, attach an event listener from a script file instead (`Booking.js` shows how the old `authPopup` button `onclick`s were replaced).
+- Server hardening. The root `.htaccess` forces HTTPS in production, but skips the redirect when `HTTP_HOST` is `localhost` or `127.0.0.1` (with or without a port) so local development works on any port. It sets security headers (CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), turns off directory listings, serves `404.html` through `ErrorDocument`, and blocks web access to every `db_config*.php` and to `*.xlsx`, `*.sql`, `*.log`, `*.md` and `.git*` files. `Data/.htaccess` blocks that whole folder, and `tests/.htaccess` blocks `tests/`. The CSP's `script-src` is only `'self'`, since the site loads no third-party scripts. Keep it free of `unsafe-inline` and `unsafe-eval`. If you need an inline `<script>` or an `onclick=` attribute, attach an event listener from a script file instead (`Booking.js` shows how the old `authPopup` button `onclick`s were replaced).
 - Links with `target="_blank"` must have `rel="noopener noreferrer"` to prevent reverse tabnabbing (see `About.html`).
 
 ## Design system
@@ -332,7 +370,8 @@ On 2026-10-19 the owner had the site reviewed with the UI/UX Pro Max, taste-skil
 - Nothing important is hover-only. Game card details are always visible; hover only adds a small lift for mouse users (`@media (hover: hover) and (pointer: fine)`).
 - Hidden UI must also leave the tab order. The phone menu closes with `visibility: hidden` and animates only `opacity` and `transform`, never `max-height`.
 - Motion follows Emil Kowalski's rules. It has a purpose; it uses `--ease-out` (never ease-in), stays under 300ms for UI and exits faster than it enters; it animates only `opacity` and `transform`; and nothing enters from `scale(0)`. Buttons press to `scale(0.97)`. Dialogs fade the backdrop and scale the panel from 0.96. Only the 12 home page cards stagger in (40ms apart); Collection cards don't animate, because they re-render on every keystroke. `prefers-reduced-motion` turns motion off.
-- Form messages use classes, not inline colours. Put errors in `<p class="form-error">` and successes in an `h3` or `.form-success`. The result boxes (`#bookingResult`, `#loginResult` and the others) tint themselves red or green with `:has()`.
+- Form messages use classes, not inline colours. Put errors in `<p class="form-error">` and successes in an `h2` or `.form-success`. The result boxes (`#bookingResult`, `#loginResult` and the others) tint themselves red or green with `:has()`.
+- Headings don't skip levels. Each page has one visible `h1`, and notices, popups, result messages and "Pick an avatar" under it are `h2`. `.dashboard-container > :is(h1, h2)` styles direct children only, so it leaves the notices and popups inside alone.
 - Dialogs (`#authPopup`, `#cancelPopup`, `#staffCancelPopup`) have `role="dialog"`, `aria-modal` and a label. Opening one moves focus to the safe choice ("Keep it" or "Log in"), and Escape closes the cancel dialogs.
 - `appearance: none` removes native select arrows, so `select` draws its own chevron as a background image. Don't set the `background` shorthand on a select, or the arrow disappears; use `background-color`.
 - `scroll-padding-top` keeps anchor jumps (the A to Z rail, `#games`) clear of the sticky navbar.

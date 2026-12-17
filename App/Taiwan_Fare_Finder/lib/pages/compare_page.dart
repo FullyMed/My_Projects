@@ -295,15 +295,19 @@ class _ComparePageState extends State<ComparePage> {
                             'type': 'compare',
                             'modes': modes.map((e) => e.storageKey).join(',')
                           });
+                          // Read before the await: the form can change while
+                          // it loads.
+                          final origin = _origin!.queryToken;
+                          final destination = _destination!.queryToken;
                           await fareCtrl.search(
-                              origin: _origin!.queryToken,
-                              destination: _destination!.queryToken,
+                              origin: origin,
+                              destination: destination,
                               modes: modes,
                               offline: settings.offlineMode,
                               dataMode: settings.dataMode);
                           await histCtrl.add(
-                              origin: _origin!.queryToken,
-                              destination: _destination!.queryToken,
+                              origin: origin,
+                              destination: destination,
                               modes: modes);
                         }
                       : null,

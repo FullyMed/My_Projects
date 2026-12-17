@@ -4,3 +4,5 @@ Disallow: /Data/
 Disallow: /tests/
 Disallow: /Staff.html
 Disallow: /Verify-email.html
+
+Sitemap: https://threefrogsboardgame.com/sitemap.xml

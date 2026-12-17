@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORIES, countProducts } from "@/lib/data";
 import { useLanguage } from "@/lib/i18n";
@@ -136,7 +136,7 @@ export default function Home() {
       </div>
 
       {/* Categories Section */}
-      <div className="flex-1 px-6 lg:px-8 py-8">
+      <div className="flex-1 px-4 min-[400px]:px-6 lg:px-8 py-8">
         <div className="flex items-center justify-between mb-6">
           <h2 className="font-bold text-lg text-foreground">{t("categories")}</h2>
         </div>
@@ -158,10 +158,12 @@ export default function Home() {
                   damping: 22,
                 }}
               >
-                <Button
-                  variant="outline"
-                  className="relative w-full h-auto aspect-square flex flex-col items-center justify-center gap-2 border-border/60 bg-card hover:bg-card hover:border-primary/30 hover:shadow-md shadow-sm group rounded-2xl p-2 whitespace-normal"
-                  onClick={() => setLocation(`/category/${cat.id}`)}
+                <Link
+                  href={`/category/${cat.id}`}
+                  className={cn(
+                    buttonVariants({ variant: "outline" }),
+                    "relative w-full h-auto min-h-[7.25rem] sm:aspect-square flex flex-col items-center justify-center gap-2 border-border/60 bg-card hover:bg-card hover:border-primary/30 hover:shadow-md shadow-sm group rounded-2xl px-1 py-2 sm:p-2 whitespace-normal"
+                  )}
                   aria-label={`${language === "en" ? cat.en : cat.zh} (${count} ${count === 1 ? t("itemCount") : t("itemsCount")})`}
                 >
                   <span
@@ -176,10 +178,11 @@ export default function Home() {
                   <span className="w-11 h-11 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-150 shrink-0">
                     <Icon className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
                   </span>
-                  <span className="font-medium text-xs text-center leading-tight px-0.5 break-words w-full line-clamp-2 whitespace-normal text-foreground">
+                  {/* shrink-0 and the tile's min height keep three-line names from being cut in half on narrow phones. */}
+                  <span className="shrink-0 font-medium text-xs text-center leading-tight px-0.5 break-words w-full line-clamp-3 whitespace-normal text-foreground">
                     {language === "en" ? cat.en : cat.zh}
                   </span>
-                </Button>
+                </Link>
               </motion.div>
             );
           })}

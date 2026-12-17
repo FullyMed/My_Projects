@@ -61,7 +61,13 @@ export default function BillingPage() {
     );
   }
 
-  const isPro = usage?.plan === "pro";
+  // Without this, a Pro customer would see "Trial" and an Upgrade button
+  // whenever their usage failed to load.
+  if (!usage) {
+    return <ErrorText>{error ?? "We couldn't load your plan. Try again in a moment."}</ErrorText>;
+  }
+
+  const isPro = usage.plan === "pro";
 
   return (
     <div className="flex flex-col gap-6">
@@ -89,7 +95,7 @@ export default function BillingPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-medium text-muted">Current plan</h2>
-            <p className="mt-1 text-lg font-semibold capitalize">{usage?.plan ?? "trial"}</p>
+            <p className="mt-1 text-lg font-semibold capitalize">{usage.plan}</p>
           </div>
           {isPro ? (
             <Button variant="secondary" loading={redirecting === "portal"} onClick={handleManageBilling}>
@@ -102,26 +108,24 @@ export default function BillingPage() {
           )}
         </div>
 
-        {usage && (
-          <div className="mt-5 flex flex-col gap-1.5 border-t border-border pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
-              <span className="text-muted">AI use this month (resets on the 1st)</span>
-              <span className="text-muted tabular-nums">
-                {usage.tokens_used.toLocaleString()} / {usage.token_limit.toLocaleString()} tokens
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-              <div
-                className={`h-full rounded-full ${
-                  usage.tokens_used >= usage.token_limit ? "bg-danger" : "bg-accent"
-                }`}
-                style={{
-                  width: `${Math.min(100, (usage.tokens_used / usage.token_limit) * 100)}%`,
-                }}
-              />
-            </div>
+        <div className="mt-5 flex flex-col gap-1.5 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+            <span className="text-muted">AI use this month (resets on the 1st)</span>
+            <span className="text-muted tabular-nums">
+              {usage.tokens_used.toLocaleString()} / {usage.token_limit.toLocaleString()} tokens
+            </span>
           </div>
-        )}
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
+            <div
+              className={`h-full rounded-full ${
+                usage.tokens_used >= usage.token_limit ? "bg-danger" : "bg-accent"
+              }`}
+              style={{
+                width: `${Math.min(100, (usage.tokens_used / usage.token_limit) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
       </Card>
 
       {!isPro && (
@@ -130,7 +134,7 @@ export default function BillingPage() {
           <ul className="list-disc pl-5 text-sm text-muted marker:text-muted">
             <li>10 candidates</li>
             <li>3 jobs</li>
-            <li>{usage?.token_limit.toLocaleString() ?? "200,000"} AI tokens a month</li>
+            <li>{usage.token_limit.toLocaleString()} AI tokens a month</li>
           </ul>
         </Card>
       )}

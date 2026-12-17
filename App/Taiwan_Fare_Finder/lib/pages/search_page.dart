@@ -128,8 +128,11 @@ class _SearchPageState extends State<SearchPage> {
                     final fareCtrl = context.read<FareController>();
                     final histCtrl = context.read<HistoryController>();
                     context.read<AnalyticsService>().logEvent('search_run', params: {'type': 'single', 'mode': mode.storageKey});
-                    await fareCtrl.search(origin: _origin!.queryToken, destination: _destination!.queryToken, modes: [mode], offline: settings.offlineMode, dataMode: settings.dataMode);
-                    await histCtrl.add(origin: _origin!.queryToken, destination: _destination!.queryToken, modes: [mode]);
+                    // Read before the await: the form can change while it loads.
+                    final origin = _origin!.queryToken;
+                    final destination = _destination!.queryToken;
+                    await fareCtrl.search(origin: origin, destination: destination, modes: [mode], offline: settings.offlineMode, dataMode: settings.dataMode);
+                    await histCtrl.add(origin: origin, destination: destination, modes: [mode]);
                   }
                 : null,
             isLoading: fare.isLoading,

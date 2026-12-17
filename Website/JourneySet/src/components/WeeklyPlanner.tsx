@@ -7,6 +7,9 @@ import { format, startOfWeek, addDays, isToday, subWeeks, addWeeks, getISOWeek, 
 import EditTaskModal from './EditTaskModal';
 import ErrorBanner from './ErrorBanner';
 import ConfirmDialog from './ConfirmDialog';
+import OfflineNotice from './OfflineNotice';
+import { useReload } from '../hooks/useReload';
+import { getCopiedIds, addCopiedIds } from '../utils/weeklyCopies';
 import { SAVE_ERROR } from '../constants/messages';
 import { getPlannerTasks, createPlannerTask, updatePlannerTask, deletePlannerTask } from '../api/plannerApi';
 
@@ -28,6 +31,8 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
   const [navigating, setNavigating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingTask, setDeletingTask] = useState<PlannerTask | null>(null);
+  const [fromCache, setFromCache] = useState(false);
+  const { reloadKey, reload } = useReload();
   const { user } = useAuth();
   const userId = user?.id;
   const { isCompact } = useCompactMode();
@@ -48,15 +53,16 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
     // another week, so a slow request can't overwrite the visible week.
     let cancelled = false;
     setTasksLoading(true);
-    getPlannerTasks(userId, currentWeekKey).then(weekTasks => {
+    getPlannerTasks(userId, currentWeekKey).then(loaded => {
       if (cancelled) return;
-      setTasks(weekTasks);
+      setTasks(loaded.items);
+      setFromCache(loaded.fromCache);
       setTasksLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [userId, currentWeekKey]);
+  }, [userId, currentWeekKey, reloadKey]);
 
   const addTask = async () => {
     const title = newTask.trim();
@@ -169,29 +175,36 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
         );
 
         if (recurringTasks.length > 0) {
-          // Skip any recurring task that already exists in the target week, so
-          // navigating forward → back → forward doesn't create duplicates.
-          const existing = await getPlannerTasks(userId, nextWeekKey);
-          const seen = new Set(
-            existing.map(t => `${t.dayKey}|${t.time ?? ''}|${t.title}`)
-          );
+          const target = await getPlannerTasks(userId, nextWeekKey);
+          if (target.fromCache) {
+            // Without the real list we can't tell what's already there.
+            setError("We couldn't check next week, so your weekly tasks weren't copied. Check your connection, then go back a week and forward again.");
+          } else {
+            // Skip any weekly task that's already in the target week, or that
+            // was copied there before and then deleted or renamed, so going
+            // forward → back → forward doesn't bring it back or double it.
+            const slot = (t: PlannerTask) => `${t.dayKey}|${t.time ?? ''}|${t.title}`;
+            const seen = new Set(target.items.map(slot));
+            const copied = getCopiedIds(userId, nextWeekKey);
 
-          const results = await Promise.all(
-            recurringTasks
-              .filter(task => !seen.has(`${task.dayKey}|${task.time ?? ''}|${task.title}`))
-              .map(task =>
-                createPlannerTask(userId, {
+            const results = await Promise.all(
+              recurringTasks.map(async task => {
+                if (copied.has(task.id) || seen.has(slot(task))) return true;
+                const copy = await createPlannerTask(userId, {
                   title: task.title,
                   dayKey: task.dayKey,
                   weekKey: nextWeekKey,
                   time: task.time,
                   completed: false,
                   recurring: 'weekly',
-                })
-              )
-          );
-          if (results.some(r => r === null)) {
-            setError("We couldn't copy some weekly tasks into next week. Check your connection, then go back a week and forward again.");
+                });
+                return copy !== null;
+              })
+            );
+            addCopiedIds(userId, nextWeekKey, recurringTasks.filter((_, i) => results[i]).map(t => t.id));
+            if (results.includes(false)) {
+              setError("We couldn't copy some weekly tasks into next week. Check your connection, then go back a week and forward again.");
+            }
           }
         }
       }
@@ -243,6 +256,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
       </div>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {fromCache && <OfflineNotice what="tasks" empty={weekTaskCount === 0} onRetry={reload} />}
 
       {/* Filter buttons: horizontal scroll on small screens */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
@@ -273,12 +287,14 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
             value={newTask}
             onChange={e => setNewTask(e.target.value)}
             placeholder="Task title…"
+            aria-label="Task title"
             className={`${inputClass} xs:col-span-2 md:col-span-2`}
             onKeyDown={e => e.key === 'Enter' && addTask()}
           />
           <select
             value={selectedDay}
             onChange={e => setSelectedDay(e.target.value)}
+            aria-label="Day"
             className={inputClass}
           >
             <option value="">Pick a day</option>
@@ -290,12 +306,14 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
             type="time"
             value={selectedTime}
             onChange={e => setSelectedTime(e.target.value)}
+            aria-label="Time (optional)"
             className={inputClass}
           />
           <div className="flex gap-2 xs:col-span-2 md:col-span-2">
             <select
               value={selectedRecurring}
               onChange={e => setSelectedRecurring(e.target.value as 'none' | 'weekly')}
+              aria-label="Repeat"
               className={`${inputClass} flex-1`}
             >
               <option value="none">No repeat</option>

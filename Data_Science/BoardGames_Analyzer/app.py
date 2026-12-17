@@ -352,48 +352,43 @@ col1, col2 = st.columns(2)
 with col1:
     title_input = st.text_input(
         "Favorite Game Titles",
-        value=st.session_state["title_input"],
+        key="title_input",
         placeholder="Example: Splendor, Azul",
         max_chars=INPUT_MAX_CHARS,
     )
-    st.session_state["title_input"] = title_input
 
 with col2:
     category_input = st.text_input(
         "Preferred Categories",
-        value=st.session_state["category_input"],
+        key="category_input",
         placeholder="Example: Strategy, Family, Horror",
         max_chars=INPUT_MAX_CHARS,
     )
-    st.session_state["category_input"] = category_input
 
 col3, col4 = st.columns(2)
 
 with col3:
     mechanic_input = st.text_input(
         "Preferred Mechanics",
-        value=st.session_state["mechanic_input"],
+        key="mechanic_input",
         placeholder="Example: Cooperative Game, Tile Placement",
         max_chars=INPUT_MAX_CHARS,
     )
-    st.session_state["mechanic_input"] = mechanic_input
 
 with col4:
     family_input = st.text_input(
         "Preferred Families (optional)",
-        value=st.session_state["family_input"],
+        key="family_input",
         placeholder="Example: Components: Miniatures, Crowdfunding: Kickstarter",
         max_chars=INPUT_MAX_CHARS,
     )
-    st.session_state["family_input"] = family_input
 
 publisher_input = st.text_input(
     "Preferred Publishers (optional)",
-    value=st.session_state["publisher_input"],
+    key="publisher_input",
     placeholder="Example: Asmodee, CMON Global Limited",
     max_chars=INPUT_MAX_CHARS,
 )
-st.session_state["publisher_input"] = publisher_input
 
 query_titles = parse_csv_input(title_input)
 wanted_categories = parse_csv_input(category_input)

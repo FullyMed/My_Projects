@@ -24,7 +24,8 @@ from talent_ai_core.schemas import CandidateProfile
 
 from . import email_service
 from .admin_client import get_admin_client
-from .db_utils import format_embedding, parse_embedding
+from .db_utils import format_embedding, iter_pages, parse_embedding
+from .skill_match import add_typed_skills
 
 
 def _build_digest(job: dict, ranked: list[dict]) -> str:
@@ -108,6 +109,7 @@ def _report_for_job(admin, job: dict) -> dict:
         .execute()
         .data
     ) or []
+    ranked = add_typed_skills(admin, ranked, job.get("required_skills") or [])
     ranked_with_rank = [{**row, "rank": i + 1} for i, row in enumerate(ranked)]
 
     digest = _build_digest(job, ranked_with_rank)
@@ -119,13 +121,15 @@ def _report_for_job(admin, job: dict) -> dict:
 
 def run_weekly_reports() -> dict:
     admin = get_admin_client()
-    jobs = (
-        admin.table("job_descriptions")
-        .select("*")
+    # Paged, because one plain select stops at row 1000 without an error. Keyed
+    # by id, so a job that comes back on two pages is emailed once.
+    pages = iter_pages(
+        lambda: admin.table("job_descriptions")
+        .select("id, tenant_id, title, required_skills, embedding", count="exact")
         .eq("email_reports_enabled", True)
-        .execute()
-        .data
-    ) or []
+        .order("id")
+    )
+    jobs = list({job["id"]: job for rows in pages for job in rows}.values())
 
     results = []
     for job in jobs:

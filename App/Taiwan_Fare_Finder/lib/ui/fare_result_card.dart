@@ -52,7 +52,7 @@ class FareResultCard extends StatelessWidget {
     final headerTitle = title ?? l10n.modeLabel(result.mode);
     final metaLine =
         '${result.distanceKm} ${l10n.kmShort} • ${result.durationMinutes} ${l10n.minutesShort} • ${_transferText(l10n, result.transferSummary)}';
-    final updatedLine = '${l10n.lastUpdated}: ${updatedFmt.format(result.updatedAt)}';
+    final updatedLine = '${l10n.lastUpdated}: ${updatedFmt.format(result.fetchedAt)}';
     final fares = result.fares;
 
     return TffCard(
@@ -71,6 +71,8 @@ class FareResultCard extends StatelessWidget {
                   children: [
                     Text(headerTitle, style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
                     _SourceBadge(source: result.source),
+                    // Saved estimates must not pass for real fares.
+                    if (result.source == FareSource.cache && result.isMock) const _SourceBadge(source: FareSource.mock),
                   ],
                 ),
               ),

@@ -52,14 +52,70 @@
       @keyframes app-boot-spin {
         to { transform: rotate(360deg); }
       }
+      /* Shown by lib/boot-error.ts when the product file can't load, and by <noscript>. */
+      .boot-error {
+        max-width: 22rem;
+        padding: 1.5rem;
+        text-align: center;
+        font-family: system-ui, sans-serif;
+        font-size: 0.875rem;
+        line-height: 1.6;
+        color: #334155;
+      }
+      .boot-error h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.25rem;
+        color: #0f172a;
+      }
+      .boot-error p { margin: 0 0 1.5rem; }
+      .boot-error button {
+        min-height: 2.75rem;
+        padding: 0 1.5rem;
+        border: 0;
+        border-radius: 999px;
+        background: #0b5cd0;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .boot-error button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; outline-color: #0b5cd0; }
       @media (prefers-color-scheme: dark) {
         #app-boot-loader { background: #0b1220; }
+        .boot-error { color: #cbd5e1; }
+        .boot-error h1 { color: #f8fafc; }
+        .boot-error button:focus-visible { outline-color: #93c5fd; }
       }
     </style>
+
+    <!-- Data, not code, so the CSP's script-src doesn't apply to it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "PX Mart Finder",
+        "url": "https://px-mart-finder.netlify.app/",
+        "description": "An unofficial demo that finds a product's aisle and shelf at a PX Mart branch, in English and Traditional Chinese.",
+        "inLanguage": ["en", "zh-Hant-TW"],
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://px-mart-finder.netlify.app/search?q={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <div id="app-boot-loader" aria-hidden="true"><div class="spinner"></div></div>
+    <noscript>
+      <style>#app-boot-loader { display: none; }</style>
+      <div class="boot-error" style="margin: 20vh auto 0">
+        <h1>PX Mart Finder needs JavaScript</h1>
+        <p>Turn it on in your browser, then reload the page.</p>
+        <p lang="zh-Hant-TW">請在瀏覽器中開啟 JavaScript，然後重新載入頁面。</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

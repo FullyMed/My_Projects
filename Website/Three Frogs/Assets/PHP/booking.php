@@ -64,8 +64,8 @@ if ($verifiedAt === null) {
     ]);
 }
 $_SESSION['user']['verified'] = true;
-$name   = trim(preg_replace('/\s+/', ' ', (string) ($data['name'] ?? '')));
-$date   = (string) ($data['date'] ?? '');
+$name   = trim(preg_replace('/\s+/u', ' ', text_field($data, 'name')));
+$date   = text_field($data, 'date');
 $start  = normalize_time($data['start'] ?? '');
 $end    = normalize_time($data['end'] ?? '');
 $people = filter_var($data['people'] ?? '', FILTER_VALIDATE_INT);
@@ -142,7 +142,7 @@ function booking_conflict(mysqli $conn, string $email, string $date, string $sta
 
     // Every active booking that overlaps the requested window.
     $overlapStmt = $conn->prepare("
-        SELECT email, TIME_FORMAT(start_time, '%H:%i') AS s, TIME_FORMAT(end_time, '%H:%i') AS e
+        SELECT email, TIME_FORMAT(start_time, '%H:%i') AS start_time, TIME_FORMAT(end_time, '%H:%i') AS end_time
         FROM bookings
         WHERE date = ? AND start_time < ? AND end_time > ? AND status = 'active'
     ");
@@ -157,26 +157,7 @@ function booking_conflict(mysqli $conn, string $email, string $date, string $sta
         }
     }
 
-    // Peak number of tables in use at any moment inside the window. The peak
-    // can only change at a booking's start, so checking those instants is enough.
-    $checkpoints = [$start];
-    foreach ($overlapping as $b) {
-        if ($b['s'] > $start) {
-            $checkpoints[] = $b['s'];
-        }
-    }
-    $peak = 0;
-    foreach ($checkpoints as $t) {
-        $inUse = 0;
-        foreach ($overlapping as $b) {
-            if ($b['s'] <= $t && $b['e'] > $t) {
-                $inUse++;
-            }
-        }
-        $peak = max($peak, $inUse);
-    }
-
-    if ($peak >= TABLE_COUNT) {
+    if (peak_tables_in_use($overlapping, $start, $end) >= TABLE_COUNT) {
         return "All " . TABLE_COUNT . " tables are taken for part of that time. Try a different time.";
     }
 

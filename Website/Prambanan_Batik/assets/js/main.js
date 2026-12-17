@@ -1,10 +1,10 @@
 document.addEventListener('DOMContentLoaded', function () {
   initHeader();
-  initSmoothScroll();
   initScrollReveal();
   initProductCards();
   initSelectMenus();
   initImageLoading();
+  initProductThumbs();
   initFormLoadingStates();
   initNavProgressBar();
   initAdminNav();
@@ -31,19 +31,6 @@ function initHeader() {
   };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
-}
-
-/* ── Smooth anchor scroll ───────────────────────────────────── */
-function initSmoothScroll() {
-  document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
-    anchor.addEventListener('click', function (e) {
-      const target = document.querySelector(this.getAttribute('href'));
-      if (target) {
-        e.preventDefault();
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
-  });
 }
 
 /* ── Scroll-reveal (IntersectionObserver) ───────────────────── */
@@ -112,6 +99,36 @@ function initSelectMenus() {
       } else {
         this.form.submit();
       }
+    });
+
+    // After Back, browsers put the last picked option into the menu while the page still shows
+    // the old list. Reset the menu to the category the server rendered.
+    window.addEventListener('pageshow', function () {
+      const rendered = Array.from(select.options).findIndex(function (o) { return o.defaultSelected; });
+      select.selectedIndex = Math.max(0, rendered);
+    });
+  });
+}
+
+/* ── Product photos: a thumbnail swaps the main photo ───────────
+   Without JS (or with Ctrl/Cmd-click) the link just opens the photo. */
+function initProductThumbs() {
+  const main = document.querySelector('.product-main-image');
+  const links = document.querySelectorAll('.product-thumbs a');
+  if (!main || !links.length) return;
+
+  links.forEach(function (link) {
+    const thumb = link.querySelector('img');
+    thumb.addEventListener('error', function () { link.parentElement.hidden = true; });
+
+    link.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      delete main.dataset.fellBack;
+      main.src = link.href;
+      main.alt = thumb.alt;
+      links.forEach(function (l) { l.removeAttribute('aria-current'); });
+      link.setAttribute('aria-current', 'true');
     });
   });
 }

@@ -1,11 +1,7 @@
 document.addEventListener("DOMContentLoaded", async () => {
   async function checkSession() {
     try {
-      const response = await fetch("Assets/PHP/check_session.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      });
-      const result = await response.json();
+      const result = await fetchSession();
       return result.loggedIn ? result.user : null;
     } catch (error) {
       console.error("Session check failed:", error);
@@ -13,14 +9,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  const currentUser = await checkSession();
-  if (currentUser) {
+  const params = new URLSearchParams(window.location.search);
+  const token  = params.get("token");
+
+  // A reset link always works, even in a browser that's still logged in
+  if (!token && await checkSession()) {
     window.location.href = "Dashboard.html";
     return;
   }
-
-  const params = new URLSearchParams(window.location.search);
-  const token  = params.get("token");
 
   if (token) {
     document.getElementById("requestStep").classList.add("hidden");
@@ -86,7 +82,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (result.success) {
           forgotResult.innerHTML = `
-            <h3>Password changed</h3>
+            <h2>Password changed</h2>
             <p>Taking you to the login page…</p>
           `;
           setTimeout(() => redirectWithMessage("Login.html", "password_reset"), 1500);

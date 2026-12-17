@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -9,8 +10,9 @@ import 'package:taiwan_fare_finder/models/transport_mode.dart';
 import 'package:taiwan_fare_finder/services/tdx_auth_service.dart';
 import 'package:taiwan_fare_finder/utils/travel_duration.dart';
 
-/// Thrown when a city has no station for the requested mode (e.g. Keelung has
-/// no HSR). Not a failure: [FareService] reports the mode as "not served"
+/// Thrown when the requested mode can't make the trip: a city has no station
+/// for it (e.g. Keelung has no HSR), or both places share one station (New
+/// Taipei and Banqiao). Not a failure: [FareService] reports the mode as "not served"
 /// instead of failing the whole search.
 class RouteNotServedException implements Exception {
   const RouteNotServedException(this.mode, this.city);
@@ -23,7 +25,12 @@ class RouteNotServedException implements Exception {
 }
 
 class TdxFareService {
-  TdxFareService({required this.authService, this.proxyBaseUrl = '', http.Client? client}) : _injectedClient = client;
+  TdxFareService({
+    required this.authService,
+    this.proxyBaseUrl = '',
+    this.requestTimeout = const Duration(seconds: 15),
+    http.Client? client,
+  }) : _injectedClient = client;
 
   final TdxAuthService authService;
   final http.Client? _injectedClient;
@@ -37,6 +44,10 @@ class TdxFareService {
   /// equivalent of `https://tdx.transportdata.tw/api/basic/v2`.
   final String proxyBaseUrl;
 
+  /// `http` has no timeout of its own, so without this a stalled connection
+  /// would leave the search loading forever.
+  final Duration requestTimeout;
+
   static const _directBase = 'https://tdx.transportdata.tw/api/basic/v2';
 
   bool get _useProxy => proxyBaseUrl.isNotEmpty;
@@ -44,20 +55,26 @@ class TdxFareService {
   String get _base => _useProxy ? proxyBaseUrl : _directBase;
 
   /// Valid TDX station IDs are short alphanumeric strings (e.g. `1000`, `0900`).
-  /// Guards the OData `$filter` interpolation below against anything unexpected
-  /// if the station maps ever become dynamic / API-backed.
+  /// Catches a bad entry if the station maps ever become dynamic / API-backed.
   static final RegExp _stationIdPattern = RegExp(r'^[0-9A-Za-z]{2,10}$');
 
-  // In-memory timetable cache — refreshed every 12 hours.
-  List<dynamic>? _timetable;
-  DateTime? _timetableCachedAt;
-  static const _timetableTtl = Duration(hours: 12);
+  // TDX allows about 5 calls a minute per key (measured 2026-12-17), and every
+  // user shares the proxy's key. So the app never asks for one route: it
+  // downloads each table whole, keeps it for 12 hours and looks routes up in
+  // it. Every user then sends the same 3 URLs, which the proxy caches.
+  static const _hsrFares = 'Rail/THSR/ODFare';
+  static const _hsrTimetable = 'Rail/THSR/GeneralTimetable';
+  static const _traFares = 'Rail/TRA/ODFare';
+  static const _tableTtl = Duration(hours: 12);
+
+  final Map<String, _TdxTable> _tables = {};
+  final Map<String, Future<_TdxTable>> _downloads = {};
 
   /// Fetches a real [FareResult] for [mode] from TDX (directly or via proxy).
   ///
   /// Only [TransportMode.hsr] and [TransportMode.tra] are supported.
   /// Throws [RouteNotServedException] when origin or destination has no station
-  /// for [mode], [ArgumentError] for unsupported modes or malformed station
+  /// for [mode] or both use the same one, [ArgumentError] for unsupported modes or malformed station
   /// IDs, and [StateError] when a direct call would leak the baked-in secret
   /// (web build with no proxy configured).
   Future<FareResult> fetch({
@@ -95,6 +112,69 @@ class TdxFareService {
     return id;
   }
 
+  /// Station IDs for [query], from the city → station [map] of [mode].
+  (String, String) _stationPair(Map<String, String> map, RouteQuery query,
+      {required TransportMode mode}) {
+    final originId = _requireStationId(map, query.origin, mode: mode);
+    final destId = _requireStationId(map, query.destination, mode: mode);
+    if (originId == destId) {
+      throw RouteNotServedException(mode, query.destination);
+    }
+    return (originId, destId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tables
+  // ---------------------------------------------------------------------------
+
+  /// The TDX table at [path], from memory while it's fresh. Searches that need
+  /// it at the same time share one download; a failed one is tried again on
+  /// the next search.
+  Future<_TdxTable> _table(String path, {String? filter}) {
+    final known = _tables[path];
+    if (known != null &&
+        DateTime.now().difference(known.fetchedAt) < _tableTtl) {
+      return Future.value(known);
+    }
+    return _downloads[path] ??= _download(path, filter: filter).whenComplete(() {
+      _downloads.remove(path);
+    });
+  }
+
+  Future<_TdxTable> _download(String path, {String? filter}) async {
+    final uri = Uri.parse('$_base/$path').replace(queryParameters: {
+      '\$format': 'JSON',
+      if (filter != null) '\$filter': filter,
+    });
+    final headers = await _authHeaders().timeout(requestTimeout);
+    final resp =
+        await _client.get(uri, headers: headers).timeout(requestTimeout);
+    if (resp.statusCode != 200) {
+      throw Exception('$path HTTP ${resp.statusCode}');
+    }
+    final rows = _asJsonList(utf8.decode(resp.bodyBytes), context: path);
+    if (rows.isEmpty) throw Exception('$path: empty table');
+    return _tables[path] = _TdxTable(rows, DateTime.now());
+  }
+
+  /// The `Fares` list of the [originId] → [destId] row.
+  List<Map<String, dynamic>> _faresFor(_TdxTable table, String path,
+      {required String originId, required String destId}) {
+    for (final row in table.rows) {
+      if (row is! Map<String, dynamic>) continue;
+      if (row['OriginStationID'] != originId ||
+          row['DestinationStationID'] != destId) {
+        continue;
+      }
+      final fares = row['Fares'];
+      if (fares is! List) {
+        throw Exception('$path: missing Fares for $originId→$destId');
+      }
+      return fares.whereType<Map<String, dynamic>>().toList();
+    }
+    throw Exception('$path: no row for $originId→$destId');
+  }
+
   // ---------------------------------------------------------------------------
   // HSR
   // ---------------------------------------------------------------------------
@@ -103,20 +183,16 @@ class TdxFareService {
     required RouteQuery query,
     required int distanceKm,
   }) async {
-    final originId =
-        _requireStationId(hsrStationId, query.origin, mode: TransportMode.hsr);
-    final destId = _requireStationId(hsrStationId, query.destination,
-        mode: TransportMode.hsr);
+    final (originId, destId) =
+        _stationPair(hsrStationId, query, mode: TransportMode.hsr);
 
-    final headers = await _authHeaders();
-
-    final fares = await _fetchHsrFare(
-        headers: headers, originId: originId, destId: destId);
+    final table = await _table(_hsrFares);
+    final fares = _hsrFare(
+        _faresFor(table, _hsrFares, originId: originId, destId: destId));
 
     int duration;
     try {
-      duration = await _fetchHsrDuration(
-          headers: headers, originId: originId, destId: destId);
+      duration = await _fetchHsrDuration(originId: originId, destId: destId);
     } catch (e) {
       debugPrint(
           'TdxFareService: HSR duration fetch failed, using estimate: $e');
@@ -124,7 +200,6 @@ class TdxFareService {
           _durationFallback(mode: TransportMode.hsr, distanceKm: distanceKm);
     }
 
-    final now = DateTime.now();
     return FareResult(
       id: 'api_hsr_${originId}_$destId',
       userId: query.userId,
@@ -135,44 +210,12 @@ class TdxFareService {
       transferSummary: 'transfer_direct',
       fares: fares,
       source: FareSource.live,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: table.fetchedAt,
+      updatedAt: DateTime.now(),
     );
   }
 
-  Future<FareBreakdown> _fetchHsrFare({
-    required Map<String, String> headers,
-    required String originId,
-    required String destId,
-  }) async {
-    final uri = Uri.parse('$_base/Rail/THSR/ODFare').replace(queryParameters: {
-      '\$format': 'JSON',
-      '\$filter':
-          "OriginStationID eq '$originId' and DestinationStationID eq '$destId'",
-    });
-
-    final resp = await _client.get(uri, headers: headers);
-    if (resp.statusCode != 200) {
-      throw Exception(
-          'THSR ODFare HTTP ${resp.statusCode} for $originId→$destId');
-    }
-
-    final list = _asJsonList(utf8.decode(resp.bodyBytes), context: 'THSR ODFare');
-    if (list.isEmpty) {
-      throw Exception('THSR ODFare: no data for $originId→$destId');
-    }
-
-    final first = list.first;
-    if (first is! Map<String, dynamic>) {
-      throw Exception(
-          'THSR ODFare: unexpected row shape for $originId→$destId');
-    }
-    final rawFares = first['Fares'];
-    if (rawFares is! List) {
-      throw Exception('THSR ODFare: missing Fares for $originId→$destId');
-    }
-    final fares = rawFares.whereType<Map<String, dynamic>>().toList();
-
+  FareBreakdown _hsrFare(List<Map<String, dynamic>> fares) {
     // Standard adult seat: TicketType=1 (full price), FareClass=1 (standard),
     // CabinClass=1 (standard car).
     final adultEntry = fares.firstWhere(
@@ -208,15 +251,14 @@ class TdxFareService {
   }
 
   Future<int> _fetchHsrDuration({
-    required Map<String, String> headers,
     required String originId,
     required String destId,
   }) async {
-    await _ensureTimetable(headers);
+    final timetable = await _table(_hsrTimetable);
 
     int? minMinutes;
 
-    for (final entry in _timetable!) {
+    for (final entry in timetable.rows) {
       if (entry is! Map<String, dynamic>) continue;
       final tt = entry['GeneralTimetable'];
       if (tt is! Map<String, dynamic>) continue;
@@ -254,26 +296,6 @@ class TdxFareService {
     return minMinutes;
   }
 
-  Future<void> _ensureTimetable(Map<String, String> headers) async {
-    final cached = _timetableCachedAt;
-    if (_timetable != null &&
-        cached != null &&
-        DateTime.now().difference(cached) < _timetableTtl) {
-      return;
-    }
-
-    final uri = Uri.parse('$_base/Rail/THSR/GeneralTimetable')
-        .replace(queryParameters: {'\$format': 'JSON'});
-
-    final resp = await _client.get(uri, headers: headers);
-    if (resp.statusCode != 200) {
-      throw Exception('THSR GeneralTimetable HTTP ${resp.statusCode}');
-    }
-
-    _timetable = _asJsonList(utf8.decode(resp.bodyBytes), context: 'THSR GeneralTimetable');
-    _timetableCachedAt = DateTime.now();
-  }
-
   Duration? _parseHhmm(String? s) {
     if (s == null) return null;
     final parts = s.split(':');
@@ -292,22 +314,18 @@ class TdxFareService {
     required RouteQuery query,
     required int distanceKm,
   }) async {
-    final originId =
-        _requireStationId(traStationId, query.origin, mode: TransportMode.tra);
-    final destId = _requireStationId(traStationId, query.destination,
-        mode: TransportMode.tra);
+    final (originId, destId) =
+        _stationPair(traStationId, query, mode: TransportMode.tra);
 
-    final headers = await _authHeaders();
-
-    final fares = await _fetchTraFare(
-        headers: headers, originId: originId, destId: destId);
+    final table = await _table(_traFares, filter: _traFilter);
+    final fares = _traFare(
+        _faresFor(table, _traFares, originId: originId, destId: destId));
 
     // TRA timetables are too fragmented across train types to compute a reliable
     // minimum duration; use the same speed-based estimate as the mock path.
     final duration =
         _durationFallback(mode: TransportMode.tra, distanceKm: distanceKm);
 
-    final now = DateTime.now();
     return FareResult(
       id: 'api_tra_${originId}_$destId',
       userId: query.userId,
@@ -318,43 +336,22 @@ class TdxFareService {
       transferSummary: 'transfer_direct',
       fares: fares,
       source: FareSource.live,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: table.fetchedAt,
+      updatedAt: DateTime.now(),
     );
   }
 
-  Future<FareBreakdown> _fetchTraFare({
-    required Map<String, String> headers,
-    required String originId,
-    required String destId,
-  }) async {
-    final uri = Uri.parse('$_base/Rail/TRA/ODFare').replace(queryParameters: {
-      '\$format': 'JSON',
-      '\$filter':
-          "OriginStationID eq '$originId' and DestinationStationID eq '$destId'",
-    });
+  /// TRA has about 240 stations, so unlike HSR the table is limited to the ones
+  /// the app offers. Always the same text, so the proxy can cache it.
+  static final String _traFilter = () {
+    String anyOf(String field) => traStationId.values
+        .toSet()
+        .map((id) => "$field eq '$id'")
+        .join(' or ');
+    return '(${anyOf('OriginStationID')}) and (${anyOf('DestinationStationID')})';
+  }();
 
-    final resp = await _client.get(uri, headers: headers);
-    if (resp.statusCode != 200) {
-      throw Exception(
-          'TRA ODFare HTTP ${resp.statusCode} for $originId→$destId');
-    }
-
-    final list = _asJsonList(utf8.decode(resp.bodyBytes), context: 'TRA ODFare');
-    if (list.isEmpty) {
-      throw Exception('TRA ODFare: no data for $originId→$destId');
-    }
-
-    final first = list.first;
-    if (first is! Map<String, dynamic>) {
-      throw Exception('TRA ODFare: unexpected row shape for $originId→$destId');
-    }
-    final rawFares = first['Fares'];
-    if (rawFares is! List) {
-      throw Exception('TRA ODFare: missing Fares for $originId→$destId');
-    }
-    final fares = rawFares.whereType<Map<String, dynamic>>().toList();
-
+  FareBreakdown _traFare(List<Map<String, dynamic>> fares) {
     // TRA TicketType is a Chinese string. The API returns fares by train class
     // (Ziqiang 自強, Juguang 莒光, Fuhsing 復興, Puyama 普快) × passenger type
     // (成=adult, 孩=child, 愛孩=concession: seniors 65+ / disabled / children).
@@ -377,7 +374,7 @@ class TdxFareService {
 
     if (adult == null || adult <= 0) {
       throw Exception(
-          'TRA ODFare: adult Ziqiang fare (成自) not found for $originId→$destId');
+          'TRA ODFare: adult Ziqiang fare (成自) not found');
     }
     final adultFare = adult;
     final childFare =
@@ -427,4 +424,12 @@ class TdxFareService {
   int _durationFallback(
           {required TransportMode mode, required int distanceKm}) =>
       estimateTravelMinutes(mode: mode, distanceKm: distanceKm);
+}
+
+/// One downloaded TDX table and when it was downloaded.
+class _TdxTable {
+  const _TdxTable(this.rows, this.fetchedAt);
+
+  final List<dynamic> rows;
+  final DateTime fetchedAt;
 }

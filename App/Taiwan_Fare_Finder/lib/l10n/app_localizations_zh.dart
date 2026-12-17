@@ -275,7 +275,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String routeNotServedBody(Object mode) {
-    return '$mode在出發地或目的地沒有車站，請改選其他交通方式。';
+    return '$mode沒有往返這兩個地點的班次，請改選其他交通方式。';
   }
 
   @override
@@ -302,7 +302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorTitle => '無法取得票價';
 
   @override
-  String get errorSearchFailed => '請檢查網路連線後再試一次。';
+  String get errorSearchFailed => '請檢查網路連線，或稍後再試一次。';
 
   @override
   String get retry => '重試';
@@ -422,7 +422,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privacyPolicyTitle => '隱私權政策';
 
   @override
-  String get privacyLastUpdated => '最後更新：2026年10月15日';
+  String get privacyLastUpdated => '最後更新：2026年12月17日';
 
   @override
   String get privacyPolicyIntro =>
@@ -440,7 +440,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privacySection2Body =>
-      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，高鐵與台鐵查詢的起訖站代碼會傳送至我們的小型中繼伺服器（架設於 Cloudflare 的代理），再由其轉送至交通部 TDX 運輸資料流通服務平台以取得真實票價。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會將票價資料暫存數小時以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
+      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，本應用程式會從我們的小型中繼伺服器（架設於 Cloudflare 的代理）下載整份高鐵與台鐵票價表，再於您的裝置上查詢您的路線，因此您的出發地與目的地不會離開裝置。中繼伺服器的票價表取自交通部 TDX 運輸資料流通服務平台。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會暫存票價資料以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
 
   @override
   String get privacySection3Title => '使用分析';
@@ -747,7 +747,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String routeNotServedBody(Object mode) {
-    return '$mode在出發地或目的地沒有車站，請改選其他交通方式。';
+    return '$mode沒有往返這兩個地點的班次，請改選其他交通方式。';
   }
 
   @override
@@ -774,7 +774,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get errorTitle => '無法取得票價';
 
   @override
-  String get errorSearchFailed => '請檢查網路連線後再試一次。';
+  String get errorSearchFailed => '請檢查網路連線，或稍後再試一次。';
 
   @override
   String get retry => '重試';
@@ -894,7 +894,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get privacyPolicyTitle => '隱私權政策';
 
   @override
-  String get privacyLastUpdated => '最後更新：2026年10月15日';
+  String get privacyLastUpdated => '最後更新：2026年12月17日';
 
   @override
   String get privacyPolicyIntro =>
@@ -912,7 +912,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get privacySection2Body =>
-      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，高鐵與台鐵查詢的起訖站代碼會傳送至我們的小型中繼伺服器（架設於 Cloudflare 的代理），再由其轉送至交通部 TDX 運輸資料流通服務平台以取得真實票價。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會將票價資料暫存數小時以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
+      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，本應用程式會從我們的小型中繼伺服器（架設於 Cloudflare 的代理）下載整份高鐵與台鐵票價表，再於您的裝置上查詢您的路線，因此您的出發地與目的地不會離開裝置。中繼伺服器的票價表取自交通部 TDX 運輸資料流通服務平台。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會暫存票價資料以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
 
   @override
   String get privacySection3Title => '使用分析';

@@ -632,7 +632,7 @@ abstract class AppLocalizations {
   /// No description provided for @routeNotServedBody.
   ///
   /// In en, this message translates to:
-  /// **'{mode} has no station at your origin or destination. Try another mode.'**
+  /// **'{mode} doesn\'t run between these two places. Try another mode.'**
   String routeNotServedBody(Object mode);
 
   /// No description provided for @routeNotServedList.
@@ -680,7 +680,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorSearchFailed.
   ///
   /// In en, this message translates to:
-  /// **'Check your internet connection and try again.'**
+  /// **'Check your internet connection, or try again in a minute.'**
   String get errorSearchFailed;
 
   /// No description provided for @retry.
@@ -902,7 +902,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyLastUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Last updated: October 15, 2026'**
+  /// **'Last updated: December 17, 2026'**
   String get privacyLastUpdated;
 
   /// No description provided for @privacyPolicyIntro.
@@ -932,7 +932,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacySection2Body.
   ///
   /// In en, this message translates to:
-  /// **'In Mock mode, nothing you search leaves your device. In API mode, the App sends the origin and destination station codes of HSR and TRA searches to our small relay server, a proxy hosted on Cloudflare. The relay passes them to Taiwan\'s official TDX open-data platform to get real fares. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data for a few hours to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.'**
+  /// **'In Mock mode, nothing you search leaves your device. In API mode, the App downloads the full HSR and TRA fare tables from our small relay server, a proxy hosted on Cloudflare, and looks up your route on your device. So your origin and destination never leave it. The relay gets the tables from Taiwan\'s official TDX open-data platform. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.'**
   String get privacySection2Body;
 
   /// No description provided for @privacySection3Title.

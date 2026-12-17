@@ -13,14 +13,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import httpx
 from fastapi import Header, HTTPException
 from supabase import Client, create_client
+from supabase_auth.errors import AuthApiError, AuthRetryableError
 
 from .config import settings
 from .services.db_utils import fetch_one
 
 
 SESSION_EXPIRED = "Your session has expired. Log in again."
+LOGIN_CHECK_DOWN = "We couldn't check your login just now. Try again in a moment."
 
 
 @dataclass
@@ -42,14 +45,19 @@ def get_scoped_client(token: str) -> Client:
 
 # A plain `def` so FastAPI runs it in the thread pool: both Supabase calls
 # below block, and every authenticated request goes through here.
-def get_current_user(authorization: str = Header(...)) -> CurrentUser:
+def get_current_user(authorization: str = Header(default="")) -> CurrentUser:
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="You need to log in first.")
     token = authorization.removeprefix("Bearer ").strip()
 
     try:
         auth_response = _anon_client().auth.get_user(token)
-    except Exception as exc:  # expired/invalid token, network error talking to Supabase Auth
+    except Exception as exc:
+        # Logging in again doesn't help when Supabase Auth itself is down.
+        if isinstance(exc, (httpx.HTTPError, AuthRetryableError)) or (
+            isinstance(exc, AuthApiError) and exc.status >= 500
+        ):
+            raise HTTPException(status_code=503, detail=LOGIN_CHECK_DOWN) from exc
         raise HTTPException(status_code=401, detail=SESSION_EXPIRED) from exc
     if auth_response is None or auth_response.user is None:
         raise HTTPException(status_code=401, detail=SESSION_EXPIRED)

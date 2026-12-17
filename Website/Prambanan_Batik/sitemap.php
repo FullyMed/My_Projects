@@ -1,17 +1,22 @@
 <?php
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/functions.php';
 $pdo = require __DIR__ . '/db_connect.php';
 
+// With the database down the product list is missing, so answer 503: search engines then keep
+// the sitemap they have. The XML stays valid either way.
 $products = [];
-if ($pdo !== null) {
+if ($pdo === null) {
+    send_unavailable_status();
+} else {
     try {
         $stmt = $pdo->prepare('SELECT id, updated_at FROM products ORDER BY updated_at DESC, id ASC');
         $stmt->execute();
         $products = $stmt->fetchAll();
     } catch (Exception $e) {
-        // Still serve a valid sitemap of the static pages rather than broken XML.
         error_log('Sitemap product query failed: ' . $e->getMessage());
+        send_unavailable_status();
     }
 }
 

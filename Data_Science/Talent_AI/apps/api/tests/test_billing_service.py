@@ -35,6 +35,32 @@ def _configured():
     )
 
 
+def _subscriptions(*statuses):
+    """What Stripe lists for the tenant's customer."""
+    found = MagicMock(data=[MagicMock(status=status) for status in statuses])
+    return patch.object(bs.stripe.Subscription, "list", return_value=found)
+
+
+@pytest.mark.parametrize("status", ["active", "trialing", "past_due", "unpaid", "paused"])
+def test_checkout_never_starts_a_second_subscription(status):
+    # A failed renewal puts the tenant back on Trial, so the page offers
+    # "Upgrade" while the old subscription still exists. Checkout would then
+    # bill them twice; the billing portal lets them fix the one they have.
+    client = MagicMock()
+    client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
+        {"stripe_customer_id": "cus_existing"}
+    )
+    portal = MagicMock(url="https://billing.stripe.com/session/abc")
+    with _configured(), _subscriptions("canceled", status), patch.object(
+        bs.stripe.checkout.Session, "create"
+    ) as checkout, patch.object(bs.stripe.billing_portal.Session, "create", return_value=portal):
+        url = bs.create_checkout_session(
+            client=client, user=USER, success_url="https://x/success", cancel_url="https://x/cancel"
+        )
+    assert url == portal.url
+    checkout.assert_not_called()
+
+
 def test_create_checkout_session_reuses_existing_customer():
     client = MagicMock()
     client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
@@ -42,7 +68,9 @@ def test_create_checkout_session_reuses_existing_customer():
     )
     fake_session = MagicMock(url="https://checkout.stripe.com/session/abc")
 
-    with _configured(), patch.object(bs.stripe.checkout.Session, "create", return_value=fake_session) as create:
+    with _configured(), _subscriptions("canceled"), patch.object(
+        bs.stripe.checkout.Session, "create", return_value=fake_session
+    ) as create:
         url = bs.create_checkout_session(
             client=client, user=USER, success_url="https://x/success", cancel_url="https://x/cancel"
         )
@@ -169,6 +197,30 @@ def test_subscription_deleted_sets_plan_trial_falling_back_to_customer_lookup():
 
     assert admin.table.return_value.update.call_args.args[0] == {"plan": "trial"}
     admin.table.return_value.update.return_value.eq.assert_called_with("id", "tenant-9")
+
+
+@pytest.mark.parametrize(
+    "event_type, obj, status_now, plan",
+    [
+        # Retried after the customer had already cancelled.
+        ("checkout.session.completed", {"subscription": "sub_1"}, "canceled", "trial"),
+        # An old "active" update arriving after the cancellation.
+        ("customer.subscription.updated", {"id": "sub_1", "status": "active"}, "canceled", "trial"),
+        # An old "past_due" update arriving after the payment went through.
+        ("customer.subscription.updated", {"id": "sub_1", "status": "past_due"}, "active", "pro"),
+    ],
+)
+def test_late_events_use_the_subscription_as_it_is_now(event_type, obj, status_now, plan):
+    # Stripe doesn't promise order and retries failed deliveries for days, so
+    # an event's own status can be out of date by the time it arrives.
+    admin = MagicMock()
+    event = _fake_event(event_type, {"customer": "cus_1", "metadata": {"tenant_id": "tenant-1"}, **obj})
+    with _configured(), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
+        bs.stripe.Webhook, "construct_event", return_value=event
+    ), patch.object(bs.stripe.Subscription, "retrieve", return_value=MagicMock(status=status_now)) as retrieve:
+        bs.handle_stripe_event(payload=b"{}", sig_header="sig")
+    retrieve.assert_called_once_with("sub_1")
+    assert admin.table.return_value.update.call_args.args[0]["plan"] == plan
 
 
 def test_unrecognized_event_type_is_ignored_without_error():

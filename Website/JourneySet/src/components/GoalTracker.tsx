@@ -6,6 +6,8 @@ import { useCompactMode } from '../hooks/useCompactMode';
 import { getGoals, createGoal, updateGoal, deleteGoal } from '../api/goalsApi';
 import ErrorBanner from './ErrorBanner';
 import ConfirmDialog from './ConfirmDialog';
+import OfflineNotice from './OfflineNotice';
+import { useReload } from '../hooks/useReload';
 import { SAVE_ERROR } from '../constants/messages';
 
 const GoalTracker: React.FC = () => {
@@ -26,6 +28,8 @@ const GoalTracker: React.FC = () => {
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null);
+  const [fromCache, setFromCache] = useState(false);
+  const { reloadKey, reload } = useReload();
   const { user } = useAuth();
   const userId = user?.id;
 
@@ -43,15 +47,16 @@ const GoalTracker: React.FC = () => {
     if (!userId) return;
     let cancelled = false;
     setGoalsLoading(true);
-    getGoals(userId).then(userGoals => {
+    getGoals(userId).then(loaded => {
       if (cancelled) return;
-      setGoals(userGoals);
+      setGoals(loaded.items);
+      setFromCache(loaded.fromCache);
       setGoalsLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   const parsedTarget = Number(newGoal.target);
   const targetValid = newGoal.target.trim() !== '' && Number.isFinite(parsedTarget) && parsedTarget > 0;
@@ -104,7 +109,8 @@ const GoalTracker: React.FC = () => {
   const updateGoalProgress = (goal: Goal, increment: number) => {
     let newCurrentValue = goal.currentValue + increment;
     if (!goal.allowExceedTarget) {
-      newCurrentValue = Math.max(0, Math.min(newCurrentValue, goal.targetValue));
+      // A goal switched back to "stops at target" can already be past it; -1 should still take off only 1.
+      newCurrentValue = Math.max(0, Math.min(newCurrentValue, Math.max(goal.targetValue, goal.currentValue)));
     } else {
       newCurrentValue = Math.max(0, newCurrentValue);
     }
@@ -177,6 +183,7 @@ const GoalTracker: React.FC = () => {
       )}
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {fromCache && <OfflineNotice what="goals" empty={goals.length === 0} onRetry={reload} />}
 
       {/* Add Goal Form */}
       <div className={`bg-white dark:bg-slate-900 rounded-2xl shadow-card border border-slate-200 dark:border-slate-800 ${isCompact ? 'p-4' : 'p-5'}`}>
@@ -187,6 +194,7 @@ const GoalTracker: React.FC = () => {
             value={newGoal.title}
             onChange={e => setNewGoal({ ...newGoal, title: e.target.value })}
             placeholder="Goal (e.g. Run, Read books)"
+            aria-label="Goal"
             className={inputClass}
           />
           <input
@@ -194,6 +202,7 @@ const GoalTracker: React.FC = () => {
             value={newGoal.description}
             onChange={e => setNewGoal({ ...newGoal, description: e.target.value })}
             placeholder="Description (optional)"
+            aria-label="Description (optional)"
             className={inputClass}
           />
           <div className="flex gap-2">
@@ -202,6 +211,7 @@ const GoalTracker: React.FC = () => {
               value={newGoal.target}
               onChange={e => setNewGoal({ ...newGoal, target: e.target.value })}
               placeholder="Target"
+              aria-label="Target"
               min="0"
               step="any"
               aria-invalid={newGoal.target !== '' && !targetValid}
@@ -210,6 +220,7 @@ const GoalTracker: React.FC = () => {
             <select
               value={newGoal.unit}
               onChange={e => setNewGoal({ ...newGoal, unit: e.target.value })}
+              aria-label="Unit"
               className="px-3 py-2.5 text-base sm:text-sm border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-800 text-slate-900 dark:text-white transition-colors"
             >
               {units.map(unit => (
@@ -400,7 +411,7 @@ const GoalTracker: React.FC = () => {
             );
           })}
         </div>
-      ) : (
+      ) : fromCache ? null : (
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-16 shadow-card border border-slate-200 dark:border-slate-800 text-center">
           <div className="w-14 h-14 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <TrendingUp className="h-7 w-7 text-slate-400" />

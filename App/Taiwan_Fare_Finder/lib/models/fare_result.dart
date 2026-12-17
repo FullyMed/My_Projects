@@ -42,6 +42,14 @@ class FareResult {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// When the fare was fetched or made up. Not [updatedAt]: that moves every
+  /// time a saved result is opened, to keep recently used routes in the cache.
+  DateTime get fetchedAt => createdAt;
+
+  /// True for made-up numbers. Saved results lose their original [source], but
+  /// mock ones keep their `mock_` id (see `FareService._stableIdForMock`).
+  bool get isMock => source == FareSource.mock || id.startsWith('mock_');
+
   /// Compatibility accessor for the spec wording “durationMin”.
   int get durationMin => durationMinutes;
 

@@ -29,8 +29,45 @@ function uniqueProductSlug($pdo, $base) {
     }
 }
 
+/**
+ * Open an uploaded CSV as clean UTF-8 text and return [handle, delimiter]. Excel's plain "CSV"
+ * format isn't UTF-8 (accents would be refused or garbled), and on a computer set to Indonesian
+ * it separates columns with semicolons.
+ */
+function openCsv($path) {
+    $text = file_get_contents($path);
+    if ($text === false) {
+        return [false, ','];
+    }
+    if (strncmp($text, "\xFF\xFE", 2) === 0 || strncmp($text, "\xFE\xFF", 2) === 0) {
+        $text = mb_convert_encoding($text, 'UTF-8', 'UTF-16'); // "Unicode Text"; the BOM says which order
+    } elseif (!mb_check_encoding($text, 'UTF-8')) {
+        $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
+    }
+    $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
+
+    // The header row decides the separator: whichever one it uses most.
+    $headerRow = strtok(ltrim($text), "\r\n") ?: '';
+    $delimiter = ',';
+    foreach ([';', "\t"] as $candidate) {
+        if (substr_count($headerRow, $candidate) > substr_count($headerRow, $delimiter)) {
+            $delimiter = $candidate;
+        }
+    }
+
+    $handle = fopen('php://temp', 'r+');
+    if ($handle) {
+        fwrite($handle, $text);
+        rewind($handle);
+    }
+    return [$handle, $delimiter];
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+    if (!$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        // Over post_max_size, PHP drops the whole form, the CSRF token included.
+        $error = 'That file is bigger than the server allows.';
+    } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $error = 'Your session expired. Reload the page and try again.';
     } else {
     $action = $_POST['action'] ?? '';
@@ -50,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Upload a .csv file.';
         }
 
-        $handle = $error ? false : fopen($file['tmp_name'], 'r');
+        list($handle, $delimiter) = $error ? [false, ','] : openCsv($file['tmp_name']);
         if (!$error && !$handle) {
             $error = 'We couldn\'t read that file. Try uploading it again.';
         }
@@ -72,7 +109,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $rowNum = 0;
 
             // Length 0 = no line-length limit, so long descriptions aren't split into bogus rows.
-            while (($row = fgetcsv($handle, 0, ',')) !== false) {
+            // Escape '' = plain CSV quoting; PHP's default backslash escape makes a cell that ends
+            // in \ swallow the rows after it.
+            while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
                 $rowNum++;
 
                 // fgetcsv() returns [null] for a blank line.
@@ -81,8 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($headers === null) {
-                    // Strip a UTF-8 BOM (Excel's "CSV UTF-8" adds one) and match headers case-insensitively.
-                    $row[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$row[0]);
+                    // Match headers case-insensitively.
                     $headers = array_map(function ($h) {
                         return strtolower(trim((string)$h));
                     }, $row);
@@ -99,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if (count($row) !== count($headers)) {
                     $report['failed']++;
-                    $report['errors'][] = "Row $rowNum has " . count($row) . ' columns, but the header row has ' . count($headers) . '. Check for a comma that isn\'t inside double quotes.';
+                    $report['errors'][] = "Row $rowNum has " . count($row) . ' columns, but the header row has ' . count($headers) . '. Check for a ' . ([';' => 'semicolon', "\t" => 'tab'][$delimiter] ?? 'comma') . ' that isn\'t inside double quotes.';
                     continue;
                 }
 
@@ -133,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // Reject Indonesian thousands separators ("350.000" would otherwise import as Rp 350).
-                if (!is_numeric($price) || (float)$price < 0 || (float)$price > 99999999.99 || preg_match('/^\d{1,3}(\.\d{3})+$/', $price)) {
+                if (!is_valid_price($price)) {
                     $report['failed']++;
                     $report['errors'][] = "Row $rowNum (SKU $sku): the price \"$price\" isn't a plain number. Write it as digits only, like 350000.";
                     continue;
@@ -152,8 +190,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                if ($imageUrl !== '' && (!preg_match('/^https?:\/\//i', $imageUrl) || strlen($imageUrl) > 500)) {
-                    $report['errors'][] = "Row $rowNum (SKU $sku): we skipped the image_url because it doesn't start with http:// or https://, or it's longer than 500 characters.";
+                if ($imageUrl !== '' && !is_valid_image_url($imageUrl)) {
+                    $report['errors'][] = "Row $rowNum (SKU $sku): we skipped the image_url because it doesn't start with https://, or it's longer than 500 characters.";
                     $imageUrl = '';
                 }
 
@@ -389,7 +427,7 @@ $categories = $stmt->fetchAll();
                                 <tr>
                                     <td><strong>image_url</strong> <span class="optional">(optional)</span></td>
                                     <td>String</td>
-                                    <td>Product image URL</td>
+                                    <td>Product image URL. It must start with https://</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -399,7 +437,7 @@ $categories = $stmt->fetchAll();
 PRMB-101,Sogan Parang Batik Tulis,650000,"Hand-drawn parang motif, natural sogan dye",1,https://example.com/parang.jpg
 PRMB-102,Kawung Batik Shirt,275000,Cotton shirt with kawung motif,2,https://example.com/kawung.jpg
 PRMB-103,Indigo Batik Table Runner,150000,,8,</pre>
-                        <p class="muted" style="margin-top: 0.75rem;">If a row's SKU already exists, we update that product's name and price, plus its description and category when those cells aren't empty. Put double quotes around any value that contains a comma. Excel's "CSV UTF-8" format works as it is.</p>
+                        <p class="muted" style="margin-top: 0.75rem;">If a row's SKU already exists, we update that product's name and price, plus its description and category when those cells aren't empty. Put double quotes around any value that contains a comma. Files saved from Excel work as they are, including ones that separate columns with semicolons.</p>
                     </div>
 
                     <form method="POST" enctype="multipart/form-data">

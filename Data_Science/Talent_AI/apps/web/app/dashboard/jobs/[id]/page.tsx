@@ -26,17 +26,20 @@ type SkillGap = { skill: string; missing_fraction: number };
 type Method = "semantic" | "tfidf" | "compare";
 
 /** Skills that match the job's required skills are highlighted. The color
- * isn't the only signal: screen readers hear "matches the job" too. */
+ * isn't the only signal: screen readers hear "matches the job" too. They come
+ * first, because only eight fit. */
 function SkillBadges({ skills, required }: { skills: string[]; required: string[] }) {
   const req = new Set(required);
+  const ordered = [...skills.filter((s) => req.has(s)), ...skills.filter((s) => !req.has(s))];
   return (
     <div className="flex flex-wrap gap-1 pt-0.5">
-      {skills.slice(0, 8).map((skill) => (
+      {ordered.slice(0, 8).map((skill) => (
         <Badge key={skill} tone={req.has(skill) ? "accent" : "default"}>
           {skill}
           {req.has(skill) && <span className="sr-only"> (matches the job)</span>}
         </Badge>
       ))}
+      {ordered.length > 8 && <span className="px-1 text-xs text-muted">+{ordered.length - 8} more</span>}
     </div>
   );
 }
@@ -165,6 +168,10 @@ export default function JobDetailPage() {
   }
 
   const displayed = method === "tfidf" ? tfidfResults : results;
+  const nothingRanked =
+    method === "compare"
+      ? results?.length === 0 && tfidfResults?.length === 0
+      : displayed?.length === 0;
   const showSkillGap =
     method === "semantic" &&
     job.required_skills.length > 0 &&
@@ -261,7 +268,7 @@ export default function JobDetailPage() {
         </div>
       )}
 
-      {method === "compare" && results && tfidfResults && (
+      {method === "compare" && results && tfidfResults && !nothingRanked && (
         <div className="grid gap-4 md:grid-cols-2">
           {[
             { label: "Semantic", rows: results },
@@ -291,10 +298,14 @@ export default function JobDetailPage() {
         </div>
       )}
 
-      {method !== "compare" && displayed && displayed.length === 0 && (
+      {nothingRanked && (
         <EmptyState
-          title="No ranking yet"
-          description="Click Re-rank to score your candidates against this job."
+          title={method === "semantic" ? "No ranking yet" : "No candidates to rank yet"}
+          description={
+            method === "semantic"
+              ? "Upload some resumes on the Candidates page if you haven't yet, then click Re-rank."
+              : "Upload some resumes on the Candidates page first."
+          }
         />
       )}
 

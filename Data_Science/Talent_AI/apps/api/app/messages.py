@@ -8,4 +8,5 @@ raises them; these live here because several call sites share them.
 
 CANDIDATE_NOT_FOUND = "We couldn't find that candidate."
 JOB_NOT_FOUND = "We couldn't find that job."
+SERVER_ERROR = "Something went wrong on our side. Try again in a moment."
 BILLING_NOT_SET_UP = "Billing isn't set up yet. Try again later."

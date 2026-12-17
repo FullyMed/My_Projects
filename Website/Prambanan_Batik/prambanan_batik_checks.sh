@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prambanan Batik regression checks (74 checks). Lived outside the repo until 2026-12-07;
+# Prambanan Batik regression checks (90 checks). Lived outside the repo until 2026-12-07;
 # it now sits in the project folder (it holds no secrets: it reads them from .env).
 #
 # How to run (Git Bash):
@@ -7,7 +7,7 @@
 #   2. In two other terminals, from the project folder, start two PHP servers:
 #        BASE_URL=http://localhost:8092 /c/XAMPP/php/php.exe -d error_reporting=-1 -d display_errors=0 -d log_errors=1 -d error_log="$TMP/strict.log" -S localhost:8092
 #        BASE_URL=http://localhost:8093 DB_PORT=1 /c/XAMPP/php/php.exe -S localhost:8093     # DB-down server for preview mode
-#   3. bash prambanan_batik_checks.sh   (from the project folder)   → expect "RESULT: 74 passed, 0 failed"
+#   3. bash prambanan_batik_checks.sh   (from the project folder)   → expect "RESULT: 90 passed, 0 failed"
 #      Then check that $TMP/strict.log has no PHP warnings.
 # It reads the DB password and the local test admin from the project's .env, creates test
 # rows named TST-*, and deletes them again at the end. Some checks match exact page wording,
@@ -118,7 +118,7 @@ check "save button" $(has "$R" "Save product")
 
 T=$(tok "/admin/product_images.php?product_id=$PID")
 R=$(post "/admin/product_images.php?product_id=$PID" --data-urlencode "action=upload" --data-urlencode "image_url=ftp://x" --data-urlencode "csrf_token=$T")
-check "image url message" $(has "$R" "The image URL must start with http:// or https://.")
+check "image url message" $(has "$R" "The image URL must start with https://.")
 R=$(post "/admin/product_images.php?product_id=$PID" --data-urlencode "action=delete" --data-urlencode "id=1" --data-urlencode "csrf_token=$T")
 check "image not found message" $(has "$R" "We couldn&#039;t find that image.")
 R=$(get "$B/admin/product_images.php")
@@ -159,6 +159,42 @@ T=$(tok /admin/import_products.php)
 R=$(post /admin/import_products.php -F "action=import" -F "csrf_token=$T" -F "csv_file=@$S/b.csv;type=text/csv")
 check "import missing headers" $(has "$R" "The first row of the CSV is missing these columns: sku, name, price.")
 check "no em dash in admin pages" $(hasnt "$DSH$R" "—")
+
+echo "== 2026-12-17 fixes"
+check "DB down: home is 503" $(has "$(code $N/)" 503)
+check "DB down: sample product is 503" $(has "$(code "$N/product.php?id=4")" 503)
+check "DB down: other product is 503, not 404" $(has "$(code "$N/product.php?id=57")" 503)
+check "DB down: sitemap is 503" $(has "$(code $N/sitemap.php)" 503)
+check "DB down: terms still 200" $(has "$(code $N/terms.php)" 200)
+check "structured data on a product" $(has "$PR" '"@type":"Product"')
+check "no structured data on samples" $(hasnt "$(curl -s "$N/product.php?id=4")" "application/ld+json")
+SQL "INSERT INTO products (sku, slug, name, price_display, rating_count) VALUES ('TST-6','tst-6','Time Cloth',1000,2)"
+TID=$(SQL "SELECT id FROM products WHERE sku='TST-6'" | tr -d '\r')
+SQL "INSERT INTO reviews (product_id, rating, reviewer_name, created_at) VALUES ($TID, 5, 'TST time', NOW() - INTERVAL 2 HOUR)"
+R=$(get "$B/product.php?id=$TID")
+check "review age ignores the DB time zone" $(has "$R" "2 hours ago")
+check "note when there are more reviews" $(has "$R" "These are the newest 1 of 2 reviews.")
+T=$(tok /admin/product_edit.php)
+R=$(post /admin/product_edit.php --data-urlencode "action=create" --data-urlencode "name=Dots" --data-urlencode "sku=TST-7" --data-urlencode "category_id=1" --data-urlencode "price_display=350.000" --data-urlencode "csrf_token=$T")
+check "350.000 refused in the form" $(has "$R" "write 350000, not 350.000")
+printf 'sku;name;price;description\nTST-8;Caf\xe9 cloth;150000;"Soft; light"\nTST-9;Slash;1000;"Ends with \\"\nTST-10;After;1000;ok\n' > "$S/s.csv"
+R=$(post /admin/import_products.php -F "action=import" -F "csrf_token=$T" -F "csv_file=@$S/s.csv;type=text/csv")
+check "Excel CSV: semicolons, accents, backslash" $(has "$(SQL "SELECT GROUP_CONCAT(HEX(name) ORDER BY id) FROM products WHERE sku IN ('TST-8','TST-9','TST-10')")" "436166C3A920636C6F7468,536C617368,4166746572")
+R=$(post /admin/categories.php --data-urlencode "action=delete" --data-urlencode "id=99999" --data-urlencode "csrf_token=$T")
+check "missing category" $(has "$R" "find that category. It may already be deleted.")
+R=$(post /admin/reviews.php --data-urlencode "action=delete" --data-urlencode "id=99999" --data-urlencode "csrf_token=$T")
+check "missing review" $(has "$R" "find that review. It may already be deleted.")
+R=$(post /admin/categories.php --data-urlencode "action=create" --data-urlencode "name=Accessories" --data-urlencode "description=keep me" --data-urlencode "csrf_token=$T")
+check "failed category keeps the text" $(has "$R" "keep me</textarea>")
+R=$(post /admin/admins.php --data-urlencode "action=create" --data-urlencode "email=tst@example.com" --data-urlencode "password=oldpass123" --data-urlencode "confirm=oldpass123" --data-urlencode "csrf_token=$T")
+J2="$S/jar2.txt"; rm -f "$J2"
+T2=$(curl -s -b "$J2" -c "$J2" "$B/admin/login.php" | grep -o 'name="csrf_token" value="[a-f0-9]*"' | cut -d'"' -f4)
+curl -s -o /dev/null -b "$J2" -c "$J2" "$B/admin/login.php" --data-urlencode "email=tst@example.com" --data-urlencode "password=oldpass123" --data-urlencode "csrf_token=$T2"
+check "second admin signed in" $(has "$(curl -s -o /dev/null -w '%{http_code}' -b "$J2" "$B/admin/index.php")" 200)
+AID=$(SQL "SELECT id FROM admin_users WHERE email='tst@example.com'" | tr -d '\r')
+R=$(post /admin/admins.php --data-urlencode "action=change_password" --data-urlencode "id=$AID" --data-urlencode "new_password=newpass123" --data-urlencode "confirm_password=newpass123" --data-urlencode "csrf_token=$T")
+check "a password change signs out old sessions" $(has "$(curl -s -o /dev/null -w '%{http_code}' -b "$J2" "$B/admin/index.php")" 302)
+SQL "DELETE FROM admin_users WHERE email='tst@example.com'"
 
 echo "== Login lockout cleanup"
 SQL "INSERT INTO login_attempts (ip_address, attempted_at) VALUES ('203.0.113.9', DATE_SUB(NOW(), INTERVAL 2 DAY))"

@@ -1,6 +1,7 @@
 import { supabase } from '../utils/supabaseClient';
 import { Goal } from '../types';
 import { storage } from '../utils/storage';
+import { fetchAllRows, requireSession, type Loaded } from './fetchRows';
 import { recordSync } from './plannerApi';
 
 interface GoalRow {
@@ -29,22 +30,24 @@ const toGoal = (row: GoalRow): Goal => ({
   updatedAt: row.updated_at
 });
 
-export const getGoals = async (userId: string): Promise<Goal[]> => {
+export const getGoals = async (userId: string): Promise<Loaded<Goal>> => {
   try {
-    const { data, error } = await supabase
-      .from('goals')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: true });
+    const rows = await fetchAllRows<GoalRow>((from, to) =>
+      supabase
+        .from('goals')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
 
-    if (error) throw error;
-
-    const goals = (data || []).map(toGoal);
+    const goals = rows.map(toGoal);
     saveLocalCache(userId, goals);
-    return goals;
+    return { items: goals, fromCache: false };
   } catch (err) {
     console.error('Error fetching goals:', err);
-    return getLocalCache(userId);
+    return { items: getLocalCache(userId), fromCache: true };
   }
 };
 
@@ -109,6 +112,7 @@ export const updateGoal = async (userId: string, goalId: string, updates: Partia
 
 export const deleteGoal = async (userId: string, goalId: string): Promise<boolean> => {
   try {
+    await requireSession();
     const { error } = await supabase
       .from('goals')
       .delete()

@@ -14,6 +14,11 @@
  * );
  */
 
+// bcrypt only reads the first 72 bytes of a password, so a longer one would be
+// cut off without a word. New passwords are capped here (signup.php,
+// forgot_password.php); login.php still takes longer ones from older accounts.
+const MAX_PASSWORD_BYTES = 72;
+
 function secure_session_start(): bool {
     if (session_status() === PHP_SESSION_ACTIVE) {
         return true;
@@ -46,8 +51,9 @@ function csrf_token(): string {
     return $_SESSION['csrf_token'];
 }
 
-function verify_csrf_token(?string $submitted): bool {
-    if (empty($_SESSION['csrf_token']) || empty($submitted)) {
+// Anything that isn't a string (a crafted csrf_token[]=x) simply doesn't match.
+function verify_csrf_token($submitted): bool {
+    if (empty($_SESSION['csrf_token']) || !is_string($submitted) || $submitted === '') {
         return false;
     }
     return hash_equals($_SESSION['csrf_token'], $submitted);
@@ -57,16 +63,20 @@ function verify_csrf_token(?string $submitted): bool {
 // pre-decoded JSON body (pass the array you already json_decode'd — reading
 // php://input twice is not reliable across SAPIs).
 function get_submitted_csrf_token(array $jsonBody = []): ?string {
-    if (!empty($_SERVER['HTTP_X_CSRF_TOKEN'])) {
-        return $_SERVER['HTTP_X_CSRF_TOKEN'];
-    }
-    if (!empty($_POST['csrf_token'])) {
-        return $_POST['csrf_token'];
-    }
-    if (!empty($jsonBody['csrf_token'])) {
-        return $jsonBody['csrf_token'];
+    foreach ([$_SERVER['HTTP_X_CSRF_TOKEN'] ?? null, $_POST['csrf_token'] ?? null, $jsonBody['csrf_token'] ?? null] as $token) {
+        if (is_string($token) && $token !== '') {
+            return $token;
+        }
     }
     return null;
+}
+
+// Reads a text field from $_POST or a decoded JSON body. A missing field, or one
+// sent as an array (email[]=x), counts as empty, so the endpoint answers with its
+// normal "please fill in" message instead of crashing in trim().
+function text_field(array $source, string $key): string {
+    $value = $source[$key] ?? '';
+    return is_string($value) ? $value : '';
 }
 
 // Whether this session's login still counts. A password reset bumps
@@ -133,6 +143,19 @@ function record_attempt(mysqli $conn, string $action, string $identifier): void 
         }
     } catch (mysqli_sql_exception $e) {
         error_log("record_attempt: " . $e->getMessage());
+    }
+}
+
+// Forgets earlier attempts, e.g. failed logins once the password is right or has
+// been reset, so they don't lock the account's owner out.
+function clear_attempts(mysqli $conn, string $action, string $identifier): void {
+    try {
+        $stmt = $conn->prepare("DELETE FROM rate_limits WHERE action = ? AND identifier = ?");
+        $stmt->bind_param("ss", $action, $identifier);
+        $stmt->execute();
+        $stmt->close();
+    } catch (mysqli_sql_exception $e) {
+        error_log("clear_attempts: " . $e->getMessage());
     }
 }
 

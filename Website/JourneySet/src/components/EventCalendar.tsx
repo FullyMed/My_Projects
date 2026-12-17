@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useModalFocus } from '../hooks/useModalFocus';
 import ErrorBanner from './ErrorBanner';
 import ConfirmDialog from './ConfirmDialog';
+import OfflineNotice from './OfflineNotice';
+import { useReload } from '../hooks/useReload';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 import { SAVE_ERROR } from '../constants/messages';
 import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Calendar as CalendarIcon, Search, AlertCircle, X, Loader2 } from 'lucide-react';
 import { Event } from '../types';
@@ -47,6 +50,8 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
   const [modalError, setModalError] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [deletingEvent, setDeletingEvent] = useState<Event | null>(null);
+  const [fromCache, setFromCache] = useState(false);
+  const { reloadKey, reload } = useReload();
   const { user } = useAuth();
   const userId = user?.id;
   const { isCompact } = useCompactMode();
@@ -57,20 +62,22 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
     setModalError('');
   };
   const { modalRef } = useModalFocus(showEventModal, closeModal);
+  const backdrop = useBackdropClose(closeModal);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     setEventsLoading(true);
-    getEvents(userId).then(userEvents => {
+    getEvents(userId).then(loaded => {
       if (cancelled) return;
-      setEvents(userEvents);
+      setEvents(loaded.items);
+      setFromCache(loaded.fromCache);
       setEventsLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   useEffect(() => {
     onMonthChange?.(startOfMonth(currentDate));
@@ -230,6 +237,7 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
       </div>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
+      {fromCache && <OfflineNotice what="events" empty={events.length === 0} onRetry={reload} />}
 
       {/* The side panel sits below the grid until xl, so day cells stay wide enough to read */}
       <div className={`flex flex-col xl:flex-row ${isCompact ? 'gap-4' : 'gap-5'}`}>
@@ -424,7 +432,7 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
         <div
           className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe"
           role="presentation"
-          onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
+          {...backdrop}
         >
           <div
             ref={modalRef}

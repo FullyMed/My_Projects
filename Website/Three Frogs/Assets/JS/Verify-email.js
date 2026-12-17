@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (result.success) {
       show(`
-        <h3>Email verified!</h3>
+        <h2>Email verified!</h2>
         <p>Thanks! Your account is all set, and you can book a table now.</p>
         <p><a href="Booking.html" class="see-more-button">Book a table</a></p>
       `);

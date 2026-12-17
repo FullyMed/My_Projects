@@ -781,7 +781,7 @@ select {
   box-shadow: var(--shadow-md);
 }
 
-.booking-form h2 {
+.booking-form h1 {
   text-align: center;
   font-size: clamp(1.2rem, 3vw, 1.5rem);
   color: var(--color-primary);
@@ -850,14 +850,14 @@ select {
   border-color: #fecaca;
 }
 
-:is(#bookingResult, #signupResult, #loginResult, #forgotResult, #requestResult, #verifyResult):has(h3, .form-success) {
+:is(#bookingResult, #signupResult, #loginResult, #forgotResult, #requestResult, #verifyResult):has(h2, .form-success) {
   background: #f0fdf4;
   border-color: #bbf7d0;
   color: var(--color-success);
 }
 
 :is(#bookingResult, #signupResult, #loginResult, #forgotResult, #requestResult, #verifyResult) p { margin: 0.25rem 0; }
-:is(#bookingResult, #signupResult, #loginResult, #forgotResult, #requestResult, #verifyResult) h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+:is(#bookingResult, #signupResult, #loginResult, #forgotResult, #requestResult, #verifyResult) h2 { margin: 0 0 0.4rem; font-size: 1rem; }
 
 .form-error { color: var(--color-destructive-text); }
 .form-success { color: var(--color-success); }
@@ -936,7 +936,7 @@ select {
   text-align: left;
 }
 
-.notice-box h3 {
+.notice-box h2 {
   margin: 0 0 0.35rem;
   font-size: 1rem;
   color: var(--color-primary);
@@ -1063,7 +1063,7 @@ select {
   box-shadow: var(--shadow-md);
 }
 
-.login-container h2 {
+.login-container h1 {
   text-align: center;
   font-size: clamp(1.2rem, 3vw, 1.5rem);
   color: var(--color-primary);
@@ -1161,7 +1161,13 @@ select {
   text-align: center;
 }
 
-.dashboard-container h2 {
+/* "Pick an avatar" and "Change avatar" */
+.avatar-heading {
+  margin-bottom: 1em;
+  font-size: 1.17em;
+}
+
+.dashboard-container > :is(h1, h2) {
   color: var(--color-primary);
   margin-bottom: 1rem;
   font-size: clamp(1.1rem, 2.5vw, 1.4rem);
@@ -1344,7 +1350,7 @@ input[type="radio"]:focus-visible + .avatar-option {
   animation: popIn 200ms var(--ease-out);
 }
 
-.popup-content h3 {
+.popup-content h2 {
   color: var(--color-primary);
   margin: 0 0 0.65rem;
   font-size: 1.1rem;
@@ -1365,6 +1371,13 @@ input[type="radio"]:focus-visible + .avatar-option {
 }
 
 .popup-buttons button { min-width: 100px; }
+
+.popup-content .popup-leave { margin: 0.5rem 0 0; }
+.popup-leave a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 
 .popup-btn {
   display: inline-flex;
@@ -1442,6 +1455,8 @@ input[type="radio"]:focus-visible + .avatar-option {
   line-height: 1.8;
   max-width: 70ch;  /* comfortable reading line on the legal pages */
 }
+/* Long email addresses wrap on narrow phones instead of being cut off */
+.about-section a { overflow-wrap: anywhere; }
 .about-section li { max-width: 70ch; }
 
 .about-section ul {
@@ -1595,15 +1610,20 @@ input[type="radio"]:focus-visible + .avatar-option {
 }
 
 @media (hover: hover) {
-  .alphabet-nav a:hover {
+  .alphabet-nav a[href]:hover {
     background: var(--color-accent);
-    color: white;
   }
 }
 
-.alphabet-nav a:active {
+.alphabet-nav a[href]:active {
   background: var(--color-accent);
-  color: white;
+}
+
+/* No games under this letter right now (Boardgame.js removes the href) */
+.alphabet-nav a:not([href]) {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  opacity: 0.45;
 }
 
 /* ----------------------------------------------------------------

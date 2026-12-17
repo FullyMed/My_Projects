@@ -1,11 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { apiFetch, errorMessage, toApiError } from "@/lib/api";
-import { createClient } from "@/lib/supabase/client";
+import { apiFetch, errorMessage } from "@/lib/api";
 import { Badge, Button, Card, EmptyState, ErrorText, Field, Input, Spinner } from "@/components/ui";
 
 const PAGE_SIZE = 20;
+
+const MB = 1024 * 1024;
+const MAX_FILE_BYTES = 10 * MB; // the API's own limit (routers/candidates.py)
+// Cloud Run refuses a request over 32 MB, or one that runs past 300 seconds,
+// and the browser can only report that as "couldn't reach the server". So a
+// big pick goes up in several requests.
+const MAX_BATCH_BYTES = 25 * MB;
+const MAX_BATCH_FILES = 10;
+const TOO_BIG = "That file is over the 10 MB limit.";
 
 type Candidate = {
   id: string;
@@ -19,10 +27,27 @@ type Candidate = {
 
 type BulkResult = { filename: string; status: "ok" | "error"; detail?: string };
 
+function toBatches(files: File[]): File[][] {
+  const batches: File[][] = [];
+  let bytes = 0;
+  for (const file of files) {
+    const current = batches.at(-1);
+    if (!current || current.length === MAX_BATCH_FILES || bytes + file.size > MAX_BATCH_BYTES) {
+      batches.push([file]);
+      bytes = file.size;
+    } else {
+      current.push(file);
+      bytes += file.size;
+    }
+  }
+  return batches;
+}
+
 export default function CandidatesPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [category, setCategory] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -45,9 +70,11 @@ export default function CandidatesPage() {
     setLoadingList(true);
     try {
       const data = await apiFetch<Candidate[]>(
-        `/candidates?limit=${PAGE_SIZE}&offset=${atOffset}`,
+        // One more than a page, to know whether there is a next page.
+        `/candidates?limit=${PAGE_SIZE + 1}&offset=${atOffset}`,
       );
-      setCandidates(data);
+      setCandidates(data.slice(0, PAGE_SIZE));
+      setHasMore(data.length > PAGE_SIZE);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -60,6 +87,36 @@ export default function CandidatesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offset]);
 
+  function uploadBody(field: "file" | "files", batch: File[]) {
+    const formData = new FormData();
+    for (const f of batch) formData.append(field, f);
+    if (category) formData.append("category", category);
+    return formData;
+  }
+
+  async function uploadMany() {
+    const results: BulkResult[] = files
+      .filter((f) => f.size > MAX_FILE_BYTES)
+      .map((f) => ({ filename: f.name, status: "error", detail: TOO_BIG }));
+
+    for (const batch of toBatches(files.filter((f) => f.size <= MAX_FILE_BYTES))) {
+      try {
+        results.push(
+          ...(await apiFetch<BulkResult[]>("/candidates/upload/bulk", {
+            method: "POST",
+            body: uploadBody("files", batch),
+          })),
+        );
+      } catch (err) {
+        // Earlier batches are saved already, so report this one and go on.
+        const detail = errorMessage(err);
+        results.push(...batch.map((f): BulkResult => ({ filename: f.name, status: "error", detail })));
+      }
+      setBulkResults([...results]);
+    }
+    setBulkResults(results);
+  }
+
   async function handleUpload(event: FormEvent) {
     event.preventDefault();
     if (files.length === 0) return;
@@ -68,28 +125,13 @@ export default function CandidatesPage() {
     setBulkResults(null);
 
     try {
-      const supabase = createClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      const single = files.length === 1;
-      const formData = new FormData();
-      for (const f of files) formData.append(single ? "file" : "files", f);
-      if (category) formData.append("category", category);
-
-      const path = single ? "/candidates/upload" : "/candidates/upload/bulk";
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session?.access_token}` },
-        body: formData,
-      });
-      if (!response.ok) {
-        throw await toApiError(response);
-      }
-
-      if (!single) {
-        setBulkResults((await response.json()) as BulkResult[]);
+      if (files.length > 1) {
+        await uploadMany();
+      } else if (files[0].size > MAX_FILE_BYTES) {
+        setError(TOO_BIG);
+        return;
+      } else {
+        await apiFetch("/candidates/upload", { method: "POST", body: uploadBody("file", files) });
       }
       setFiles([]);
       // Clear the native input too, or choosing the same file again fires no change event.
@@ -260,7 +302,7 @@ export default function CandidatesPage() {
             </table>
           </Card>
           {/* Only worth showing once there's more than one page. */}
-          {(offset > 0 || candidates.length === PAGE_SIZE) && (
+          {(offset > 0 || hasMore) && (
           <div className="flex items-center justify-between">
             <Button
               variant="secondary"
@@ -271,7 +313,7 @@ export default function CandidatesPage() {
             </Button>
             <Button
               variant="secondary"
-              disabled={candidates.length < PAGE_SIZE}
+              disabled={!hasMore}
               onClick={() => setOffset(offset + PAGE_SIZE)}
             >
               Next

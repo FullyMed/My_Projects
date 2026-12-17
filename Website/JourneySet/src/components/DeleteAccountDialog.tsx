@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useModalFocus } from '../hooks/useModalFocus';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 
 interface DeleteAccountDialogProps {
   onClose: () => void;
@@ -18,9 +19,11 @@ const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ onClose }) =>
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
-  const { modalRef } = useModalFocus(true, () => {
+  const closeUnlessBusy = () => {
     if (!deleting) onClose();
-  });
+  };
+  const { modalRef } = useModalFocus(true, closeUnlessBusy);
+  const backdrop = useBackdropClose(closeUnlessBusy);
 
   const email = user?.email ?? '';
   const matches = typed.trim().toLowerCase() === email.toLowerCase() && email !== '';
@@ -42,9 +45,7 @@ const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ onClose }) =>
     <div
       className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50"
       role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !deleting) onClose();
-      }}
+      {...backdrop}
     >
       <div
         ref={modalRef}

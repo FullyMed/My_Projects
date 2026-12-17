@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,8 +10,9 @@ import 'package:taiwan_fare_finder/models/transport_mode.dart';
 import 'package:taiwan_fare_finder/services/tdx_auth_service.dart';
 import 'package:taiwan_fare_finder/services/tdx_fare_service.dart';
 
-// Fixtures are real TDX responses captured through the proxy on 2026-10-01
-// (THSR Taipei→Zuoying, TRA Taipei→Kaohsiung, and three THSR timetable rows:
+// Fixtures are rows from real TDX responses captured through the proxy: the
+// fare tables on 2026-12-17 (a few station pairs, the tested one never first)
+// and, on 2026-10-01, three THSR timetable rows:
 // the fastest and slowest southbound Taipei→Zuoying trains plus one
 // northbound train that must be ignored).
 List<int> _fixture(String name) =>
@@ -37,10 +39,10 @@ MockClient _tdxMock(List<http.Request> seen) => MockClient((req) async {
       final path = req.url.path;
       final fixture = switch (path) {
         _ when path.endsWith('/Rail/THSR/ODFare') =>
-          'thsr_odfare_1000_1070.json',
+          'thsr_odfare_table.json',
         _ when path.endsWith('/Rail/THSR/GeneralTimetable') =>
           'thsr_timetable_sample.json',
-        _ when path.endsWith('/Rail/TRA/ODFare') => 'tra_odfare_1000_4400.json',
+        _ when path.endsWith('/Rail/TRA/ODFare') => 'tra_odfare_table.json',
         _ => null,
       };
       if (fixture == null) return http.Response('not found', 404);
@@ -110,32 +112,96 @@ void main() {
         expect(req.url.toString(), startsWith(_proxy));
         expect(req.headers.containsKey('Authorization'), isFalse);
       }
-      expect(seen.first.url.queryParameters[r'$filter'],
-          "OriginStationID eq '1000' and DestinationStationID eq '4400'");
     });
 
     test('New Taipei resolves to Banqiao for HSR and TRA', () async {
-      await service.fetch(
+      final hsr = await service.fetch(
           query: _query('New Taipei', 'Kaohsiung', TransportMode.hsr),
           mode: TransportMode.hsr,
           distanceKm: 335);
-      await service.fetch(
+      final tra = await service.fetch(
           query: _query('New Taipei', 'Kaohsiung', TransportMode.tra),
           mode: TransportMode.tra,
           distanceKm: 335);
+      expect(hsr.id, 'api_hsr_1010_1070');
+      expect(tra.id, 'api_tra_1020_4400');
+    });
 
-      final filters = seen
-          .map((r) => r.url.queryParameters[r'$filter'])
-          .whereType<String>()
-          .toList();
-      expect(
-          filters,
-          contains(
-              "OriginStationID eq '1010' and DestinationStationID eq '1070'"));
-      expect(
-          filters,
-          contains(
-              "OriginStationID eq '1020' and DestinationStationID eq '4400'"));
+    // TDX allows about 5 calls a minute per key, shared by every user, so the
+    // app downloads each table once and answers every route from it.
+    test('any number of routes needs one request per table', () async {
+      for (final origin in ['Taipei', 'New Taipei', 'Taipei']) {
+        for (final mode in [TransportMode.hsr, TransportMode.tra]) {
+          await service.fetch(
+              query: _query(origin, 'Kaohsiung', mode),
+              mode: mode,
+              distanceKm: 340);
+        }
+      }
+      expect(seen.map((r) => r.url.path.split('/v2/').last).toList()..sort(), [
+        'Rail/THSR/GeneralTimetable',
+        'Rail/THSR/ODFare',
+        'Rail/TRA/ODFare',
+      ]);
+    });
+
+    test('two searches at once share one download', () async {
+      await Future.wait([
+        for (var i = 0; i < 2; i++)
+          service.fetch(
+              query: _query('Taipei', 'Kaohsiung', TransportMode.tra),
+              mode: TransportMode.tra,
+              distanceKm: 340)
+      ]);
+      expect(seen, hasLength(1));
+    });
+
+    test('a failed download is not remembered', () async {
+      var calls = 0;
+      final flaky = TdxFareService(
+          authService: TdxAuthService(),
+          proxyBaseUrl: _proxy,
+          client: MockClient((_) async => ++calls == 1
+              ? http.Response('{"error":"tdx_error"}', 502)
+              : http.Response.bytes(_fixture('tra_odfare_table.json'), 200)));
+      Future<FareResult> run() => flaky.fetch(
+          query: _query('Taipei', 'Kaohsiung', TransportMode.tra),
+          mode: TransportMode.tra,
+          distanceKm: 340);
+      await expectLater(run(), throwsA(isA<Exception>()));
+      expect((await run()).fares.adult, 994);
+    });
+
+    test('New Taipei and Banqiao share a station: not served, no request',
+        () async {
+      for (final mode in [TransportMode.hsr, TransportMode.tra]) {
+        await expectLater(
+          service.fetch(
+              query: _query('New Taipei', 'Banqiao', mode),
+              mode: mode,
+              distanceKm: 3),
+          throwsA(isA<RouteNotServedException>()),
+        );
+      }
+      expect(seen, isEmpty);
+    });
+
+    test('a connection that never answers times out', () async {
+      final stuck = TdxFareService(
+          authService: TdxAuthService(),
+          proxyBaseUrl: _proxy,
+          requestTimeout: const Duration(milliseconds: 20),
+          client: MockClient((_) => Completer<http.Response>().future));
+      await expectLater(
+        stuck
+            .fetch(
+                query: _query('Taipei', 'Kaohsiung', TransportMode.tra),
+                mode: TransportMode.tra,
+                distanceKm: 340)
+            .timeout(const Duration(seconds: 2),
+                onTimeout: () => fail('still waiting')),
+        throwsA(isA<TimeoutException>()),
+      );
     });
 
     test('Keelung has no HSR: RouteNotServedException, no request sent',

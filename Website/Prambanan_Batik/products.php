@@ -17,6 +17,7 @@ try {
 
     if ($db === null) {
         $preview_mode = true;
+        send_unavailable_status();
     } else {
         $where = '1=1';
         $params = [];
@@ -58,6 +59,7 @@ try {
 } catch (Exception $e) {
     error_log('Failed to fetch products: ' . $e->getMessage());
     $preview_mode = true;
+    send_unavailable_status();
 }
 
 if ($preview_mode) {

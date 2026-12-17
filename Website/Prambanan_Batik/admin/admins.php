@@ -102,6 +102,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     // A fresh bcrypt hash always differs from the old one, so 0 rows means no such admin.
                     if ($stmt->rowCount() > 0) {
                         $message = 'Password changed.';
+                        if ($id === (int)$admin['id']) {
+                            // Keep this browser signed in; every other session of this account ends.
+                            $_SESSION['admin_password_mark'] = passwordMark($hash);
+                        }
                     } else {
                         $error = 'We couldn\'t find that admin account.';
                     }

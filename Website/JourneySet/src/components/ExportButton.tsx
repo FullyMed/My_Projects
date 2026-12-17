@@ -90,7 +90,7 @@ const ExportButton: React.FC<ExportButtonProps> = ({ onPrint, onDownloadText, la
               key={item.key}
               role="menuitem"
               onClick={() => {
-                setIsOpen(false);
+                close();
                 item.onSelect();
               }}
               className="w-full flex items-center gap-2.5 text-left px-3 min-h-[44px] text-sm text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:bg-slate-50 dark:focus-visible:bg-slate-700 transition-colors cursor-pointer"

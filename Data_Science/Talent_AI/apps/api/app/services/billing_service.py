@@ -39,6 +39,10 @@ PLAN_FOR_SUBSCRIPTION_STATUS = {
 }
 DEFAULT_PLAN = "trial"
 
+# A subscription in any of these still exists and can still charge the
+# customer, whatever plan we show them.
+OPEN_SUBSCRIPTION_STATUSES = {"active", "trialing", "past_due", "unpaid", "paused"}
+
 
 def _require_configured() -> None:
     if not (settings.stripe_secret_key and settings.stripe_price_id):
@@ -49,12 +53,21 @@ def _require_configured() -> None:
 def create_checkout_session(
     *, client: Client, user: CurrentUser, success_url: str, cancel_url: str
 ) -> str:
+    """The URL to send the user to: Stripe Checkout, or the billing portal if
+    they already have a subscription. A failed renewal puts a tenant back on
+    Trial, so the page offers "Upgrade" again while the old subscription is
+    still open, and a second checkout would bill them twice."""
     _require_configured()
 
     tenant_row = fetch_one(
         client.table("tenants").select("stripe_customer_id").eq("id", user.tenant_id)
     )
     customer_id = (tenant_row or {}).get("stripe_customer_id")
+
+    if customer_id:
+        subscriptions = stripe.Subscription.list(customer=customer_id, status="all", limit=100)
+        if any(s.status in OPEN_SUBSCRIPTION_STATUSES for s in subscriptions.data):
+            return stripe.billing_portal.Session.create(customer=customer_id, return_url=cancel_url).url
 
     customer_kwargs: dict = {"customer": customer_id} if customer_id else {}
     if not customer_id:
@@ -113,6 +126,17 @@ def _tenant_id_for_customer(customer_id: str) -> str | None:
     return row[0]["id"] if row else None
 
 
+def _plan_now(subscription_id: str | None, event_status: str | None) -> str:
+    """The plan for a subscription's status right now, asked from Stripe.
+
+    An event only says what was true when Stripe created it. Deliveries can
+    arrive out of order, and Stripe retries a failed one for days, so an old
+    "active" could hand Pro back to someone who has since cancelled. If Stripe
+    can't be reached this raises, the webhook answers 500, and Stripe retries."""
+    status = stripe.Subscription.retrieve(subscription_id).status if subscription_id else event_status
+    return PLAN_FOR_SUBSCRIPTION_STATUS.get(status, DEFAULT_PLAN)
+
+
 def handle_stripe_event(*, payload: bytes, sig_header: str) -> None:
     if not (settings.stripe_secret_key and settings.stripe_webhook_secret):
         raise RuntimeError(BILLING_NOT_SET_UP)
@@ -133,15 +157,15 @@ def handle_stripe_event(*, payload: bytes, sig_header: str) -> None:
     if event_type == "checkout.session.completed":
         tenant_id = (obj.get("metadata") or {}).get("tenant_id")
         if tenant_id:
-            _set_tenant_plan(tenant_id=tenant_id, plan="pro", stripe_customer_id=obj.get("customer"))
+            plan = _plan_now(obj.get("subscription"), "active")
+            _set_tenant_plan(tenant_id=tenant_id, plan=plan, stripe_customer_id=obj.get("customer"))
 
     elif event_type == "customer.subscription.updated":
         tenant_id = (obj.get("metadata") or {}).get("tenant_id") or _tenant_id_for_customer(
             obj.get("customer")
         )
         if tenant_id:
-            plan = PLAN_FOR_SUBSCRIPTION_STATUS.get(obj.get("status"), DEFAULT_PLAN)
-            _set_tenant_plan(tenant_id=tenant_id, plan=plan)
+            _set_tenant_plan(tenant_id=tenant_id, plan=_plan_now(obj.get("id"), obj.get("status")))
 
     elif event_type == "customer.subscription.deleted":
         tenant_id = (obj.get("metadata") or {}).get("tenant_id") or _tenant_id_for_customer(

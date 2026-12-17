@@ -136,8 +136,12 @@ class LocationService {
     return starterLocations.where((l) => ids.contains(l.id)).toList();
   }
 
+  /// 臺 and 台 are two ways to write the same character. The list uses 台, but
+  /// many people type the formal 臺北.
+  static String _normalize(String raw) => raw.trim().toLowerCase().replaceAll('臺', '台');
+
   static List<Location> filter(String query) {
-    final q = query.trim().toLowerCase();
+    final q = _normalize(query);
     if (q.isEmpty) return const [];
     return starterLocations.where((l) {
       return l.nameEn.toLowerCase().contains(q) ||
@@ -150,7 +154,7 @@ class LocationService {
   }
 
   static Location? findByAnyName(String raw) {
-    final q = raw.trim().toLowerCase();
+    final q = _normalize(raw);
     if (q.isEmpty) return null;
     for (final l in starterLocations) {
       if (l.nameEn.trim().toLowerCase() == q || l.nameZhHant.trim().toLowerCase() == q || l.nameId.trim().toLowerCase() == q) return l;

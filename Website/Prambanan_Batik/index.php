@@ -16,6 +16,7 @@ try {
 
     if ($db === null) {
         $preview_mode = true;
+        send_unavailable_status();
     } else {
         $stmt = $db->prepare('
             SELECT p.id, p.name, p.slug, p.rating_avg, p.rating_count, p.price_display,
@@ -32,6 +33,7 @@ try {
 } catch (Exception $e) {
     error_log('Failed to fetch featured products: ' . $e->getMessage());
     $preview_mode = true;
+    send_unavailable_status();
 }
 
 if ($preview_mode || empty($featured_products)) {

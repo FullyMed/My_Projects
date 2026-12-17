@@ -16,14 +16,21 @@ a one-function interface, not OpenAI's SDK surface -- easy to mock in tests
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 from typing import TypeVar
 
-from openai import OpenAI
-from pydantic import BaseModel
+from openai import OpenAI, OpenAIError
+from pydantic import BaseModel, ValidationError
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gpt-4o-mini"
+
+# The SDK waits 10 minutes by default and retries twice, which is longer than
+# Cloud Run lets a request run.
+REQUEST_TIMEOUT_SECONDS = 60.0
 
 _CLIENT: OpenAI | None = None
 
@@ -50,7 +57,7 @@ def get_client() -> OpenAI:
             # written for them. The fix on our side: set OPENAI_API_KEY on
             # the API service.
             raise RuntimeError("AI insights aren't set up yet. Try again later.")
-        _CLIENT = OpenAI(api_key=api_key)
+        _CLIENT = OpenAI(api_key=api_key, timeout=REQUEST_TIMEOUT_SECONDS)
     return _CLIENT
 
 
@@ -62,14 +69,20 @@ def parse_structured(
 ) -> tuple[T, LLMUsage]:
     model = model or get_model()
     client = get_client()
-    response = client.responses.parse(
-        model=model,
-        input=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        text_format=response_model,
-    )
+    try:
+        response = client.responses.parse(
+            model=model,
+            input=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            text_format=response_model,
+        )
+    except (OpenAIError, ValidationError) as exc:
+        # A timeout, a rate limit, a bad key, or a reply cut off halfway
+        # through its JSON. The router shows this message as a 503.
+        logger.exception("OpenAI request failed")
+        raise RuntimeError("The AI service didn't answer. Try again in a moment.") from exc
     usage = getattr(response, "usage", None)
     return response.output_parsed, LLMUsage(
         model=model,

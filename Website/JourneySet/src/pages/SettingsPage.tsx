@@ -9,6 +9,7 @@ import { getLastSync } from '../api/plannerApi';
 import { formatDistanceToNow } from 'date-fns';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useModalFocus } from '../hooks/useModalFocus';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 import DeleteAccountDialog from '../components/DeleteAccountDialog';
 
 const SettingsPage: React.FC = () => {
@@ -23,6 +24,7 @@ const SettingsPage: React.FC = () => {
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const { modalRef: resetModalRef } = useModalFocus(showResetModal, () => setShowResetModal(false));
+  const resetBackdrop = useBackdropClose(() => setShowResetModal(false));
 
   const handleResetData = () => {
     if (user) {
@@ -210,7 +212,7 @@ const SettingsPage: React.FC = () => {
         <div
           className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50"
           role="presentation"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowResetModal(false); }}
+          {...resetBackdrop}
         >
           <div
             ref={resetModalRef}
@@ -239,7 +241,7 @@ const SettingsPage: React.FC = () => {
                 onClick={handleResetData}
                 className="flex-1 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
               >
-                Reset
+                Clear
               </button>
             </div>
           </div>

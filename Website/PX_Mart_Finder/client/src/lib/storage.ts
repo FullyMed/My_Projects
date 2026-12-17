@@ -34,17 +34,42 @@ export function writeStored(key: string, value: string) {
   }
 }
 
-export function useFavoritesState(): FavoritesContextValue {
-  const [favorites, setFavorites] = useState<string[]>(() => readStoredList("px-favorites"));
+// A list kept in localStorage that several tabs can change. Each change starts from what's stored
+// now, not from this tab's copy; otherwise the last tab to save would wipe the other tabs' changes.
+// It's written right away, not in an effect, because a search on Home leaves the page before an
+// effect would run.
+function useStoredList(key: string) {
+  const [list, setList] = useState<string[]>(() => readStoredList(key));
 
   useEffect(() => {
-    writeStored("px-favorites", JSON.stringify(favorites));
-  }, [favorites]);
+    const onStorage = (e: StorageEvent) => {
+      // e.key is null when the site's data was cleared.
+      if (e.key === key || e.key === null) setList(readStoredList(key));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [key]);
+
+  const update = (change: (current: string[]) => string[]) => {
+    // Nothing stored means either a first change or blocked storage; this tab's copy fits both.
+    const next = change(readStored(key) === null ? list : readStoredList(key));
+    writeStored(key, JSON.stringify(next));
+    setList(next);
+  };
+
+  return [list, update] as const;
+}
+
+export function useFavoritesState(): FavoritesContextValue {
+  const [favorites, updateFavorites] = useStoredList("px-favorites");
 
   const toggleFavorite = (id: string) => {
-    setFavorites(prev =>
-      prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id]
-    );
+    // Decide from what the button shows, so a heart another tab already filled isn't emptied again.
+    const remove = favorites.includes(id);
+    updateFavorites(current => {
+      const others = current.filter(f => f !== id);
+      return remove ? others : [...others, id];
+    });
   };
 
   const isFavorite = (id: string) => favorites.includes(id);
@@ -59,21 +84,15 @@ export function useFavorites(): FavoritesContextValue {
 }
 
 export function useRecentSearches() {
-  const [recent, setRecent] = useState<string[]>(() => readStoredList("px-recent-searches"));
-
-  useEffect(() => {
-    writeStored("px-recent-searches", JSON.stringify(recent));
-  }, [recent]);
+  const [recent, updateRecent] = useStoredList("px-recent-searches");
 
   const addSearch = (query: string) => {
     if (!query.trim()) return;
-    setRecent(prev => {
-      const filtered = prev.filter(q => q !== query);
+    updateRecent(current => {
+      const filtered = current.filter(q => q.toLowerCase() !== query.toLowerCase());
       return [query, ...filtered].slice(0, 10);
     });
   };
 
-  const clearRecent = () => setRecent([]);
-
-  return { recent, addSearch, clearRecent };
+  return { recent, addSearch };
 }

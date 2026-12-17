@@ -23,6 +23,10 @@ try {
         ]
     );
 
+    // TIMESTAMP columns come back in the connection's time zone, and PHP reads them as
+    // SITE_TIMEZONE. Without this, a database server on UTC makes every date 7 hours wrong.
+    $pdo->exec("SET time_zone = '" . date('P') . "'");
+
     if (DEBUG_MODE) {
         error_log('Database connection successful');
     }

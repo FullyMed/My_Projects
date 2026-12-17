@@ -22,7 +22,7 @@ if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
 
 // Text that isn't valid UTF-8 (e.g. a client sending Latin-1) would make the
 // /u regexes below return null — reject it up front with a clear message.
-$rawName = (string) ($_POST['name'] ?? '');
+$rawName = text_field($_POST, 'name');
 if (!mb_check_encoding($rawName, 'UTF-8')) {
     respond(400, [
         "success" => false,
@@ -32,9 +32,11 @@ if (!mb_check_encoding($rawName, 'UTF-8')) {
 
 // Collapse runs of whitespace so "Siti   Nur'aini" is stored as "Siti Nur'aini".
 $name = trim(preg_replace('/\s+/u', ' ', $rawName));
-$email = strtolower(filter_var(trim($_POST['email'] ?? ''), FILTER_SANITIZE_EMAIL));
-$password = trim($_POST['password'] ?? '');
-$avatar = trim($_POST['avatar'] ?? '');
+// Checked as typed, never "cleaned up": removing odd characters could register
+// (and email) a different address than the one the visitor entered.
+$email = strtolower(trim(text_field($_POST, 'email')));
+$password = trim(text_field($_POST, 'password'));
+$avatar = trim(text_field($_POST, 'avatar'));
 
 $allowedAvatars = [
     "Assets/Images/Avatars/Clam.jpg",
@@ -62,10 +64,10 @@ if (!$name || !$email || !$password) {
     ]);
 }
 
-if (mb_strlen($name) > 100 || strlen($email) > 255 || strlen($password) > 200) {
+if (mb_strlen($name) > 100 || strlen($email) > 255 || strlen($password) > MAX_PASSWORD_BYTES) {
     respond(400, [
         "success" => false,
-        "error" => "Something you typed is too long. Names can be up to 100 characters and passwords up to 200."
+        "error" => "Something you typed is too long. Names can be up to 100 characters and passwords up to " . MAX_PASSWORD_BYTES . "."
     ]);
 }
 
@@ -102,6 +104,13 @@ if (rate_limit_exceeded($conn, 'signup_ip', $ip, 8, 60)) {
 }
 record_attempt($conn, 'signup_ip', $ip);
 
+function email_taken() {
+    respond(409, [
+        "success" => false,
+        "error" => "There's already an account with that email. Try logging in, or use \"Forgot your password?\" if it's yours."
+    ]);
+}
+
 $checkStmt = $conn->prepare("SELECT id FROM users WHERE email = ?");
 $checkStmt->bind_param("s", $email);
 $checkStmt->execute();
@@ -109,10 +118,7 @@ $checkStmt->store_result();
 
 if ($checkStmt->num_rows > 0) {
     $checkStmt->close();
-    respond(409, [
-        "success" => false,
-        "error" => "There's already an account with that email. Try logging in, or use \"Forgot your password?\" if it's yours."
-    ]);
+    email_taken();
 }
 $checkStmt->close();
 
@@ -122,7 +128,15 @@ $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 // until the emailed link is opened (verify_email.php).
 $stmt = $conn->prepare("INSERT INTO users (name, email, password, avatar) VALUES (?, ?, ?, ?)");
 $stmt->bind_param("ssss", $name, $email, $hashedPassword, $avatar);
-$stmt->execute();
+try {
+    $stmt->execute();
+} catch (mysqli_sql_exception $e) {
+    // 1062: another request signed up with this email since the check above
+    if ($e->getCode() === 1062) {
+        email_taken();
+    }
+    throw $e;
+}
 $userId = $stmt->insert_id;
 $stmt->close();
 

@@ -45,10 +45,17 @@ export default function CandidateDetailPage() {
   async function handleViewResume() {
     setResumeLoading(true);
     setActionError(null);
+    // Open the tab while the click is still being handled: Safari blocks a
+    // window.open that comes after an await. ("noopener" would return null
+    // here, so cut the link back to this page by hand.)
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
     try {
       const { url } = await apiFetch<{ url: string }>(`/candidates/${id}/resume-url`);
-      window.open(url, "_blank", "noopener,noreferrer");
+      if (tab) tab.location.href = url;
+      else window.location.href = url; // a popup blocker said no
     } catch (err) {
+      tab?.close();
       setActionError(errorMessage(err));
     } finally {
       setResumeLoading(false);
@@ -143,7 +150,9 @@ export default function CandidateDetailPage() {
             ))}
           </Select>
         </div>
-        <InsightsPanel candidateId={id} jobId={selectedJobId || null} />
+        {/* Keyed by job, so a review still being written for one job can't
+            show up under another one picked meanwhile. */}
+        <InsightsPanel key={selectedJobId} candidateId={id} jobId={selectedJobId || null} />
       </Card>
 
       <Card className="p-5">

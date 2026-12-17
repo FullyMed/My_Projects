@@ -5,7 +5,9 @@ require_once __DIR__ . '/functions.php';
 
 $db = null;
 $preview_mode = false;
+$db_failed = false;
 $product = null;
+$images = [];
 $reviews = [];
 
 $product_id = get_query_param('id', 0, FILTER_VALIDATE_INT);
@@ -20,12 +22,11 @@ try {
 
     if ($db === null) {
         $preview_mode = true;
+        $db_failed = true;
     } else {
         $stmt = $db->prepare('
             SELECT p.id, p.name, p.slug, p.rating_avg, p.rating_count, p.price_display, p.description,
                    p.buy_link_shopee, p.buy_link_tokopedia, p.buy_link_other,
-                   (SELECT image_url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image_url,
-                   (SELECT alt_text FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image_alt,
                    c.name as category, c.slug as category_slug
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
@@ -40,6 +41,13 @@ try {
             // an unknown product id is a real 404, not a fake product page.
             $preview_mode = !$db->query('SELECT 1 FROM products LIMIT 1')->fetchColumn();
         } else {
+            // The first photo is the main one; the rest show as thumbnails under it.
+            $images_stmt = $db->prepare('SELECT image_url, alt_text FROM product_images WHERE product_id = ? ORDER BY sort_order, id');
+            $images_stmt->execute([$product_id]);
+            $images = $images_stmt->fetchAll();
+            $product['image_url'] = $images[0]['image_url'] ?? null;
+            $product['image_alt'] = $images[0]['alt_text'] ?? null;
+
             $reviews_stmt = $db->prepare('
                 SELECT id, reviewer_name, rating, title, content, created_at
                 FROM reviews
@@ -56,8 +64,14 @@ try {
 } catch (Exception $e) {
     error_log('Failed to fetch product: ' . $e->getMessage());
     $product = null;
+    $images = [];
     $reviews = [];
     $preview_mode = true;
+    $db_failed = true;
+}
+
+if ($db_failed) {
+    send_unavailable_status();
 }
 
 if ($preview_mode) {
@@ -121,8 +135,40 @@ if (!empty($product['image_url'])) {
 
 $_ENV['PREVIEW_MODE'] = $preview_mode;
 
+// Structured data for search engines. Never for sample items: their prices and ratings aren't real.
+$product_schema = null;
+if (!$preview_mode) {
+    $product_schema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'Product',
+        'name' => $product['name'],
+        'description' => !empty($product['description']) ? $product['description'] : $meta_description,
+        'url' => $canonical_url,
+        'offers' => [
+            '@type' => 'Offer',
+            'url' => $canonical_url,
+            'price' => number_format((float)$product['price_display'], 0, '.', ''),
+            'priceCurrency' => 'IDR',
+        ],
+    ];
+    if ($images) {
+        $product_schema['image'] = array_column($images, 'image_url');
+    }
+    if ((int)$product['rating_count'] > 0) {
+        $product_schema['aggregateRating'] = [
+            '@type' => 'AggregateRating',
+            'ratingValue' => number_format((float)$product['rating_avg'], 1, '.', ''),
+            'reviewCount' => (int)$product['rating_count'],
+        ];
+    }
+}
+
 ?>
 <?php include __DIR__ . '/header.php'; ?>
+
+    <?php if ($product_schema): ?>
+        <script type="application/ld+json"><?php echo json_encode($product_schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); ?></script>
+    <?php endif; ?>
 
     <section class="product-detail">
         <div class="container">
@@ -139,8 +185,19 @@ $_ENV['PREVIEW_MODE'] = $preview_mode;
             </nav>
 
             <div class="product-layout">
+                <div class="product-media">
                 <div class="product-image-section">
                     <img src="<?php echo escape(product_image_url($product['image_url'] ?? '')); ?>" data-fallback="<?php echo SITE_PATH; ?>/assets/images/product-placeholder.svg" alt="<?php echo escape(!empty($product['image_alt']) ? $product['image_alt'] : $product['name']); ?>" class="product-main-image">
+                </div>
+                <?php if (count($images) > 1): ?>
+                    <?php // Plain links to the photos, so they work without JavaScript; main.js swaps the main photo instead. ?>
+                    <ul class="product-thumbs" aria-label="Product photos">
+                        <?php foreach ($images as $i => $image): ?>
+                            <?php $image_alt = !empty($image['alt_text']) ? $image['alt_text'] : $product['name'] . ', photo ' . ($i + 1); ?>
+                            <li><a href="<?php echo escape($image['image_url']); ?>"<?php echo $i === 0 ? ' aria-current="true"' : ''; ?>><img src="<?php echo escape($image['image_url']); ?>" alt="<?php echo escape($image_alt); ?>" loading="lazy" decoding="async"></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
                 </div>
 
                 <div class="product-details-section">
@@ -209,6 +266,9 @@ $_ENV['PREVIEW_MODE'] = $preview_mode;
                             </article>
                         <?php endforeach; ?>
                     </div>
+                    <?php if (!$preview_mode && (int)$product['rating_count'] > count($reviews)): ?>
+                        <p class="reviews-note">These are the newest <?php echo count($reviews); ?> of <?php echo review_count_label($product['rating_count']); ?>.</p>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>

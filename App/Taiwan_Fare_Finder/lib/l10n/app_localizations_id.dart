@@ -286,7 +286,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String routeNotServedBody(Object mode) {
-    return '$mode tidak memiliki stasiun di asal atau tujuan Anda. Coba moda lain.';
+    return '$mode tidak melayani perjalanan antara kedua tempat ini. Coba moda lain.';
   }
 
   @override
@@ -314,7 +314,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get errorSearchFailed =>
-      'Periksa koneksi internet Anda, lalu coba lagi.';
+      'Periksa koneksi internet Anda, atau coba lagi sebentar lagi.';
 
   @override
   String get retry => 'Coba lagi';
@@ -437,7 +437,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get privacyPolicyTitle => 'Kebijakan Privasi';
 
   @override
-  String get privacyLastUpdated => 'Terakhir diperbarui: 15 Oktober 2026';
+  String get privacyLastUpdated => 'Terakhir diperbarui: 17 Desember 2026';
 
   @override
   String get privacyPolicyIntro =>
@@ -455,7 +455,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get privacySection2Body =>
-      'Dalam mode Simulasi, apa pun yang Anda cari tidak keluar dari perangkat Anda. Dalam mode API, Aplikasi mengirim kode stasiun asal dan tujuan pencarian HSR dan TRA ke server perantara kecil kami, sebuah proxy di Cloudflare. Server itu meneruskannya ke platform data terbuka resmi TDX Taiwan untuk mengambil tarif asli. Server perantara menyimpan kunci akses TDX, jadi kunci itu tidak ikut di dalam Aplikasi. Server ini menyimpan data tarif selama beberapa jam agar tetap cepat, tetapi tidak mencatat siapa yang bertanya. Permintaan itu tidak membawa nama, akun, atau ID perangkat, karena Aplikasi tidak punya data semacam itu. Seperti permintaan internet lainnya, alamat IP Anda terlihat oleh jaringan yang membawanya.';
+      'Dalam mode Simulasi, apa pun yang Anda cari tidak keluar dari perangkat Anda. Dalam mode API, Aplikasi mengunduh seluruh tabel tarif HSR dan TRA dari server perantara kecil kami, sebuah proxy di Cloudflare, lalu mencari rute Anda di perangkat Anda. Jadi, asal dan tujuan Anda tidak keluar dari perangkat. Server itu mengambil tabelnya dari platform data terbuka resmi TDX Taiwan. Server perantara menyimpan kunci akses TDX, jadi kunci itu tidak ikut di dalam Aplikasi. Server ini menyimpan data tarif sementara agar tetap cepat, tetapi tidak mencatat siapa yang bertanya. Permintaan itu tidak membawa nama, akun, atau ID perangkat, karena Aplikasi tidak punya data semacam itu. Seperti permintaan internet lainnya, alamat IP Anda terlihat oleh jaringan yang membawanya.';
 
   @override
   String get privacySection3Title => 'Analitik';

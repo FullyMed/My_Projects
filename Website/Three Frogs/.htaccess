@@ -33,9 +33,9 @@ Options -Indexes
 # Block direct web access to files that should only ever be read by PHP
 # includes or kept as internal reference material (PHP's require/include
 # reads straight from disk and is unaffected by these HTTP-level rules).
-<Files "db_config.php">
+<FilesMatch "^db_config.*\.php$">
   Require all denied
-</Files>
+</FilesMatch>
 
 <FilesMatch "\.(xlsx|sql|log|md|env)$">
   Require all denied

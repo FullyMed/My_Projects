@@ -48,3 +48,10 @@ def test_correct_token_runs_the_report():
     assert resp.status_code == 200
     assert resp.json() == {"jobs_processed": 0, "results": []}
     run.assert_called_once()
+
+
+def test_token_with_non_ascii_characters_is_rejected_not_a_crash():
+    # hmac.compare_digest raises TypeError on a str that isn't ASCII.
+    with patch.object(settings, "report_trigger_secret", "correct-secret"):
+        resp = client.post("/internal/run-weekly-reports", headers={"X-Report-Token": b"caf\xe9"})
+    assert resp.status_code == 401

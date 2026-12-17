@@ -1,7 +1,10 @@
 """Skill / education / experience extraction from resume text.
 
-Vendored as-is from the original Talent_AI project
-(src/talent_ai/extraction/nlp_extractor.py).
+Vendored from the original Talent_AI project
+(src/talent_ai/extraction/nlp_extractor.py). Changed since (2026-12-17): skills
+that wrap over two lines are found, "Experienced sales manager" no longer
+counts as the Experience heading, and a section ends at the next heading of
+any kind.
 
 Skill extraction uses a spaCy PhraseMatcher against a curated taxonomy rather than
 generic NER, since off-the-shelf spaCy models have no "SKILL" entity type (this
@@ -11,6 +14,8 @@ enough on the structured, single-column resumes in the target dataset.
 """
 
 from __future__ import annotations
+
+import re
 
 import spacy
 from spacy.matcher import PhraseMatcher
@@ -25,6 +30,21 @@ SECTION_HEADERS = {
     "experience": ["experience", "work experience", "employment history", "professional experience"],
 }
 _ALL_HEADER_KEYWORDS = [kw for kws in SECTION_HEADERS.values() for kw in kws]
+# Headings that end a section without being one we extract. These have to match
+# the whole line, since most are ordinary words inside a sentence.
+_OTHER_HEADERS = {
+    "skills", "technical skills", "key skills", "core skills", "skills and tools",
+    "certifications", "certificates", "licenses", "projects", "personal projects",
+    "languages", "interests", "hobbies", "awards", "honors", "publications",
+    "references", "summary", "profile", "objective", "contact",
+    "volunteer experience", "volunteering", "activities", "extracurricular activities",
+}
+# A keyword followed by one of these is a sentence ("Experience with CRM
+# tools"), not a heading ("Experience (5 years)").
+_PROSE_WORDS = {
+    "with", "in", "of", "as", "at", "for", "from", "on", "to", "using", "working",
+    "managing", "leading", "is", "has", "includes", "required",
+}
 _MAX_HEADER_LINE_LEN = 40
 
 
@@ -48,7 +68,8 @@ def _get_skill_matcher() -> PhraseMatcher:
 def extract_skills(text: str) -> list[str]:
     nlp = get_nlp()
     matcher = _get_skill_matcher()
-    doc = nlp(text)
+    # A line break is a token of its own, so "project\nmanagement" wouldn't match.
+    doc = nlp(" ".join(text.split()))
     matches = matcher(doc)
     found = {doc[start:end].text.lower() for _, start, end in matches}
     return sorted(found)
@@ -58,7 +79,15 @@ def _is_header_line(line: str, keywords: list[str]) -> bool:
     normalized = line.lower().strip(" :\t-")
     if len(normalized) > _MAX_HEADER_LINE_LEN:
         return False
-    return any(normalized == kw or normalized.startswith(kw) for kw in keywords)
+    for keyword in keywords:
+        match = re.match(rf"{keyword}\b\W*(\w*)", normalized)
+        if match and match.group(1) not in _PROSE_WORDS:
+            return True
+    return False
+
+
+def _ends_section(line: str) -> bool:
+    return line.lower().strip(" :\t-") in _OTHER_HEADERS or _is_header_line(line, _ALL_HEADER_KEYWORDS)
 
 
 def _extract_section(text: str, header_keywords: list[str]) -> list[str]:
@@ -73,7 +102,7 @@ def _extract_section(text: str, header_keywords: list[str]) -> list[str]:
 
     section_lines: list[str] = []
     for line in lines[start_idx:]:
-        if _is_header_line(line, _ALL_HEADER_KEYWORDS):
+        if _ends_section(line):
             break
         if line:
             section_lines.append(line)

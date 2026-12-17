@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 
 from ..deps import CurrentUser, get_current_user, get_scoped_client
-from ..messages import CANDIDATE_NOT_FOUND
+from ..messages import CANDIDATE_NOT_FOUND, SERVER_ERROR
 from ..services.candidate_service import (
     delete_candidate,
     get_resume_signed_url,
@@ -11,6 +13,8 @@ from ..services.candidate_service import (
 )
 from ..services.db_utils import fetch_one
 from ..services.insight_service import generate_insight, get_insight
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -27,8 +31,9 @@ def upload_candidate(
         raise HTTPException(status_code=400, detail="Only PDF files can be uploaded.")
 
     # A sync read of the spooled upload: this route is a plain `def` (see
-    # main.py), so it already runs in the thread pool.
-    file_bytes = file.file.read()
+    # main.py), so it already runs in the thread pool. One byte past the limit
+    # is enough to know the file is too big without loading all of it.
+    file_bytes = file.file.read(MAX_RESUME_BYTES + 1)
 
     if len(file_bytes) > MAX_RESUME_BYTES:
         raise HTTPException(status_code=413, detail="That file is over the 10 MB limit.")
@@ -73,7 +78,7 @@ def upload_candidates_bulk(
     for file in files:
         name = file.filename or "resume.pdf"
         try:
-            file_bytes = file.file.read()
+            file_bytes = file.file.read(MAX_RESUME_BYTES + 1)
             if len(file_bytes) > MAX_RESUME_BYTES:
                 raise ValueError("That file is over the 10 MB limit.")
             if not file_bytes.startswith(b"%PDF-"):
@@ -86,10 +91,13 @@ def upload_candidates_bulk(
                 category=category,
             )
             results.append({"filename": name, "status": "ok", "candidate_id": candidate["id"]})
-        except PermissionError as exc:
+        except (PermissionError, ValueError) as exc:
             results.append({"filename": name, "status": "error", "detail": str(exc)})
-        except ValueError as exc:
-            results.append({"filename": name, "status": "error", "detail": str(exc)})
+        except Exception:
+            # Storage or the database failed on this one file. The files before
+            # it are saved already, so the caller still needs their results.
+            logger.exception("Bulk upload: one file failed")
+            results.append({"filename": name, "status": "error", "detail": SERVER_ERROR})
 
     return results
 

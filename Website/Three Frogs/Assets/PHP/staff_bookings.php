@@ -35,7 +35,7 @@ if (!$isStaff) {
 }
 
 $data = json_decode(file_get_contents("php://input"), true);
-$date = is_array($data) ? (string) ($data['date'] ?? '') : '';
+$date = is_array($data) ? text_field($data, 'date') : '';
 $dateObj = DateTime::createFromFormat('!Y-m-d', $date);
 if (!$dateObj || $dateObj->format('Y-m-d') !== $date) {
     respond(400, ["success" => false, "error" => "That date isn't valid."]);
@@ -58,13 +58,14 @@ $bookings = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
 $conn->close();
 
-// Tables in use per opening hour, e.g. "15:00" => 3 (bookings overlapping 15:00–16:00).
+// Tables in use per opening hour, e.g. "15:00" => 3: the most at any one moment
+// between 15:00 and 16:00, counted the same way booking.php does.
 $active = array_values(array_filter($bookings, fn($b) => $b['status'] === 'active'));
 $hourly = [];
 for ($h = (int) substr(OPEN_TIME, 0, 2); $h < (int) substr(CLOSE_TIME, 0, 2); $h++) {
     $slotStart = sprintf("%02d:00", $h);
     $slotEnd   = sprintf("%02d:00", $h + 1);
-    $hourly[$slotStart] = count(array_filter($active, fn($b) => $b['start_time'] < $slotEnd && $b['end_time'] > $slotStart));
+    $hourly[$slotStart] = peak_tables_in_use($active, $slotStart, $slotEnd);
 }
 
 foreach ($bookings as &$b) {

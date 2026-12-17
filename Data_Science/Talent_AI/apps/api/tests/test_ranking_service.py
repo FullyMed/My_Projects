@@ -303,3 +303,48 @@ def test_get_latest_ranking_returns_empty_list_when_never_ranked():
     )
 
     assert get_latest_ranking(client=client, user=USER, job_id="job-1") == []
+
+
+def _typed_skill_client(texts: dict[str, str], skills: dict[str, list[str]] | None = None) -> MagicMock:
+    """A job that requires "python" plus two typed-in skills the resume
+    extractor doesn't know, and one saved match per candidate in `texts`."""
+    rows = [
+        {"id": cid, "source_path": f"tenant-1/{cid}.pdf", "category": None, "skills": (skills or {}).get(cid, []), "anonymized_text": text}
+        for cid, text in texts.items()
+    ]
+    matches = [{"candidate_id": row["id"], "score": 0.5, "rank": i + 1} for i, row in enumerate(rows)]
+    client = MagicMock()
+    select = client.table.return_value.select.return_value
+    select.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
+        {"id": "job-1", "raw_text": "text", "required_skills": ["kotlin", "python", "ruby on rails"], "embedding": "[0.1]"}
+    )
+    select.eq.return_value.execute.return_value = _resp(matches)
+    select.eq.return_value.order.return_value.execute.return_value = _resp(matches)
+    select.in_.return_value.execute.return_value = _resp(rows)
+    client.rpc.return_value.execute.return_value = _resp([{**row, "score": 0.5} for row in rows])
+    return client
+
+
+def test_skill_gap_finds_typed_in_skills_in_the_resume_text():
+    # The job form invites people to add skills "we might miss", but resumes
+    # only store skills from a fixed list, so every added one read "100% missing".
+    client = _typed_skill_client(
+        {"c1": "Built apps in Kotlin and Ruby\non Rails", "c2": "Kotlinesque prose"}, {"c1": ["python"]}
+    )
+    gaps = {g["skill"]: g["missing_fraction"] for g in skill_gap_for_job(client=client, user=USER, job_id="job-1")}
+    assert gaps == {"kotlin": 0.5, "python": 0.5, "ruby on rails": 0.5}
+
+
+def test_rankings_show_typed_in_skills_a_resume_mentions():
+    texts = {"c1": "Kotlin developer", "c2": "Baker"}
+    for rank in (get_latest_ranking, rank_candidates_for_job):
+        client = _typed_skill_client(texts, {"c1": ["python"]})
+        rows = rank(client=client, user=USER, job_id="job-1")
+        assert [row["skills"] for row in rows] == [["kotlin", "python"], []]
+
+
+def test_latest_ranking_skips_a_candidate_deleted_mid_request():
+    client = _typed_skill_client({"c1": "a", "c2": "b"})
+    rows = client.table.return_value.select.return_value.in_.return_value.execute.return_value
+    rows.data = rows.data[1:]
+    assert [r["candidate_id"] for r in get_latest_ranking(client=client, user=USER, job_id="job-1")] == ["c2"]

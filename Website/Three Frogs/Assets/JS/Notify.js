@@ -4,6 +4,9 @@
 //   showToast(message, type)   — on-page message instead of alert(); type: "success" | "error" | "info"
 //   redirectWithMessage(page, msgKey, next) — navigate, then show a message on arrival
 //   safeNextPage()             — the ?next= page to return to after login, if it's one of ours
+//   fetchSession()             — check_session.php's answer; throws if the server can't be reached
+//   cafeNow()                  — { date, time } in Surabaya, whatever the visitor's own timezone
+//   openDialog(el, focusEl) / closeDialog(el) — popups that keep the keyboard inside
 // ================================
 
 function escapeHtml(value) {
@@ -63,6 +66,66 @@ function redirectWithMessage(page, msgKey, next) {
 function safeNextPage() {
   const next = new URLSearchParams(window.location.search).get("next");
   return isSafePage(next) ? next : null;
+}
+
+// "Not logged in" and "couldn't reach the server" are different answers: the
+// first returns { loggedIn: false }, the second throws.
+async function fetchSession() {
+  const response = await fetch("Assets/PHP/check_session.php", { method: "POST" });
+  if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+  return response.json();
+}
+
+// Booking dates and times are café time (WIB), and the server checks them that
+// way. Both parts are plain strings ("2026-12-17", "18:05") that compare in order.
+function cafeNow() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+  }).formatToParts(new Date());
+  const get = type => parts.find(p => p.type === type).value;
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+}
+
+// Adds days to a "YYYY-MM-DD" string.
+function addDays(iso, days) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// While a popup is open, Tab stays inside it. Closing it puts the focus back
+// where it was.
+let dialogOpener = null;
+
+function trapTab(e) {
+  if (e.key !== "Tab") return;
+  const items = [...e.currentTarget.querySelectorAll("a[href], button, input, textarea, select")]
+    .filter(el => !el.disabled && el.offsetParent !== null);
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+function openDialog(dialog, focusEl) {
+  dialogOpener = document.activeElement;
+  dialog.classList.remove("hidden");
+  dialog.addEventListener("keydown", trapTab);
+  focusEl?.focus();
+}
+
+function closeDialog(dialog) {
+  dialog.classList.add("hidden");
+  dialog.removeEventListener("keydown", trapTab);
+  dialogOpener?.focus();
+  dialogOpener = null;
 }
 
 // Show/hide button inside .password-wrapper (Login, Signup, Forgot-password).

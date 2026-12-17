@@ -1,9 +1,11 @@
 import re
 import ast
+import difflib
+import unicodedata
 import numpy as np
 import pandas as pd
 from pathlib import Path
-from collections import defaultdict
+from collections import Counter, defaultdict
 import joblib
 
 
@@ -31,6 +33,13 @@ class BoardGameDiscoveryEngine:
         self.THEME_COL = "boardgamecategory"
         self.FAMILY_COL = "boardgamefamily"
         self.PUB_COL = "boardgamepublisher"
+
+        # Lookups that forgive accents and punctuation (built in _build_lookups)
+        self.name_folds = None
+        self.ids_by_name = {}
+        self.ids_by_alternate = {}
+        self.comma_names = set()
+        self.known_traits = {}
 
         self.mech_tokens = None
         self.cat_tokens = None
@@ -118,6 +127,14 @@ class BoardGameDiscoveryEngine:
     @staticmethod
     def norm_token(s: str) -> str:
         return re.sub(r"\s+", " ", str(s).strip().lower())
+
+    @staticmethod
+    def fold_text(s):
+        """Reduce text to plain words: "Orléans" -> "orleans", "Brass: Birmingham" -> "brass birmingham"."""
+        text = unicodedata.normalize("NFKD", str(s)).casefold()
+        text = "".join(ch for ch in text if not unicodedata.combining(ch))
+        text = re.sub(r"['’‘`´]", "", text)
+        return " ".join(re.sub(r"[\W_]+", " ", text).split())
 
     def overlap_items(self, candidate_values, user_values):
         cand_raw = self.to_list_safe(candidate_values)
@@ -207,6 +224,7 @@ class BoardGameDiscoveryEngine:
         self._load_sentiment()
         self._build_popularity()
         self._build_tokens()
+        self._build_lookups()
 
     def _load_metadata(self):
         meta_path = self.raw_path / "games_detailed_info.csv"
@@ -235,7 +253,8 @@ class BoardGameDiscoveryEngine:
         games["name"] = games[self.NAME_COL].astype(str)
 
         if "averageweight" in games.columns:
-            games["complexity"] = pd.to_numeric(games["averageweight"], errors="coerce")
+            # BGG stores 0 when nobody has voted on the weight; that's unknown, not "light"
+            games["complexity"] = pd.to_numeric(games["averageweight"], errors="coerce").replace(0, np.nan)
         else:
             games["complexity"] = np.nan
 
@@ -342,6 +361,98 @@ class BoardGameDiscoveryEngine:
         self.fam_tokens = self._get_tokens_series(self.df_meta_clean, self.FAMILY_COL)
         self.pub_tokens = self._get_tokens_series(self.df_meta_clean, self.PUB_COL)
 
+    def _build_lookups(self):
+        # Most-rated first, so when names collide the well-known game wins
+        by_votes = self.df_meta_clean.sort_values("num_votes", ascending=False, kind="stable")
+        self.name_folds = by_votes["name"].map(self.fold_text)
+        alternates = by_votes["alternate"] if "alternate" in by_votes.columns else pd.Series(dtype=object)
+
+        names = defaultdict(list)
+        for gid, fold in self.name_folds.items():
+            names[fold].append(int(gid))
+        other_names = defaultdict(list)
+        for gid, raw in alternates.items():
+            for alt in self.to_list_safe(raw):
+                ids = other_names[self.fold_text(alt)]
+                if int(gid) not in ids:
+                    ids.append(int(gid))
+        names.pop("", None)
+        other_names.pop("", None)
+        self.ids_by_name = dict(names)
+        self.ids_by_alternate = dict(other_names)
+        self.comma_names = {self.fold_text(n) for n in by_votes["name"] if "," in n}
+
+        # Every BGG term per column, most common first: plain words -> BGG's own spelling
+        for col in [self.THEME_COL, self.MECH_COL, self.FAMILY_COL, self.PUB_COL]:
+            counts = Counter()
+            if col in self.df_meta_clean.columns:
+                for values in self.df_meta_clean[col]:
+                    counts.update(self.to_list_safe(values))
+            terms = {}
+            for term, _ in counts.most_common():
+                terms.setdefault(self.fold_text(term), term)
+            terms.pop("", None)
+            self.known_traits[col] = terms
+
+    # -----------------------------
+    # Reading what the user typed
+    # -----------------------------
+    def split_titles(self, text):
+        return self._split_on_commas(text, self.comma_names)
+
+    def split_traits(self, text, col):
+        return self._split_on_commas(text, {f for f, term in self.known_traits[col].items() if "," in term})
+
+    def _split_on_commas(self, text, names_with_commas):
+        """Split on commas, except inside a known name ("Deck, Bag, and Pool Building")."""
+        parts = [p.strip() for p in str(text or "").split(",") if p.strip()]
+        out = []
+        i = 0
+        while i < len(parts):
+            end = i + 1
+            for j in range(len(parts), i + 1, -1):
+                if self.fold_text(", ".join(parts[i:j])) in names_with_commas:
+                    end = j
+                    break
+            out.append(", ".join(parts[i:end]))
+            i = end
+        return out
+
+    def resolve_traits(self, values, col):
+        """Return (terms in BGG's own spelling, terms BGG doesn't have)."""
+        found, unknown = [], []
+        for value in values:
+            # Words like "strategy" aren't BGG categories; expand_traits() handles them
+            if col == self.THEME_COL and self.normalize_token(value) in self.TRAIT_EXPANSIONS:
+                found.append(value)
+                continue
+            term = self.known_traits[col].get(self.fold_text(value))
+            if term is None:
+                unknown.append(value)
+            else:
+                found.append(term)
+        return self._dedupe_casefold(found), unknown
+
+    def suggest_trait(self, value, col):
+        return self._suggest(value, self.known_traits[col])
+
+    def suggest_title(self, value):
+        ids = self.ids_by_name
+        match = self._suggest(value, {fold: fold for fold in ids})
+        return self.df_meta_clean.loc[ids[match][0], "name"] if match else None
+
+    def _suggest(self, value, known):
+        """Closest known term: one with all the typed words ("deck building"), or a likely typo."""
+        fold = self.fold_text(value)
+        if not fold:
+            return None
+        words = set(fold.split())
+        for candidate, term in known.items():
+            if words <= set(candidate.split()):
+                return term
+        close = difflib.get_close_matches(fold, known, n=1, cutoff=0.8)
+        return known[close[0]] if close else None
+
     # -----------------------------
     # Search / title resolution
     # -----------------------------
@@ -357,6 +468,15 @@ class BoardGameDiscoveryEngine:
         if len(exact) > 0:
             return exact.head(topn)
 
+        # Same name apart from accents or punctuation ("ticket to ride europe"), then BGG's
+        # other names for a game ("The Settlers of Catan", "卡坦島")
+        fold = self.fold_text(query)
+        with_or_without_the = fold[4:] if fold.startswith("the ") else f"the {fold}"
+        for spelling in (fold, with_or_without_the):
+            ids = self.ids_by_name.get(spelling) or self.ids_by_alternate.get(spelling)
+            if ids:
+                return self._id_name_frame(ids[:topn])
+
         cand = df_names[df_names["name_norm"].str.contains(re.escape(q), na=False)].reset_index()[["id", "name"]]
 
         if "num_votes" in self.games.columns:
@@ -364,7 +484,16 @@ class BoardGameDiscoveryEngine:
             cand["num_votes"] = pd.to_numeric(cand["num_votes"], errors="coerce").fillna(0)
             cand = cand.sort_values("num_votes", ascending=False).drop(columns=["num_votes"])
 
+        if len(cand) == 0 and fold:
+            # Whole words only: "d d" (from "D&D") must not match "Wizard Duel"
+            hits = self.name_folds[self.name_folds.str.contains(rf"\b{re.escape(fold)}\b", na=False)]
+            return self._id_name_frame(hits.index[:topn])
+
         return cand.head(topn)
+
+    def _id_name_frame(self, ids):
+        ids = [int(i) for i in ids]
+        return pd.DataFrame({"id": ids, "name": self.df_meta_clean.loc[ids, "name"].tolist()})
 
     def resolve_titles_to_ids(self, titles, pick="auto"):
         seed_ids = []

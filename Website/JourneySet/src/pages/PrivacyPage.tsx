@@ -5,11 +5,12 @@ import { usePageMeta } from '../hooks/usePageMeta';
 const PrivacyPage: React.FC = () => {
   usePageMeta(
     'Privacy Policy | JourneySet',
-    'What JourneySet stores about you, where it keeps it, and how to delete it.'
+    'What JourneySet stores about you, where it keeps it, and how to delete it.',
+    '/privacy'
   );
 
   return (
-    <LegalPageLayout title="Privacy Policy" lastUpdated="October 16, 2026">
+    <LegalPageLayout title="Privacy Policy" lastUpdated="December 17, 2026">
       <section>
         <h2>1. Overview</h2>
         <p>
@@ -55,8 +56,9 @@ const PrivacyPage: React.FC = () => {
         <h2>5. Cookies and local storage</h2>
         <p>
           JourneySet doesn't use advertising or tracking cookies. It uses your browser's{' '}
-          <code>localStorage</code> only to remember your theme and compact mode setting and to
-          keep the offline copy of your planner, goals and events. Supabase also keeps your
+          <code>localStorage</code> only to remember your theme and compact mode setting, to
+          remember which weekly tasks it has already copied into another week, and to keep the
+          offline copy of your planner, goals and events. Supabase also keeps your
           sign-in session in browser storage, so you stay signed in between visits.
         </p>
       </section>

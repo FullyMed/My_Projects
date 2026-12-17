@@ -1,6 +1,7 @@
-import React, { createContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useState, useEffect, useRef, ReactNode } from 'react';
+import type { User as AuthUser } from '@supabase/supabase-js';
 import { User } from '../types';
-import { supabase } from '../utils/supabaseClient';
+import { supabase, getStoredAuthUser, removeStoredSession } from '../utils/supabaseClient';
 import { storage } from '../utils/storage';
 import { clearLastSync } from '../api/plannerApi';
 
@@ -38,9 +39,13 @@ const friendlyAuthError = (message: string): string => {
   if (m.includes('should be different from the old password')) return 'Pick a password you haven\'t used for this account before.';
   if (m.includes('weak') || m.includes('easy to guess')) return 'That password is too easy to guess. Try a longer one.';
   if (m.includes('invalid format')) return "That email address doesn't look right.";
+  if (m.includes('session missing') || m.includes('jwt expired')) return 'Your sign-in has ended. Sign in again and retry.';
   if (m.includes('failed to fetch') || m.includes('network')) return "We couldn't reach the server. Check your connection and try again.";
   return message;
 };
+
+/** How long signing out waits for the server before it ends the session on this device anyway. */
+const SIGN_OUT_WAIT_MS = 4000;
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -52,10 +57,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const currentUserId = useRef<string | null>(null);
 
   useEffect(() => {
     let settled = false;
-    let currentUserId: string | null = null;
 
     const resolve = () => {
       if (!settled) {
@@ -64,15 +69,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     };
 
-    const timer = setTimeout(resolve, 5000);
-
     const loadProfileName = (userId: string, email: string, metadataName: string) => {
       supabase
         .from('profiles')
         .select('name')
         .eq('user_id', userId)
         .maybeSingle()
-        .then(({ data: profile }) => {
+        .then(({ data: profile, error }) => {
+          // A failed read isn't a missing profile, so don't write over it.
+          if (error) return;
           if (profile?.name) {
             setUser(prev => (prev && prev.id === userId ? { ...prev, name: profile.name } : prev));
           } else {
@@ -86,30 +91,48 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         });
     };
 
+    const showUser = (authUser: AuthUser) => {
+      // Token refreshes and tab re-focus fire the auth callback with the same
+      // user, so keep the existing object so data-loading effects keyed on
+      // the user don't refetch (and flash their spinners) every time.
+      if (authUser.id === currentUserId.current) return;
+      currentUserId.current = authUser.id;
+      const tempName = authUser.email?.split('@')[0] ?? 'User';
+      const metadataName = (authUser.user_metadata?.name as string | undefined) || tempName;
+      setUser({
+        id: authUser.id,
+        email: authUser.email ?? '',
+        name: metadataName,
+        createdAt: authUser.created_at,
+      });
+
+      // Supabase advises against calling other supabase methods inside the
+      // auth callback (it runs while the auth lock is held), so defer.
+      const { id, email } = authUser;
+      setTimeout(() => loadProfileName(id, email ?? '', metadataName), 0);
+    };
+
+    // Offline with an expired sign-in, supabase-js retries for up to 30s and
+    // then reports no session. The saved user is still signed in, so show them
+    // their offline copy instead of the landing page.
+    const showStoredUser = () => {
+      const stored = getStoredAuthUser();
+      if (stored) showUser(stored);
+    };
+
+    const timer = setTimeout(() => {
+      showStoredUser();
+      resolve();
+    }, 5000);
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (session?.user) {
-          // Token refreshes and tab re-focus fire this callback with the same
-          // user, so keep the existing object so data-loading effects keyed on
-          // the user don't refetch (and flash their spinners) every time.
-          if (session.user.id !== currentUserId) {
-            currentUserId = session.user.id;
-            const tempName = session.user.email?.split('@')[0] ?? 'User';
-            const metadataName = (session.user.user_metadata?.name as string | undefined) || tempName;
-            setUser({
-              id: session.user.id,
-              email: session.user.email ?? '',
-              name: metadataName,
-              createdAt: session.user.created_at,
-            });
-
-            // Supabase advises against calling other supabase methods inside
-            // this callback (it runs while the auth lock is held), so defer.
-            const { id, email } = session.user;
-            setTimeout(() => loadProfileName(id, email ?? '', metadataName), 0);
-          }
+          showUser(session.user);
+        } else if (event === 'INITIAL_SESSION') {
+          showStoredUser();
         } else {
-          currentUserId = null;
+          currentUserId.current = null;
           setUser(null);
         }
 
@@ -188,20 +211,29 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  /** Ends the session on this device. Works offline, because it never asks the server. */
+  const endLocalSession = (userId: string | undefined) => {
+    removeStoredSession();
+    // Don't leave this user's cached data readable on a shared device.
+    if (userId) storage.clearUserData(userId);
+    clearLastSync();
+    currentUserId.current = null;
+    setUser(null);
+  };
+
   const logout = async () => {
-    const userId = user?.id;
+    // Tell the server, so the sign-in stops working everywhere. When it can't be
+    // reached, signOut() returns an error and keeps the saved session, even with
+    // `scope: 'local'`, so the session is always removed by hand as well.
     try {
-      const { error } = await supabase.auth.signOut();
-      // If the server call fails (offline, project paused), still end the
-      // session on this device rather than leaving the user stuck signed in.
-      if (error) await supabase.auth.signOut({ scope: 'local' });
+      await Promise.race([
+        supabase.auth.signOut(),
+        new Promise(done => setTimeout(done, SIGN_OUT_WAIT_MS)),
+      ]);
     } catch (err) {
       console.error('Logout error:', err);
     }
-    // Don't leave this user's cached data readable on a shared device.
-    if (userId) storage.clearUserCache(userId);
-    clearLastSync();
-    setUser(null);
+    endLocalSession(user?.id);
   };
 
   const deleteAccount = async (): Promise<{ success: boolean; error?: string }> => {
@@ -215,10 +247,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return { success: false, error: 'Something went wrong. Try again in a moment.' };
     }
     // The account (and so its server-side sessions) is gone; end it locally.
-    await supabase.auth.signOut({ scope: 'local' });
-    if (userId) storage.clearUserCache(userId);
-    clearLastSync();
-    setUser(null);
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    endLocalSession(userId);
     return { success: true };
   };
 

@@ -1,4 +1,5 @@
 import { buttonVariants } from "@/components/ui/button";
+import { useGoBack } from "@/lib/go-back";
 import { useLanguage } from "@/lib/i18n";
 import { usePageMeta } from "@/lib/seo";
 import { motion } from "framer-motion";
@@ -7,8 +8,9 @@ import { Link } from "wouter";
 
 export default function NotFound() {
   const { t } = useLanguage();
+  const goBack = useGoBack();
 
-  usePageMeta(t("pageNotFound"), t("pageNotFoundDesc"));
+  usePageMeta(t("pageNotFound"), t("pageNotFoundDesc"), { notFound: true });
 
   return (
     <div className="flex-1 flex items-center justify-center px-4 py-16">
@@ -41,7 +43,7 @@ export default function NotFound() {
         </div>
 
         <button
-          onClick={() => window.history.back()}
+          onClick={goBack}
           type="button"
           className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground transition-[color,transform] duration-150 ease-out hover:text-foreground active:scale-[0.97]"
         >

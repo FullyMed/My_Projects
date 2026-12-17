@@ -1,6 +1,7 @@
 import { supabase } from '../utils/supabaseClient';
 import { CalendarEvent } from '../types';
 import { storage } from '../utils/storage';
+import { fetchAllRows, requireSession, type Loaded } from './fetchRows';
 import { recordSync } from './plannerApi';
 
 interface EventRow {
@@ -25,22 +26,24 @@ const toEvent = (row: EventRow): CalendarEvent => ({
   updatedAt: row.updated_at
 });
 
-export const getEvents = async (userId: string): Promise<CalendarEvent[]> => {
+export const getEvents = async (userId: string): Promise<Loaded<CalendarEvent>> => {
   try {
-    const { data, error } = await supabase
-      .from('events')
-      .select('*')
-      .eq('user_id', userId)
-      .order('date_iso', { ascending: true });
+    const rows = await fetchAllRows<EventRow>((from, to) =>
+      supabase
+        .from('events')
+        .select('*')
+        .eq('user_id', userId)
+        .order('date_iso', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to)
+    );
 
-    if (error) throw error;
-
-    const events = (data || []).map(toEvent);
+    const events = rows.map(toEvent);
     saveLocalCache(userId, events);
-    return events;
+    return { items: events, fromCache: false };
   } catch (err) {
     console.error('Error fetching events:', err);
-    return getLocalCache(userId);
+    return { items: getLocalCache(userId), fromCache: true };
   }
 };
 
@@ -106,6 +109,7 @@ export const updateEvent = async (userId: string, eventId: string, updates: Part
 
 export const deleteEvent = async (userId: string, eventId: string): Promise<boolean> => {
   try {
+    await requireSession();
     const { error } = await supabase
       .from('events')
       .delete()

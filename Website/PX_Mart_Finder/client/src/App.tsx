@@ -1,4 +1,5 @@
 import { Switch, Route } from "wouter";
+import { ErrorBoundary } from "@/components/error-boundary";
 import { Layout } from "@/components/layout";
 import { LanguageContext, translations, Language, StoreContext } from "@/lib/i18n";
 import { FavoritesProvider } from "@/lib/favorites-provider";
@@ -33,19 +34,21 @@ function PageFallback() {
 function Router() {
   return (
     <Layout>
-      <Suspense fallback={<PageFallback />}>
-        <Switch>
-          <Route path="/" component={Home} />
-          <Route path="/search" component={SearchResults} />
-          <Route path="/category/:id" component={CategoryDetail} />
-          <Route path="/product/:id" component={ProductDetail} />
-          <Route path="/favorites" component={Favorites} />
-          <Route path="/store-map" component={StoreMap} />
-          <Route path="/terms" component={Terms} />
-          <Route path="/privacy" component={Privacy} />
-          <Route component={NotFound} />
-        </Switch>
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<PageFallback />}>
+          <Switch>
+            <Route path="/" component={Home} />
+            <Route path="/search" component={SearchResults} />
+            <Route path="/category/:id" component={CategoryDetail} />
+            <Route path="/product/:id" component={ProductDetail} />
+            <Route path="/favorites" component={Favorites} />
+            <Route path="/store-map" component={StoreMap} />
+            <Route path="/terms" component={Terms} />
+            <Route path="/privacy" component={Privacy} />
+            <Route component={NotFound} />
+          </Switch>
+        </Suspense>
+      </ErrorBoundary>
     </Layout>
   );
 }

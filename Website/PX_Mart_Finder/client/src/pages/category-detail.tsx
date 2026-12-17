@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { CATEGORIES, countProducts } from "@/lib/data";
 import { useLanguage } from "@/lib/i18n";
 import { usePageMeta } from "@/lib/seo";
@@ -6,11 +6,10 @@ import NotFound from "@/pages/not-found";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
-import { useLocation, useRoute } from "wouter";
+import { Link, useRoute } from "wouter";
 
 export default function CategoryDetail() {
   const { t, language } = useLanguage();
-  const [, setLocation] = useLocation();
   const [, params] = useRoute("/category/:id");
 
   const category = CATEGORIES.find(c => c.id === params?.id);
@@ -21,7 +20,8 @@ export default function CategoryDetail() {
       ? language === "en"
         ? `Browse ${category.subCategories.length} subcategories in ${category.en} at PX Mart.`
         : `瀏覽全聯「${category.zh}」分類下的 ${category.subCategories.length} 個子分類。`
-      : t("categoryNotFound")
+      : t("categoryNotFound"),
+    { notFound: !category }
   );
 
   if (!category) {
@@ -66,10 +66,12 @@ export default function CategoryDetail() {
                   damping: 26,
                 }}
               >
-                <Button
-                  variant="outline"
-                  className="group w-full justify-between h-auto min-h-16 py-3 px-5 text-base bg-card hover:bg-primary/5 hover:border-primary/30 hover:text-primary shadow-sm border-border/60 rounded-2xl"
-                  onClick={() => setLocation(`/search?category=${category.id}&subcategory=${encodeURIComponent(sub.en)}`)}
+                <Link
+                  href={`/search?category=${category.id}&subcategory=${encodeURIComponent(sub.en)}`}
+                  className={cn(
+                    buttonVariants({ variant: "outline" }),
+                    "group w-full justify-between h-auto min-h-16 py-3 px-5 text-base bg-card hover:bg-primary/5 hover:border-primary/30 hover:text-primary shadow-sm border-border/60 rounded-2xl"
+                  )}
                 >
                   <span className="flex flex-col items-start min-w-0 text-left">
                     {/* Button sets whitespace-nowrap; long names ("Taiwanese Instant Noodles Cup & Bowls") wrap instead of widening the page at 320px. */}
@@ -83,7 +85,7 @@ export default function CategoryDetail() {
                     </span>
                   </span>
                   <ChevronRight className="shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
-                </Button>
+                </Link>
               </motion.div>
             );
           })}

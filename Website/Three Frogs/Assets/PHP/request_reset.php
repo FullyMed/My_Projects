@@ -25,7 +25,7 @@ function respond($status, $data) {
     exit;
 }
 
-$email = strtolower(trim($_POST['email'] ?? ''));
+$email = strtolower(trim(text_field($_POST, 'email')));
 
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) {
     respond(400, ["success" => false, "error" => "That email address doesn't look right."]);
