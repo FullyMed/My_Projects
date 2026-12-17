@@ -163,19 +163,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dataModeBody =>
-      '模擬資料是虛構但固定的票價，離線也能用。API 模式會從 TDX 取得高鐵與台鐵的真實票價，其他交通方式仍使用模擬資料。';
+      '模擬資料是虛構但固定的票價，離線也能用。API 模式顯示 TDX 的高鐵、台鐵與捷運官方票價，公車和 YouBike 仍使用模擬資料。';
 
   @override
   String get dataModeMock => '模擬';
 
   @override
-  String get dataModeApi => 'API（高鐵 & 台鐵）';
+  String get dataModeApi => 'API（高鐵、台鐵、捷運）';
 
   @override
   String get offlineMode => '離線模式';
 
   @override
-  String get offlineModeBody => '只顯示你查過的票價，不會連網取得或產生新資料。';
+  String get offlineModeBody =>
+      '只顯示你查過的票價，不會連網下載。在 API 模式下，捷運票價內建在 App 裡，離線也能查。';
 
   @override
   String get dataManagement => '資料管理';
@@ -271,6 +272,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sourceLive => '即時';
 
   @override
+  String get sourceOfficial => '官方票價';
+
+  @override
+  String get noteDiscountsVary => '學生與早鳥優惠依車次而定，所以不在這裡顯示。';
+
+  @override
+  String noteTraLocalPrice(Object price) {
+    return '以上是自強號等級的票價。搭區間車是 $price。';
+  }
+
+  @override
+  String get noteTraLocalOnly => '這段路只有區間車直達，所以顯示的是區間車票價。';
+
+  @override
+  String get noteTraLocalChange => '沒有直達車。以上是區間車票價，中途改搭自強號會比較貴。';
+
+  @override
+  String get noteMetroTaipeiChild => '兒童票價限設籍台北市或新北市的兒童。';
+
+  @override
+  String get noteMetroNotListed => '沒有公布票價的票種不會顯示。';
+
+  @override
   String get routeNotServedTitle => '此路線無此服務';
 
   @override
@@ -284,6 +308,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get routeSplitFareTitle => '這趟沒有單一票價';
+
+  @override
+  String get routeSplitFareBody => '搭捷運可以到，但路線分屬兩家公司，票價各自計算。把兩段分開查，就能看到各自的票價。';
+
+  @override
+  String get routeSplitFareList => '捷運沒有單一票價：路線分屬兩家公司，票價各自計算。';
+
+  @override
   String get estimatedShort => '估算';
 
   @override
@@ -294,6 +327,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get transferOneToTwo => '1–2 次轉乘';
+
+  @override
+  String get transferTwo => '2 次以上轉乘';
+
+  @override
+  String get transferNeeded => '中途需轉車';
 
   @override
   String get transferDockSwap => '途中換車';
@@ -331,7 +370,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privacy => '隱私';
 
   @override
-  String get privacyBody => '你查詢和收藏的內容都只存在這台裝置上。不需要帳號，App 也不會追蹤你。';
+  String get privacyBody => '你的查詢紀錄和收藏路線都存在這台裝置上。不需要帳號，App 也不會追蹤你。';
 
   @override
   String get privacyReadMore => '查看更多';
@@ -346,6 +385,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDataSource => '資料來源';
 
   @override
+  String get aboutTdxCredit => '資料介接「交通部TDX平臺」';
+
+  @override
+  String aboutMetroDate(Object date) {
+    return '這個版本的捷運票價取自 $date。';
+  }
+
+  @override
   String get notFoundTitle => '找不到頁面';
 
   @override
@@ -358,7 +405,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termsOfUse => '使用條款';
 
   @override
-  String get termsLastUpdated => '最後更新：2026年10月15日';
+  String get termsLastUpdated => '最後更新：2026年12月17日';
 
   @override
   String get termsIntro =>
@@ -383,7 +430,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get termsSection3Body =>
-      '開啟 API 模式時，本應用程式的高鐵與台鐵票價取自交通部 TDX 運輸資料流通服務平台。捷運、公車、YouBike 的票價，以及高鐵與台鐵的學生票價，都是本應用程式自行估算的數字，並非官方定價。任何票價與時間都可能過期或有誤，出發前請以各運輸業者公告為準。';
+      '開啟 API 模式時，本應用程式顯示的高鐵、台鐵、捷運與輕軌票價取自交通部 TDX 運輸資料流通服務平台。高鐵與台鐵票價於您查詢時下載；捷運與輕軌票價內建於本應用程式，並標示取得日期，因此可能比業者公告的票價舊。公車與 YouBike 的票價是本應用程式自行估算的數字，並非官方定價。任何票價與時間都可能過期或有誤，出發前請以各運輸業者公告為準。';
 
   @override
   String get termsSection4Title => '使用規範';
@@ -404,7 +451,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get termsSection6Body =>
-      '即時的高鐵與台鐵票價資料，係取自由交通部營運的 TDX 運輸資料流通服務平台（tdx.transportdata.tw）。該平台資料之使用，受其自身條款規範，非我們所能控制。';
+      '高鐵、台鐵、捷運與輕軌票價資料，係取自由交通部營運的 TDX 運輸資料流通服務平台（tdx.transportdata.tw）。該平台資料之使用，受其自身條款規範，非我們所能控制。';
 
   @override
   String get termsSection7Title => '條款變更';
@@ -440,7 +487,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privacySection2Body =>
-      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，本應用程式會從我們的小型中繼伺服器（架設於 Cloudflare 的代理）下載整份高鐵與台鐵票價表，再於您的裝置上查詢您的路線，因此您的出發地與目的地不會離開裝置。中繼伺服器的票價表取自交通部 TDX 運輸資料流通服務平台。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會暫存票價資料以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
+      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，本應用程式會從我們的小型中繼伺服器（架設於 Cloudflare 的代理）下載票價表，再於您的裝置上查詢您的路線。高鐵是一份涵蓋所有路線的票價表；台鐵則是每個起站一份，因此中繼伺服器可以得知查詢的台鐵起站，但不會知道您的目的地。捷運票價內建於本應用程式，不需下載。中繼伺服器的票價表取自交通部 TDX 運輸資料流通服務平台。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會暫存票價資料以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
 
   @override
   String get privacySection3Title => '使用分析';
@@ -635,19 +682,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get dataModeBody =>
-      '模擬資料是虛構但固定的票價，離線也能用。API 模式會從 TDX 取得高鐵與台鐵的真實票價，其他交通方式仍使用模擬資料。';
+      '模擬資料是虛構但固定的票價，離線也能用。API 模式顯示 TDX 的高鐵、台鐵與捷運官方票價，公車和 YouBike 仍使用模擬資料。';
 
   @override
   String get dataModeMock => '模擬';
 
   @override
-  String get dataModeApi => 'API（高鐵 & 台鐵）';
+  String get dataModeApi => 'API（高鐵、台鐵、捷運）';
 
   @override
   String get offlineMode => '離線模式';
 
   @override
-  String get offlineModeBody => '只顯示你查過的票價，不會連網取得或產生新資料。';
+  String get offlineModeBody =>
+      '只顯示你查過的票價，不會連網下載。在 API 模式下，捷運票價內建在 App 裡，離線也能查。';
 
   @override
   String get dataManagement => '資料管理';
@@ -743,6 +791,29 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get sourceLive => '即時';
 
   @override
+  String get sourceOfficial => '官方票價';
+
+  @override
+  String get noteDiscountsVary => '學生與早鳥優惠依車次而定，所以不在這裡顯示。';
+
+  @override
+  String noteTraLocalPrice(Object price) {
+    return '以上是自強號等級的票價。搭區間車是 $price。';
+  }
+
+  @override
+  String get noteTraLocalOnly => '這段路只有區間車直達，所以顯示的是區間車票價。';
+
+  @override
+  String get noteTraLocalChange => '沒有直達車。以上是區間車票價，中途改搭自強號會比較貴。';
+
+  @override
+  String get noteMetroTaipeiChild => '兒童票價限設籍台北市或新北市的兒童。';
+
+  @override
+  String get noteMetroNotListed => '沒有公布票價的票種不會顯示。';
+
+  @override
   String get routeNotServedTitle => '此路線無此服務';
 
   @override
@@ -756,6 +827,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get routeSplitFareTitle => '這趟沒有單一票價';
+
+  @override
+  String get routeSplitFareBody => '搭捷運可以到，但路線分屬兩家公司，票價各自計算。把兩段分開查，就能看到各自的票價。';
+
+  @override
+  String get routeSplitFareList => '捷運沒有單一票價：路線分屬兩家公司，票價各自計算。';
+
+  @override
   String get estimatedShort => '估算';
 
   @override
@@ -766,6 +846,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get transferOneToTwo => '1–2 次轉乘';
+
+  @override
+  String get transferTwo => '2 次以上轉乘';
+
+  @override
+  String get transferNeeded => '中途需轉車';
 
   @override
   String get transferDockSwap => '途中換車';
@@ -803,7 +889,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get privacy => '隱私';
 
   @override
-  String get privacyBody => '你查詢和收藏的內容都只存在這台裝置上。不需要帳號，App 也不會追蹤你。';
+  String get privacyBody => '你的查詢紀錄和收藏路線都存在這台裝置上。不需要帳號，App 也不會追蹤你。';
 
   @override
   String get privacyReadMore => '查看更多';
@@ -818,6 +904,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutDataSource => '資料來源';
 
   @override
+  String get aboutTdxCredit => '資料介接「交通部TDX平臺」';
+
+  @override
+  String aboutMetroDate(Object date) {
+    return '這個版本的捷運票價取自 $date。';
+  }
+
+  @override
   String get notFoundTitle => '找不到頁面';
 
   @override
@@ -830,7 +924,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get termsOfUse => '使用條款';
 
   @override
-  String get termsLastUpdated => '最後更新：2026年10月15日';
+  String get termsLastUpdated => '最後更新：2026年12月17日';
 
   @override
   String get termsIntro =>
@@ -855,7 +949,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get termsSection3Body =>
-      '開啟 API 模式時，本應用程式的高鐵與台鐵票價取自交通部 TDX 運輸資料流通服務平台。捷運、公車、YouBike 的票價，以及高鐵與台鐵的學生票價，都是本應用程式自行估算的數字，並非官方定價。任何票價與時間都可能過期或有誤，出發前請以各運輸業者公告為準。';
+      '開啟 API 模式時，本應用程式顯示的高鐵、台鐵、捷運與輕軌票價取自交通部 TDX 運輸資料流通服務平台。高鐵與台鐵票價於您查詢時下載；捷運與輕軌票價內建於本應用程式，並標示取得日期，因此可能比業者公告的票價舊。公車與 YouBike 的票價是本應用程式自行估算的數字，並非官方定價。任何票價與時間都可能過期或有誤，出發前請以各運輸業者公告為準。';
 
   @override
   String get termsSection4Title => '使用規範';
@@ -876,7 +970,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get termsSection6Body =>
-      '即時的高鐵與台鐵票價資料，係取自由交通部營運的 TDX 運輸資料流通服務平台（tdx.transportdata.tw）。該平台資料之使用，受其自身條款規範，非我們所能控制。';
+      '高鐵、台鐵、捷運與輕軌票價資料，係取自由交通部營運的 TDX 運輸資料流通服務平台（tdx.transportdata.tw）。該平台資料之使用，受其自身條款規範，非我們所能控制。';
 
   @override
   String get termsSection7Title => '條款變更';
@@ -912,7 +1006,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get privacySection2Body =>
-      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，本應用程式會從我們的小型中繼伺服器（架設於 Cloudflare 的代理）下載整份高鐵與台鐵票價表，再於您的裝置上查詢您的路線，因此您的出發地與目的地不會離開裝置。中繼伺服器的票價表取自交通部 TDX 運輸資料流通服務平台。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會暫存票價資料以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
+      '在「模擬」資料模式下，您搜尋的任何內容都不會離開您的裝置。在「API」資料模式下，本應用程式會從我們的小型中繼伺服器（架設於 Cloudflare 的代理）下載票價表，再於您的裝置上查詢您的路線。高鐵是一份涵蓋所有路線的票價表；台鐵則是每個起站一份，因此中繼伺服器可以得知查詢的台鐵起站，但不會知道您的目的地。捷運票價內建於本應用程式，不需下載。中繼伺服器的票價表取自交通部 TDX 運輸資料流通服務平台。中繼伺服器保管 TDX 存取金鑰，因此金鑰不會內建於應用程式中；它會暫存票價資料以加快速度，但不會記錄是誰發出請求。這些請求不會附帶任何姓名、帳號或裝置識別碼，因為本應用程式沒有這類資訊可傳送。如同任何網路請求，傳輸過程中的網路可看見您的 IP 位址。';
 
   @override
   String get privacySection3Title => '使用分析';

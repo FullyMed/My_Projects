@@ -143,6 +143,7 @@ class _SearchPageState extends State<SearchPage> {
             routeLabel: routeLabel,
             resultsEmpty: resultsEmpty,
             unservedModes: fare.unservedModes,
+            splitFare: fare.splitFareModes.isNotEmpty,
             isLoading: fare.isLoading,
             errorKey: fare.errorMessage,
             hasSearched: fare.hasSearched,
@@ -325,6 +326,7 @@ class _ResultsCard extends StatelessWidget {
     required this.routeLabel,
     required this.resultsEmpty,
     required this.unservedModes,
+    required this.splitFare,
     required this.isLoading,
     required this.errorKey,
     required this.hasSearched,
@@ -338,6 +340,7 @@ class _ResultsCard extends StatelessWidget {
   final String? routeLabel;
   final bool resultsEmpty;
   final List<TransportMode> unservedModes;
+  final bool splitFare;
   final bool isLoading;
   final String? errorKey;
   final bool hasSearched;
@@ -367,6 +370,10 @@ class _ResultsCard extends StatelessWidget {
         return TffEmptyState(title: l10n.searchEmptyPickTitle, body: l10n.searchEmptyPickBody, icon: Icons.place_rounded);
       }
       return TffEmptyState(title: l10n.searchEmptyReadyTitle, body: l10n.searchEmptyReadyBody, icon: Icons.search_rounded);
+    }
+
+    if (resultsEmpty && splitFare) {
+      return TffEmptyState(title: l10n.routeSplitFareTitle, body: l10n.routeSplitFareBody, icon: Icons.call_split_rounded);
     }
 
     if (resultsEmpty && unservedModes.isNotEmpty) {

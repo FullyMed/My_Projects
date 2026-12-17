@@ -1,165 +1,96 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
+import 'package:taiwan_fare_finder/config/places.g.dart';
 import 'package:taiwan_fare_finder/models/location.dart';
 
 class LocationService {
-  static const List<Location> starterLocations = [
-    Location(
-      id: 'city_taipei',
-      nameEn: 'Taipei',
-      nameZhHant: '台北',
-      nameId: 'Taipei',
-      cityEn: 'Taipei',
-      cityZhHant: '台北',
-      cityId: 'Taipei',
-    ),
-    Location(
-      id: 'city_new_taipei',
-      nameEn: 'New Taipei',
-      nameZhHant: '新北',
-      nameId: 'New Taipei',
-      cityEn: 'New Taipei',
-      cityZhHant: '新北',
-      cityId: 'New Taipei',
-    ),
-    Location(
-      id: 'city_taoyuan',
-      nameEn: 'Taoyuan',
-      nameZhHant: '桃園',
-      nameId: 'Taoyuan',
-      cityEn: 'Taoyuan',
-      cityZhHant: '桃園',
-      cityId: 'Taoyuan',
-    ),
-    Location(
-      id: 'city_hsinchu',
-      nameEn: 'Hsinchu',
-      nameZhHant: '新竹',
-      nameId: 'Hsinchu',
-      cityEn: 'Hsinchu',
-      cityZhHant: '新竹',
-      cityId: 'Hsinchu',
-    ),
-    Location(
-      id: 'city_taichung',
-      nameEn: 'Taichung',
-      nameZhHant: '台中',
-      nameId: 'Taichung',
-      cityEn: 'Taichung',
-      cityZhHant: '台中',
-      cityId: 'Taichung',
-    ),
-    Location(
-      id: 'city_tainan',
-      nameEn: 'Tainan',
-      nameZhHant: '台南',
-      nameId: 'Tainan',
-      cityEn: 'Tainan',
-      cityZhHant: '台南',
-      cityId: 'Tainan',
-    ),
-    Location(
-      id: 'city_kaohsiung',
-      nameEn: 'Kaohsiung',
-      nameZhHant: '高雄',
-      nameId: 'Kaohsiung',
-      cityEn: 'Kaohsiung',
-      cityZhHant: '高雄',
-      cityId: 'Kaohsiung',
-    ),
-    Location(
-      id: 'city_keelung',
-      nameEn: 'Keelung',
-      nameZhHant: '基隆',
-      nameId: 'Keelung',
-      cityEn: 'Keelung',
-      cityZhHant: '基隆',
-      cityId: 'Keelung',
-    ),
-    Location(
-      id: 'city_banqiao',
-      nameEn: 'Banqiao',
-      nameZhHant: '板橋',
-      nameId: 'Banqiao',
-      cityEn: 'New Taipei',
-      cityZhHant: '新北',
-      cityId: 'New Taipei',
-    ),
-    Location(
-      id: 'city_chiayi',
-      nameEn: 'Chiayi',
-      nameZhHant: '嘉義',
-      nameId: 'Chiayi',
-      cityEn: 'Chiayi',
-      cityZhHant: '嘉義',
-      cityId: 'Chiayi',
-    ),
-    Location(
-      id: 'city_changhua',
-      nameEn: 'Changhua',
-      nameZhHant: '彰化',
-      nameId: 'Changhua',
-      cityEn: 'Changhua',
-      cityZhHant: '彰化',
-      cityId: 'Changhua',
-    ),
-    Location(
-      id: 'city_yunlin',
-      nameEn: 'Yunlin',
-      nameZhHant: '雲林',
-      nameId: 'Yunlin',
-      cityEn: 'Yunlin',
-      cityZhHant: '雲林',
-      cityId: 'Yunlin',
-    ),
-    Location(
-      id: 'city_miaoli',
-      nameEn: 'Miaoli',
-      nameZhHant: '苗栗',
-      nameId: 'Miaoli',
-      cityEn: 'Miaoli',
-      cityZhHant: '苗栗',
-      cityId: 'Miaoli',
-    ),
-  ];
-
   /// Curated list that should feel helpful even before the user has history.
-  static List<Location> popular() {
-    final ids = {
-      'city_taipei',
-      'city_banqiao',
-      'city_taoyuan',
-      'city_hsinchu',
-      'city_taichung',
-      'city_tainan',
-      'city_kaohsiung',
-    };
-    return starterLocations.where((l) => ids.contains(l.id)).toList();
+  static List<Location> popular() => const [
+        'Taipei',
+        'Banqiao',
+        'Taoyuan',
+        'Hsinchu',
+        'Taichung',
+        'Tainan',
+        'Kaohsiung',
+        'tra:7000', // Hualien
+      ].map((t) => _byToken[t.toLowerCase()]!).toList();
+
+  static final RegExp _punctuation = RegExp(r'[\s\p{P}\p{S}]+', unicode: true);
+  static final RegExp _stationWord = RegExp(r'(station|車站|站)$');
+
+  /// How names are compared: 臺 and 台 are two ways to write the same
+  /// character, "suao" should find Su'ao, and "花蓮站" should find 花蓮.
+  /// `squash` in scripts/update_stations.py does the same.
+  static String _normalize(String raw) {
+    final name =
+        raw.toLowerCase().replaceAll('臺', '台').replaceAll(_punctuation, '');
+    final short = name.replaceFirst(_stationWord, '');
+    return short.isEmpty ? name : short;
   }
 
-  /// 臺 and 台 are two ways to write the same character. The list uses 台, but
-  /// many people type the formal 臺北.
-  static String _normalize(String raw) => raw.trim().toLowerCase().replaceAll('臺', '台');
+  static final Map<String, Location> _byToken = {
+    for (final l in places) l.queryToken.toLowerCase(): l,
+  };
 
+  /// City places come last in [places], so a code leads to its own station.
+  static final Map<String, Location> _byCode = () {
+    final map = <String, Location>{};
+    for (final l in places) {
+      for (final c in l.codes) {
+        map.putIfAbsent(c.toLowerCase(), () => l);
+      }
+    }
+    return map;
+  }();
+
+  static final List<_SearchEntry> _index = [
+    // Cities first, so "Taoyuan" offers the city before the stations in it.
+    for (final l in [
+      ...places.where((l) => l.isCity),
+      ...places.where((l) => !l.isCity),
+    ])
+      _SearchEntry(
+        l,
+        [l.nameEn, l.nameZhHant, ...l.aliases].map(_normalize).toList(),
+        [l.cityEn, l.cityZhHant].map(_normalize).toList(),
+      ),
+  ];
+
+  /// Places matching [query], best first: the exact name, then names that
+  /// start with it, then names that contain it, then stations in that city.
   static List<Location> filter(String query) {
     final q = _normalize(query);
     if (q.isEmpty) return const [];
-    return starterLocations.where((l) {
-      return l.nameEn.toLowerCase().contains(q) ||
-          l.nameZhHant.toLowerCase().contains(q) ||
-          l.nameId.toLowerCase().contains(q) ||
-          l.cityEn.toLowerCase().contains(q) ||
-          l.cityZhHant.toLowerCase().contains(q) ||
-          l.cityId.toLowerCase().contains(q);
-    }).toList();
+    final ranked = List.generate(4, (_) => <Location>[]);
+    for (final e in _index) {
+      final rank = e.names.contains(q)
+          ? 0
+          : e.names.any((n) => n.startsWith(q))
+              ? 1
+              : e.names.any((n) => n.contains(q))
+                  ? 2
+                  : e.cities.any((c) => c.contains(q))
+                      ? 3
+                      : -1;
+      if (rank >= 0) ranked[rank].add(e.location);
+    }
+    return [for (final r in ranked) ...r];
   }
 
+  /// The place for a stored token, a station code or an exact name.
   static Location? findByAnyName(String raw) {
+    final key = raw.trim().toLowerCase();
+    final known = _byToken[key] ?? _byCode[key];
+    if (known != null) return known;
+
     final q = _normalize(raw);
     if (q.isEmpty) return null;
-    for (final l in starterLocations) {
-      if (l.nameEn.trim().toLowerCase() == q || l.nameZhHant.trim().toLowerCase() == q || l.nameId.trim().toLowerCase() == q) return l;
+    for (final e in _index) {
+      if (e.names.contains(q)) return e.location;
     }
-    debugPrint('LocationService: could not map "$raw" to a starter location.');
+    debugPrint('LocationService: could not map "$raw" to a place.');
     return null;
   }
 
@@ -172,14 +103,44 @@ class LocationService {
   static String routeLabel(String origin, String destination, Locale locale) =>
       '${displayName(origin, locale)} → ${displayName(destination, locale)}';
 
+  /// [locations] by English city name, north to south, the city itself first.
   static Map<String, List<Location>> groupByCityEn(Iterable<Location> locations) {
-    final map = <String, List<Location>>{};
+    final map = {for (final c in cityOrder) c: <Location>[]};
     for (final l in locations) {
       map.putIfAbsent(l.cityEn, () => <Location>[]).add(l);
     }
-    for (final entry in map.entries) {
-      entry.value.sort((a, b) => a.nameEn.compareTo(b.nameEn));
+    map.removeWhere((_, list) => list.isEmpty);
+    int cityFirst(Location l) => l.isCity ? (l.nameEn == l.cityEn ? 0 : 1) : 2;
+    for (final list in map.values) {
+      list.sort((a, b) {
+        final c = cityFirst(a).compareTo(cityFirst(b));
+        return c != 0 ? c : a.nameEn.compareTo(b.nameEn);
+      });
     }
     return map;
   }
+
+  /// Roads and tracks bend, so a trip is about a quarter longer than the
+  /// straight line between two places.
+  static const _detour = 1.25;
+
+  /// Estimated travel distance in km between two stored tokens, at least 1.
+  static int roadKm(String origin, String destination) {
+    final a = findByAnyName(origin), b = findByAnyName(destination);
+    if (a?.lat == null || b?.lat == null) return 1;
+    double rad(double deg) => deg * pi / 180;
+    final h = pow(sin(rad(b!.lat! - a!.lat!) / 2), 2) +
+        cos(rad(a.lat!)) *
+            cos(rad(b.lat!)) *
+            pow(sin(rad(b.lng! - a.lng!) / 2), 2);
+    return max(1, (12742 * asin(sqrt(h)) * _detour).round());
+  }
+}
+
+class _SearchEntry {
+  const _SearchEntry(this.location, this.names, this.cities);
+
+  final Location location;
+  final List<String> names;
+  final List<String> cities;
 }

@@ -44,6 +44,7 @@ final _offline =
     MockClient((_) async => throw const SocketException('no network'));
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('mock data is deterministic for the same route and mode', () async {
@@ -93,8 +94,12 @@ void main() {
     expect(res.warningCode, FareService.warningShowingCached);
     expect(res.results.single.source, FareSource.cache);
     expect(res.results.single.fares.adult, 994);
-    expect(res.results.single.fares.studentEstimated, isTrue,
-        reason: 'flag survives the cache round-trip');
+    expect(res.results.single.fares.student, isNull,
+        reason: 'a missing price must not come back as 0');
+    expect(res.results.single.notes, [
+      const FareNote(FareNote.localPriceKey, 640),
+      FareNote.discountsVary,
+    ]);
   });
 
   test('API failure without cache throws (controller shows search_failed)',
@@ -120,6 +125,61 @@ void main() {
     final cached =
         await s.search(query: q, offline: true, dataMode: DataMode.mock);
     expect(cached.results.single.source, FareSource.cache);
+  });
+
+  test('offline: metro fares work without a saved search, in API mode only',
+      () async {
+    final s = _service(client: _offline);
+    final q = _q('trtc:r02', 'trtc:bl18', [TransportMode.mrt]);
+
+    final res = await s.search(query: q, offline: true, dataMode: DataMode.api);
+    expect(res.results.single.source, FareSource.official);
+    expect(res.results.single.isMock, isFalse);
+
+    // With other modes in the search, offline stays cache-only.
+    final mixed = await s.search(
+        query: _q('trtc:r02', 'trtc:bl18',
+            [TransportMode.mrt, TransportMode.bus]),
+        offline: true,
+        dataMode: DataMode.api);
+    expect(mixed.results, isEmpty);
+  });
+
+  test('API mode: a trip on two companies\' metros is not called unserved',
+      () async {
+    final res = await _service(client: _traOk).search(
+        query: _q('trtc:r02', 'ntmc:y12', [TransportMode.mrt]),
+        offline: false,
+        dataMode: DataMode.api);
+    expect(res.results, isEmpty);
+    expect(res.splitFareModes, [TransportMode.mrt]);
+    expect(res.unservedModes, isEmpty);
+  });
+
+  test('a fare saved by the old version still opens, student guess included',
+      () {
+    final old = FareResult.fromJson({
+      'id': 'api_hsr_1000_1070',
+      'userId': 'u1',
+      'queryKey': 'k',
+      'mode': 'hsr',
+      'distanceKm': 340,
+      'durationMin': 94,
+      'transferSummary': 'transfer_direct',
+      'fares': {
+        'adult': 1490,
+        'student': 1267,
+        'child': 745,
+        'senior': 745,
+        'studentEstimated': true
+      },
+      'source': 'cache',
+      'created_at': '2026-12-01T10:00:00.000',
+      'updated_at': '2026-12-01T10:00:00.000',
+    })!;
+    expect(old.fares.student, 1267);
+    expect(old.fares.studentEstimated, isTrue);
+    expect(old.notes, isEmpty);
   });
 
   test('cache keeps at most 100 queries (LRU)', () async {

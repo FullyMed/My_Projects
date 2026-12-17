@@ -29,7 +29,7 @@ class LocationField extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     final display = value == null ? '' : value!.nameForLocale(l10n.locale);
-    final city = value == null ? '' : value!.cityForLocale(l10n.locale);
+    final subtitle = value == null ? '' : LocationListItem.subtitleFor(value!, l10n);
 
     Future<void> pick() async {
       final picked = await LocationPickerSheet.show(
@@ -85,7 +85,7 @@ class LocationField extends StatelessWidget {
                       children: [
                         Text(display, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 2),
-                        Text(city, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ],
                     ),
             ),

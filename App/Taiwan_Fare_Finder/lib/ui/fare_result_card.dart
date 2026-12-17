@@ -11,12 +11,14 @@ const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
 
 /// One fare result.
 ///
-/// - Header: mode name, source badge (Live / Mock data / Saved) and an optional
+/// - Header: mode name, source badge (Live / Official price / Mock data / Saved) and an optional
 ///   [trailing] action; the route [subtitle] gets its own full-width line so it
 ///   never gets cut off by the badge.
 /// - The adult fare is the big number. The other passenger fares sit in rows
 ///   below it, label on the left and price on the right, so they stay readable
-///   at any width and any system text size.
+///   at any width and any system text size. A passenger type without an
+///   official price has no row.
+/// - Notes under the prices say what they cover (see [FareNote]).
 /// - Then distance, duration and transfers, and when the result was fetched.
 class FareResultCard extends StatelessWidget {
   const FareResultCard({
@@ -46,7 +48,7 @@ class FareResultCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final localeTag = Localizations.localeOf(context).toLanguageTag();
     final moneyFmt = NumberFormat.decimalPattern(localeTag);
-    final updatedFmt = DateFormat.yMMMd(localeTag).add_Hm();
+    final updatedFmt = result.isBundled ? DateFormat.yMMMd(localeTag) : DateFormat.yMMMd(localeTag).add_Hm();
     String money(int v) => 'NT\$${moneyFmt.format(v)}';
 
     final headerTitle = title ?? l10n.modeLabel(result.mode);
@@ -54,6 +56,20 @@ class FareResultCard extends StatelessWidget {
         '${result.distanceKm} ${l10n.kmShort} • ${result.durationMinutes} ${l10n.minutesShort} • ${_transferText(l10n, result.transferSummary)}';
     final updatedLine = '${l10n.lastUpdated}: ${updatedFmt.format(result.fetchedAt)}';
     final fares = result.fares;
+    final tiers = [
+      if (fares.student case final price?)
+        _TierRow(
+          icon: Icons.school_rounded,
+          label: fares.studentEstimated ? '${l10n.student} (${l10n.estimatedShort})' : l10n.student,
+          value: money(price),
+        ),
+      if (fares.child case final price?) _TierRow(icon: Icons.child_care_rounded, label: l10n.child, value: money(price)),
+      if (fares.senior case final price?) _TierRow(icon: Icons.elderly_rounded, label: l10n.senior, value: money(price)),
+    ];
+    final notes = [
+      for (final n in result.notes)
+        if (_noteText(l10n, n, money) case final line?) line,
+    ];
 
     return TffCard(
       child: Column(
@@ -101,32 +117,27 @@ class FareResultCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-              child: Column(
-                children: [
-                  _TierRow(
-                    icon: Icons.school_rounded,
-                    label: fares.studentEstimated ? '${l10n.student} (${l10n.estimatedShort})' : l10n.student,
-                    value: money(fares.student),
-                  ),
-                  _TierRow(icon: Icons.child_care_rounded, label: l10n.child, value: money(fares.child)),
-                  _TierRow(icon: Icons.elderly_rounded, label: l10n.senior, value: money(fares.senior)),
-                ],
+          if (tiers.isNotEmpty) ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                child: Column(children: tiers),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          for (final note in notes) ...[
+            Text(note, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.4)),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          if (notes.isNotEmpty) const SizedBox(height: AppSpacing.sm),
           Text(
             metaLine,
             style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant, fontFeatures: _tabular),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(updatedLine, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -140,13 +151,31 @@ class FareResultCard extends StatelessWidget {
       'transfer_direct' => l10n.transferDirect,
       'transfer_one' => l10n.transferOne,
       'transfer_one_to_two' => l10n.transferOneToTwo,
+      'transfer_two' => l10n.transferTwo,
+      'transfer_needed' => l10n.transferNeeded,
       'transfer_dock_swap' => l10n.transferDockSwap,
       _ => keyOrText,
     };
   }
+
+  /// Null for a key this version doesn't know (a save from a newer one).
+  String? _noteText(TffLocalizations l10n, FareNote note, String Function(int) money) {
+    if (note.key == FareNote.localPriceKey) {
+      return note.price == null ? null : l10n.noteTraLocalPrice(money(note.price!));
+    }
+    return switch (note) {
+      FareNote.discountsVary => l10n.noteDiscountsVary,
+      FareNote.localOnly => l10n.noteTraLocalOnly,
+      FareNote.localWithChange => l10n.noteTraLocalChange,
+      FareNote.taipeiChild => l10n.noteMetroTaipeiChild,
+      FareNote.notListed => l10n.noteMetroNotListed,
+      _ => null,
+    };
+  }
 }
 
-/// Where a fare came from. Live (teal, the brand color) is the one to trust;
+/// Where a fare came from. Live and Official price (teal, the brand color) are
+/// TDX prices: downloaded just now, or shipped with the app and dated.
 /// Mock data is an amber caution; Saved is neutral.
 class _SourceBadge extends StatelessWidget {
   const _SourceBadge({required this.source});
@@ -161,6 +190,14 @@ class _SourceBadge extends StatelessWidget {
       FareSource.live => TffBadge(
           label: l10n.sourceLive,
           icon: Icons.bolt_rounded,
+          iconColor: cs.onPrimaryContainer,
+          labelColor: cs.onPrimaryContainer,
+          backgroundColor: cs.primaryContainer,
+          borderColor: cs.primary.withValues(alpha: 0.25),
+        ),
+      FareSource.official => TffBadge(
+          label: l10n.sourceOfficial,
+          icon: Icons.verified_rounded,
           iconColor: cs.onPrimaryContainer,
           labelColor: cs.onPrimaryContainer,
           backgroundColor: cs.primaryContainer,

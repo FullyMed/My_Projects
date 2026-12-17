@@ -169,20 +169,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataModeBody =>
-      'Mock shows made-up but consistent fares and works offline. API gets real HSR and TRA fares from TDX; the other modes still use mock data.';
+      'Mock shows made-up but consistent fares and works offline. API shows official HSR, TRA and MRT fares from TDX. Bus and YouBike still use mock data.';
 
   @override
   String get dataModeMock => 'Mock';
 
   @override
-  String get dataModeApi => 'API (HSR & TRA)';
+  String get dataModeApi => 'API (HSR, TRA & MRT)';
 
   @override
   String get offlineMode => 'Offline mode';
 
   @override
   String get offlineModeBody =>
-      'Only show fares you\'ve already looked up. The app won\'t fetch or make up anything new.';
+      'Only show fares you\'ve already looked up. Nothing gets downloaded. In API mode, MRT fares still work, because they come with the app.';
 
   @override
   String get dataManagement => 'Data management';
@@ -282,6 +282,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceLive => 'Live';
 
   @override
+  String get sourceOfficial => 'Official price';
+
+  @override
+  String get noteDiscountsVary =>
+      'Student and early-bird discounts depend on the train, so they aren\'t shown.';
+
+  @override
+  String noteTraLocalPrice(Object price) {
+    return 'These prices are for express trains. A local train costs $price.';
+  }
+
+  @override
+  String get noteTraLocalOnly =>
+      'Only local trains run straight through here, so these are local-train prices.';
+
+  @override
+  String get noteTraLocalChange =>
+      'No train runs the whole way. These are local-train prices, and an express for part of the trip costs more.';
+
+  @override
+  String get noteMetroTaipeiChild =>
+      'The child fare is for children registered in Taipei or New Taipei.';
+
+  @override
+  String get noteMetroNotListed =>
+      'Passenger types with no listed price aren\'t shown.';
+
+  @override
   String get routeNotServedTitle => 'No service on this route';
 
   @override
@@ -295,6 +323,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get routeSplitFareTitle => 'No single price for this trip';
+
+  @override
+  String get routeSplitFareBody =>
+      'You can get there by metro, but two companies run the lines and each one charges its own fare. Search each part on its own to see both prices.';
+
+  @override
+  String get routeSplitFareList =>
+      'No single MRT price: two companies run these lines, and each one charges its own fare.';
+
+  @override
   String get estimatedShort => 'est.';
 
   @override
@@ -305,6 +344,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferOneToTwo => '1–2 transfers';
+
+  @override
+  String get transferTwo => '2 or more transfers';
+
+  @override
+  String get transferNeeded => 'Change trains on the way';
 
   @override
   String get transferDockSwap => 'Swap bikes midway';
@@ -344,7 +389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'Everything you search and save stays on this device. You don\'t need an account, and the app doesn\'t track you.';
+      'Your searches and saved routes stay on this device. You don\'t need an account, and the app doesn\'t track you.';
 
   @override
   String get privacyReadMore => 'Read more';
@@ -359,6 +404,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutDataSource => 'Data source';
 
   @override
+  String get aboutTdxCredit =>
+      'Rail and metro data from TDX, the open-data platform of Taiwan\'s Ministry of Transportation and Communications. 資料介接「交通部TDX平臺」';
+
+  @override
+  String aboutMetroDate(Object date) {
+    return 'Metro prices in this version are from $date.';
+  }
+
+  @override
   String get notFoundTitle => 'Page not found';
 
   @override
@@ -371,7 +425,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get termsOfUse => 'Terms of Use';
 
   @override
-  String get termsLastUpdated => 'Last updated: October 15, 2026';
+  String get termsLastUpdated => 'Last updated: December 17, 2026';
 
   @override
   String get termsIntro =>
@@ -396,7 +450,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsSection3Body =>
-      'With API mode on, the App gets High Speed Rail (HSR) and Taiwan Railway (TRA) fares from Taiwan\'s official TDX open-data platform. MRT, bus and YouBike fares are the App\'s own estimates, not official prices, and so is the student fare for HSR and TRA. Any fare or travel time can be out of date or wrong, so check with the operator before you travel.';
+      'With API mode on, the App shows High Speed Rail (HSR), Taiwan Railway (TRA), metro and light rail fares from Taiwan\'s official TDX open-data platform. HSR and TRA fares are downloaded when you search. Metro and light rail fares come with the App and carry the date we downloaded them, so they can be older than the operator\'s own list. Bus and YouBike fares are the App\'s own estimates, not official prices. Any fare or travel time can be out of date or wrong, so check with the operator before you travel.';
 
   @override
   String get termsSection4Title => 'Acceptable use';
@@ -417,7 +471,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsSection6Body =>
-      'Live HSR and TRA fares come from TDX (Transport Data eXchange), the open-data platform run by Taiwan\'s Ministry of Transportation and Communications (tdx.transportdata.tw). TDX\'s own terms apply to that data, and we don\'t control them.';
+      'HSR, TRA, metro and light rail fares come from TDX (Transport Data eXchange), the open-data platform run by Taiwan\'s Ministry of Transportation and Communications (tdx.transportdata.tw). TDX\'s own terms apply to that data, and we don\'t control them.';
 
   @override
   String get termsSection7Title => 'Changes to these terms';
@@ -455,7 +509,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacySection2Body =>
-      'In Mock mode, nothing you search leaves your device. In API mode, the App downloads the full HSR and TRA fare tables from our small relay server, a proxy hosted on Cloudflare, and looks up your route on your device. So your origin and destination never leave it. The relay gets the tables from Taiwan\'s official TDX open-data platform. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.';
+      'In Mock mode, nothing you search leaves your device. In API mode, the App downloads fare tables from our small relay server, a proxy hosted on Cloudflare, and looks up your route on your device. For HSR that\'s one table for every route. For TRA there\'s one table per starting station, so the relay can see which TRA station a search starts from, but not where you\'re going. Metro fares come with the App and need no download. The relay gets its tables from Taiwan\'s official TDX open-data platform. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.';
 
   @override
   String get privacySection3Title => 'Analytics';

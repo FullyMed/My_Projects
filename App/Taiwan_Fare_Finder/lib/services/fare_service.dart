@@ -8,12 +8,16 @@ import 'package:taiwan_fare_finder/models/fare_result.dart';
 import 'package:taiwan_fare_finder/models/route_query.dart';
 import 'package:taiwan_fare_finder/models/transport_mode.dart';
 import 'package:taiwan_fare_finder/services/local_storage_service.dart';
+import 'package:taiwan_fare_finder/services/location_service.dart';
+import 'package:taiwan_fare_finder/services/metro_fare_service.dart';
+import 'package:taiwan_fare_finder/services/route_exceptions.dart';
+import 'package:taiwan_fare_finder/services/station_tables.dart';
 import 'package:taiwan_fare_finder/services/tdx_auth_service.dart';
 import 'package:taiwan_fare_finder/services/tdx_fare_service.dart';
 import 'package:taiwan_fare_finder/utils/travel_duration.dart';
 
 class FareSearchResponse {
-  const FareSearchResponse({required this.results, required this.usedCache, this.warningCode, this.unservedModes = const []});
+  const FareSearchResponse({required this.results, required this.usedCache, this.warningCode, this.unservedModes = const [], this.splitFareModes = const []});
 
   final List<FareResult> results;
   final bool usedCache;
@@ -22,6 +26,10 @@ class FareSearchResponse {
   /// (API mode only, e.g. HSR from Keelung). Not an error — the UI says
   /// "not served" for these while still showing the other modes.
   final List<TransportMode> unservedModes;
+
+  /// Modes that make the trip, but only with tickets from two companies, so
+  /// there is no single price (API mode only, e.g. Taipei Metro + Circular line).
+  final List<TransportMode> splitFareModes;
 
   /// Optional warning code to be surfaced non-blockingly by the UI.
   final String? warningCode;
@@ -36,18 +44,24 @@ class FareCacheStats {
 
 class FareService {
   FareService({
-    required this.storage,
+    required LocalStorageService storage,
     required TdxAuthService authService,
     String proxyBaseUrl = '',
     http.Client? httpClient,
-  }) : _tdx = TdxFareService(
+  }) : this._(storage, authService, proxyBaseUrl, httpClient, StationTables());
+
+  FareService._(this.storage, TdxAuthService authService, String proxyBaseUrl, http.Client? httpClient, StationTables stations)
+      : _tdx = TdxFareService(
           authService: authService,
           proxyBaseUrl: proxyBaseUrl,
+          stations: stations,
           client: httpClient,
-        );
+        ),
+        _metro = MetroFareService(stations);
 
   final LocalStorageService storage;
   final TdxFareService _tdx;
+  final MetroFareService _metro;
 
   static const _cacheKey = 'tff_fare_cache';
   static const int _maxCachedQueries = 100;
@@ -59,33 +73,6 @@ class FareService {
   /// When offline mode is disabled, [usedCacheFallback] can become true if the
   /// online operation fails and cached results exist.
   static const String warningShowingCached = 'showing_cached_results';
-
-  static const Map<String, int> _cityKm = {
-    'Keelung': 0,
-    'Taipei': 20,
-    'New Taipei': 25,
-    'Banqiao': 25,
-    'Taoyuan': 45,
-    'Hsinchu': 80,
-    'Miaoli': 120,
-    'Taichung': 170,
-    'Changhua': 200,
-    'Yunlin': 240,
-    'Chiayi': 280,
-    'Tainan': 320,
-    'Kaohsiung': 360,
-  };
-
-  static const List<String> suggestedStops = [
-    'Taipei',
-    'Banqiao',
-    'Taoyuan',
-    'Hsinchu',
-    'Taichung',
-    'Chiayi',
-    'Tainan',
-    'Kaohsiung'
-  ];
 
   // NOTE: We intentionally do not seed mock cache anymore.
   // Offline mode should be truthful: if the user hasn't searched online yet,
@@ -104,8 +91,10 @@ class FareService {
   Future<FareSearchResponse> search({required RouteQuery query, required bool offline, required DataMode dataMode}) async {
     final queryKey = query.cacheKey;
 
-    // 1) Strict cache-only when offline.
-    if (offline) {
+    // 1) Strict cache-only when offline. Metro fares ship with the app, so a
+    // metro search needs no connection.
+    final metroOnly = query.modes.length == 1 && query.modes.single == TransportMode.mrt;
+    if (offline && !(metroOnly && dataMode == DataMode.api)) {
       final cached = await getCachedForQueryKey(queryKey, userId: query.userId);
       return FareSearchResponse(results: cached.map((e) => e.copyWith(source: FareSource.cache)).toList(), usedCache: true);
     }
@@ -113,12 +102,13 @@ class FareService {
     // 2) "Online" path.
     try {
       final unserved = <TransportMode>[];
+      final split = <TransportMode>[];
       final results = switch (dataMode) {
-        DataMode.api => await _searchApi(query: query, unserved: unserved),
+        DataMode.api => await _searchApi(query: query, unserved: unserved, split: split),
         DataMode.mock => _searchMock(query: query),
       };
       await replaceCache(userId: query.userId, queryKey: queryKey, results: results);
-      return FareSearchResponse(results: results, usedCache: false, unservedModes: unserved);
+      return FareSearchResponse(results: results, usedCache: false, unservedModes: unserved, splitFareModes: split);
     } catch (e) {
       debugPrint('FareService: online search failed, attempting cache fallback: $e');
       final cached = await getCachedForQueryKey(queryKey, userId: query.userId);
@@ -143,30 +133,32 @@ class FareService {
     return out;
   }
 
-  /// Live HSR/TRA via TDX; every other mode uses the mock. A mode whose
-  /// station doesn't exist for this route is added to [unserved] and skipped —
-  /// any other failure propagates so [search] can fall back to cache.
-  Future<List<FareResult>> _searchApi({required RouteQuery query, required List<TransportMode> unserved}) async {
-    final distanceKm = _estimateDistanceKm(query.origin, query.destination);
+  /// Live HSR/TRA via TDX, metro from the bundled table, the rest mocked. A mode
+  /// that doesn't serve this route is added to [unserved] and skipped, one
+  /// without a single price to [split]. Any other failure propagates so
+  /// [search] can fall back to cache.
+  Future<List<FareResult>> _searchApi({required RouteQuery query, required List<TransportMode> unserved, required List<TransportMode> split}) async {
     final results = <FareResult>[];
 
     for (final mode in query.modes) {
-      switch (mode) {
-        case TransportMode.hsr || TransportMode.tra:
-          try {
-            results.add(await _tdx.fetch(query: query, mode: mode, distanceKm: distanceKm));
-          } on RouteNotServedException catch (e) {
-            debugPrint('FareService: $e');
-            unserved.add(mode);
-          }
-        default:
-          results.add(_mock(
-            userId: query.userId,
-            queryKey: query.cacheKey,
-            mode: mode,
-            distanceKm: distanceKm,
-            now: DateTime.now(),
-          ));
+      try {
+        results.add(switch (mode) {
+          TransportMode.hsr || TransportMode.tra => await _tdx.fetch(query: query, mode: mode),
+          TransportMode.mrt => await _metro.fetch(query),
+          TransportMode.bus || TransportMode.youBike => _mock(
+              userId: query.userId,
+              queryKey: query.cacheKey,
+              mode: mode,
+              distanceKm: _estimateDistanceKm(query.origin, query.destination),
+              now: DateTime.now(),
+            ),
+        });
+      } on RouteNotServedException catch (e) {
+        debugPrint('FareService: $e');
+        unserved.add(mode);
+      } on SplitFareException catch (e) {
+        debugPrint('FareService: $e');
+        split.add(mode);
       }
     }
     return results;
@@ -264,12 +256,8 @@ class FareService {
     await storage.writeList(_cacheKey, [...others, ...mine.map((e) => e.toJson())]);
   }
 
-  int _estimateDistanceKm(String origin, String destination) {
-    final a = _cityKm[origin] ?? 0;
-    final b = _cityKm[destination] ?? 0;
-    final d = (a - b).abs();
-    return max(3, d);
-  }
+  int _estimateDistanceKm(String origin, String destination) =>
+      max(3, LocationService.roadKm(origin, destination));
 
   FareResult _mock({required String userId, required String queryKey, required TransportMode mode, required int distanceKm, required DateTime now}) {
     // Deterministic mock rules:

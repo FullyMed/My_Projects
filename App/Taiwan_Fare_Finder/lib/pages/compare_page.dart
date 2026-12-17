@@ -350,6 +350,11 @@ class _ComparePageState extends State<ComparePage> {
                       dataMode: settings.dataMode)
                   : null,
             );
+          } else if (sorted.isEmpty && fare.splitFareModes.isNotEmpty) {
+            results = TffEmptyState(
+                title: l10n.routeSplitFareTitle,
+                body: l10n.routeSplitFareBody,
+                icon: Icons.call_split_rounded);
           } else if (sorted.isEmpty && fare.unservedModes.isNotEmpty) {
             results = TffEmptyState(
                 title: l10n.routeNotServedTitle,
@@ -368,10 +373,16 @@ class _ComparePageState extends State<ComparePage> {
                   ? null
                   : LocationService.routeLabel(fare.lastQuery!.origin,
                       fare.lastQuery!.destination, l10n.locale),
-              unservedNote: fare.unservedModes.isEmpty
-                  ? null
-                  : l10n.routeNotServedList(
-                      l10n.modesLabel(fare.unservedModes)),
+              notes: [
+                if (fare.unservedModes.isNotEmpty)
+                  (
+                    Icons.do_not_disturb_alt_rounded,
+                    l10n.routeNotServedList(
+                        l10n.modesLabel(fare.unservedModes))
+                  ),
+                if (fare.splitFareModes.isNotEmpty)
+                  (Icons.call_split_rounded, l10n.routeSplitFareList),
+              ],
             );
           }
 
@@ -491,7 +502,9 @@ int _transferCount(String summary) {
   if (s.isEmpty) return 99;
   if (s == 'transfer_direct') return 0;
   if (s == 'transfer_one') return 1;
+  if (s == 'transfer_needed') return 1;
   if (s == 'transfer_one_to_two') return 2;
+  if (s == 'transfer_two') return 2;
   if (s == 'transfer_dock_swap') return 0;
   if (s.contains('direct')) return 0;
   final m = RegExp(r'\d+').firstMatch(s);
@@ -514,15 +527,15 @@ List<Location> _recentFromHistory(List<SearchHistoryEntry> history) {
 
 class _CompareResults extends StatelessWidget {
   const _CompareResults(
-      {required this.results, this.routeLabel, this.unservedNote});
+      {required this.results, this.routeLabel, this.notes = const []});
 
   final List<FareResult> results;
 
   /// Localized route the results belong to (the form may have been edited).
   final String? routeLabel;
 
-  /// e.g. "Not served on this route: HSR" — modes skipped in API mode.
-  final String? unservedNote;
+  /// Modes skipped in API mode and why, e.g. "Not served on this route: HSR".
+  final List<(IconData, String)> notes;
 
   @override
   Widget build(BuildContext context) {
@@ -530,16 +543,15 @@ class _CompareResults extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (unservedNote != null) ...[
+        for (final (icon, note) in notes) ...[
           TffCard(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
-                Icon(Icons.do_not_disturb_alt_rounded,
-                    size: 20, color: cs.onSurfaceVariant),
+                Icon(icon, size: 20, color: cs.onSurfaceVariant),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(unservedNote!,
+                  child: Text(note,
                       style: Theme.of(context)
                           .textTheme
                           .bodyMedium

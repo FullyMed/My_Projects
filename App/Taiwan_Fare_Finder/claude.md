@@ -10,11 +10,12 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 flutter pub get          # install dependencies
 flutter run              # run on a connected device or emulator
 flutter analyze          # lint (flutter_lints)
-flutter test             # unit + widget tests (test/, 43 tests, real TDX fixtures)
+flutter test             # unit + widget tests (test/, 76 tests, real TDX fixtures)
 flutter gen-l10n         # regenerate the ARB localization stubs (rarely needed)
 flutter build apk        # build Android
 flutter build ios        # build iOS
 dart format <file>       # format NEW files only (see Key constraints)
+python scripts/update_stations.py check  # what changed at TDX (also: fetch, build)
 python scripts/gen_fonts.py  # regenerate the static font weights (needs fontTools)
 cd proxy && npm test     # Worker tests (Node's built-in runner, fakes only, no network)
 ```
@@ -29,7 +30,9 @@ cd proxy && npm test     # Worker tests (Node's built-in runner, fakes only, no 
 UI (pages, ui/) → Controllers (ChangeNotifier) → Services → LocalStorageService
                   SessionController             → UserService
                                                            → FareService (mock + TDX cache)
-                                                                └─ TdxFareService (internal) → TdxAuthService
+                                                                ├─ TdxFareService (HSR, TRA) → TdxAuthService
+                                                                ├─ MetroFareService (bundled fares)
+                                                                └─ StationTables (assets/stations/*.json)
                                                            → FavoritesService
                                                            → HistoryService
                                                            → SettingsService
@@ -67,7 +70,7 @@ Use `l10n.modeLabel(mode)` / `l10n.modesLabel(modes)` for transport-mode names, 
 All user-facing text (the ARB strings in every language, the store listings, the web metadata, `pubspec.yaml`'s description) and the human docs (`README.md`, `SECURITY.md`, `proxy/README.md`) went through the Humanizer and Stop Slop skills on 2026-10-15. Keep new copy in the same voice:
 
 - Plain and friendly, like a local who knows the trains. Talk to "you", keep sentences short, and say what happens in concrete terms ("Search it once while you're online and it'll be here offline too").
-- Be honest about the data. MRT, bus and YouBike prices are estimates, and so is the student fare for HSR and TRA. Never call them real fares, and never say the app works "fully offline": offline mode shows only the last 100 searches.
+- Be honest about the data. Bus and YouBike prices are estimates, and so is everything in Mock mode. Never call them real fares. Metro fares are official but dated, so say "official", never "live". Don't guess a price TDX doesn't list (student, early-bird): leave it out and say why. Also never say the app works "fully offline": offline mode shows the last 100 searches, plus metro fares in API mode.
 - No em dashes (use commas, periods or parentheses), no curly quotes or apostrophes, no hype words ("seamless", "vibrant", "ultimate", "in seconds"), no "-ly" filler adverbs, and no "not X, it's Y" contrasts.
 - Sentence-case headings and section titles. Keep proper names capitalized: "Terms of Use", "Privacy Policy", "HSR", "YouBike".
 - One name per thing. A bookmarked route is a "saved route" (`favorites` in code, 收藏路線 in Chinese, "rute tersimpan" in Indonesian). The offline cache counts are "saved searches" and "saved fares". Buttons use verbs ("Compare fares", not "Fare comparison").
@@ -80,11 +83,12 @@ All user-facing text (the ARB strings in every language, the store listings, the
 
 `SearchPage` → `FareController.search(origin, destination, modes, offline, dataMode)` → `FareService.search(...)`. `ComparePage` does the same through `CompareFareController`.
 
-- Offline on: returns cached results only. An empty result surfaces the `'offline_no_cache'` error key.
+- Offline on: returns cached results only, except that in API mode a metro-only search still works, because its fares are in the app. An empty result surfaces the `'offline_no_cache'` error key.
 - `DataMode.mock`: `_searchMock` seeds a deterministic FNV-1a hash with `(queryKey | mode)`, so the same route always gets the same fares and duration.
-- `DataMode.api`: `_searchApi` sends HSR and TRA to `TdxFareService` and uses the mock for every other mode. A mode that can't make the trip (Keelung has no HSR; New Taipei and Banqiao share one station) makes `TdxFareService` throw `RouteNotServedException`. `_searchApi` catches it per mode, skips that mode and returns it in `FareSearchResponse.unservedModes` → `FareController.unservedModes`. The UI shows "Not served on this route: HSR" above the other results on Compare, or a "No service on this route" empty state on Search. Any other failure aborts the whole search and falls back to cache with the `'showing_cached_results'` snack key, or `'search_failed'` if the cache is empty too. It never falls back to mock.
+- `DataMode.api`: `_searchApi` sends HSR and TRA to `TdxFareService`, MRT to `MetroFareService`, and uses the mock for bus and YouBike. A mode that can't make the trip (Keelung has no HSR; New Taipei and Banqiao share one station) throws `RouteNotServedException` (`lib/services/route_exceptions.dart`). `_searchApi` catches it per mode, skips that mode and returns it in `FareSearchResponse.unservedModes` → `FareController.unservedModes`. The UI shows "Not served on this route: HSR" above the other results on Compare, or a "No service on this route" empty state on Search. A metro trip that needs two companies' tickets throws `SplitFareException` and lands in `splitFareModes`, which the UI explains instead of adding two prices together. Any other failure aborts the whole search and falls back to cache with the `'showing_cached_results'` snack key, or `'search_failed'` if the cache is empty too. It never falls back to mock.
 - Cache: up to 100 queries, evicted least-recently-used by `updatedAt`, kept per `userId` (`_writeForUser` leaves other users' rows alone). `replaceCache` drops every older row of the same query first, so a mock HSR fare can't come back offline after API mode said "not served". The card's "Last updated" shows `fetchedAt` (`createdAt`), never `updatedAt`, which moves each time a saved result is opened.
-- `FareSource`: `mock` (deterministic fake, "Mock data" badge), `live` (fresh from TDX, teal "Live" badge), `cache` (from local storage, grey "Saved" badge). `replaceCache` stores everything as `cache`; `FareResult.isMock` still knows a saved estimate by its `mock_` ID, and the card then shows "Mock data" next to "Saved".
+- `FareSource`: `mock` (deterministic fake, "Mock data" badge), `live` (from TDX, teal "Live" badge), `official` (metro fares shipped with the app, teal "Official price" badge, date without a time), `cache` (from local storage, grey "Saved" badge). `replaceCache` stores everything as `cache`; `FareResult.isMock` still knows a saved estimate by its `mock_` ID, and the card then shows "Mock data" next to "Saved".
+- `FareBreakdown`'s student, child and senior are nullable, and the card skips a missing one. `FareResult.notes` (`FareNote`) holds the lines under the prices, as keys the card translates.
 
 Error and snack keys (`'offline_no_cache'`, `'search_failed'`, `'showing_cached_results'`) are raw strings the UI looks up through `TffLocalizations`.
 
@@ -95,23 +99,30 @@ Error and snack keys (`'offline_no_cache'`, `'search_failed'`, `'showing_cached_
 - Proxy mode (set): `TdxFareService` prefixes every request with the proxy URL and sends no `Authorization` header. The Cloudflare Worker in `proxy/` holds the secret and adds the token. This is the only supported release setup. Web builds refuse a direct call, so the secret can never land in `main.dart.js`.
 - Direct mode (unset): `TdxAuthService` (`lib/services/tdx_auth_service.dart`) runs the OAuth2 `client_credentials` flow with `AppConfig.tdxClientId` / `tdxClientSecret` (from the `TDX_CLIENT_ID` / `TDX_CLIENT_SECRET` defines, usually in a gitignored `tdx.env.json`) and keeps the token in memory, refreshing it 60 s before expiry. No secret is stored in source. Without credentials, `getToken()` throws and the search falls back to cache. Local development only.
 
-**Download whole tables, never one route.** TDX allows about 5 calls a minute on this key (measured 2026-12-17: the 6th gets a 429), and all users share the key. Until that day the app asked for one origin-destination pair at a time (about 290 different URLs), so two or three people searching new routes broke live fares for everyone. `TdxFareService._table` now downloads the HSR fares (132 rows), the TRA fares for the 12 stations the app offers (132 rows, one fixed `$filter`) and the HSR timetable, keeps each in memory for 12 hours, and looks the route up in it. Those 3 URLs are the same for every user, so the Worker's cache answers nearly all of them. Anything new that's fetched from TDX should follow the same pattern.
+**Download whole tables, never one route.** TDX allows about 5 calls a minute on this key (measured 2026-12-17: the 6th gets a 429) and 3 points a month (1 point = 1,500 calls or 150 MB), and all users share the key. `TdxFareService._table` downloads the HSR fares, the HSR timetable, and one TRA fare table per starting station (240 rows, `$filter=OriginStationID eq '1000'`). It keeps each in memory for 12 hours (the last 10) and looks the route up in it. The Worker keeps fares for 7 days and the timetable for 1. All of TRA in one table would be 60 MB, so that isn't an option. Anything new that's fetched from TDX should follow the same pattern.
+
+The Worker accepts only those three requests, and only TRA stations listed in `proxy/src/tra_stations.js` (generated). A new kind of request needs a change in `upstreamFor()` in `proxy/src/worker.js`, a test and a redeploy. The app reads the response's `Age` header, so "Last updated" says when the fares left TDX, not when the Worker handed over its copy.
 
 Every request has a 15-second timeout (`requestTimeout`); `http` has none of its own, and a stalled connection used to load forever. Station IDs must match `^[0-9A-Za-z]{2,10}$`. The app decodes TDX responses as UTF-8 from the raw bytes and checks their shape; any mismatch throws and the caller falls back to cache. Never use `resp.body`: without a charset header it decodes as Latin-1, which breaks the `成自` matching. `TdxFareService` takes an optional `http.Client` (passed through `FareService(httpClient:)`) so tests can serve fixtures, and creates its default client on first use.
 
 What `TdxFareService` (`lib/services/tdx_fare_service.dart`) fetches:
 
-- HSR: `THSR/ODFare`, plus `THSR/GeneralTimetable` for the shortest direct-train duration. With no direct trains it falls back to the speed estimate. Adult = `TicketType 1 / FareClass 1 / CabinClass 1`. Child and senior both use the concession fare `FareClass 9 / CabinClass 1` (half price, e.g. Taipei→Zuoying 1490 / 745), with 50% as a fallback.
-- TRA: `TRA/ODFare`. Adult = `成自`, child = `孩自`, senior = `愛孩自` (the concession fare for seniors 65+, disabled passengers and children), all Ziqiang. Duration uses the speed estimate, because TRA's many train types make timetable parsing unreliable.
-- Student fares are estimates on both railways, since neither sells a fixed student ticket. The student price is 85% of adult, flagged with `FareBreakdown.studentEstimated = true` (kept in the cache) and shown as "Student (est.)". Mock results don't set the flag, because the whole card already carries the Mock badge.
+- HSR: `THSR/ODFare`, plus `THSR/GeneralTimetable` for the shortest direct-train duration. With no direct trains it falls back to the speed estimate. Adult = `TicketType 1 / FareClass 1 / CabinClass 1`. Child and senior both use the concession fare `FareClass 9 / CabinClass 1` (half price, e.g. Taipei→Zuoying 1490 / 745).
+- TRA: `TRA/ODFare`. Adult = `成自` (express) or `成復` (local), child = `孩自` / `孩復`, senior = `愛孩自` / `愛孩復`. The express price is shown when an express runs straight through, with a note that gives the local price; otherwise the local price, with a note that says why. Distance and the fastest direct train come from `assets/stations/tra.json`, built from TRA's timetable; a trip with a change uses the speed estimate.
+- There is no student price. Neither railway has a fixed student ticket, so a note says discounts depend on the train. (Until 2026-12-17 the app guessed 85%.) TRA's youth fare of 12 January 2027 works the same way.
 - `fetch` throws `ArgumentError` for any other mode. `_searchApi` never sends other modes to it.
 
-Station name → TDX ID maps live in `lib/config/tdx_station_map.dart` (`hsrStationId`, `traStationId`). All IDs were re-checked against the live `Rail/THSR/Station` and `Rail/TRA/Station` endpoints on 2026-10-01. `New Taipei` maps to Banqiao (HSR `1010`, TRA `1020`). Keelung is left out of the HSR map on purpose, because it has no HSR station, so it shows up as "not served".
+`MetroFareService` (`lib/services/metro_fare_service.dart`) reads `assets/stations/metro.json`: one adult/student/child/senior price set per station pair in eight systems (TRTC, NTMC, TYMC, NTDLRT, NTALRT, TMRT, KRTC, KLRT), with minutes and km where TDX has them. `StationTables` loads both files on first use. Each grid is a string of two base-36 digits per cell, so one lookup doesn't decode a whole table. Taipei's child fare needs a note (children registered in Taipei or New Taipei only).
+
+### Updating stations and metro fares
+
+`lib/config/places.g.dart`, `assets/stations/*.json` and `proxy/src/tra_stations.js` are generated by `scripts/update_stations.py` from the newest `research/tdx-<date>/raw` folder. Never edit them by hand. `fetch` downloads a new snapshot (needs a TDX key in the environment, about 5 minutes; written but never run yet), `check` lists new, renamed and closed stations and changed metro fares, `build` rewrites the files. Names, joins and exceptions are the tables at the top of the script. After a build: run the tests, look at the diff of `places.g.dart`, and redeploy the Worker if its list changed.
 
 Tests (`test/`):
 - `services/tdx_fare_service_test.dart` parses real TDX responses captured through the proxy (`test/fixtures/`: fare rows from 2026-12-17, timetable rows from 2026-10-01), served by a `MockClient` with no charset header.
 - `services/fare_service_test.dart` covers mock determinism, not-served, cache fallback, offline mode, LRU (100), keeping other users' rows, and saved mock fares staying marked.
-- `services/location_service_test.dart` covers 臺/台, and `widgets/saved_mock_badge_test.dart` the badges and time on saved cards.
+- `services/metro_fare_service_test.dart` covers real metro prices, split fares, not-served, and that every metro station has a price to another one.
+- `services/location_service_test.dart` covers 臺/台, search ranking, old tokens, and that every code and name is unique. `widgets/location_picker_test.dart` covers the picker (a city opens, search, 200% text), `widgets/api_mode_metro_test.dart` official and split metro fares at 200% text in Indonesian, and `widgets/saved_mock_badge_test.dart` the badges and time on saved cards.
 - `services/saved_routes_test.dart` covers de-duplication that ignores mode order, and keeping other users' rows.
 - `controllers/fare_controller_test.dart` covers the stale-response guard and Search/Compare independence.
 - `widgets/` drives the real `TffApp`: the search → compare → favorite → Saved flow, Settings open/close, a zh_Hant history re-run onto Compare, overflow checks of every page at 375 dp in Indonesian and in a 1280×640 desktop window, every page with real content at 375 dp with 200% system text in Indonesian, with no price or route name cut off (`large_text_layout_test.dart`), and keyboard Tab/Space on the Settings choices with a visible focus ring (`keyboard_focus_test.dart`).
@@ -120,17 +131,21 @@ Tests (`test/`):
 
 ### Location model
 
-`Location` (`lib/models/location.dart`) is the canonical origin/destination. It carries a stable `id`, localized names (`nameEn`, `nameZhHant`, `nameId`) and city names. `queryToken` returns the English name, which is the key into `FareService._cityKm` and the TDX station maps.
+`Location` (`lib/models/location.dart`) is the canonical origin/destination: an `id`, a `queryToken`, English and Chinese names, the city, coordinates, and `codes` such as `['TRA:0980', 'THSR:0990', 'TRTC:BL22']`. `stationId('TRA')` gives the ID in one system, and `metroStations` the metro ones. Stations that share a building or a name within 700 m are one place, so one pick works for every mode.
 
-`Location.fromRaw(String raw)` wraps an unresolved name as a `Location`. History and favorites use it when `LocationService.findByAnyName` can't resolve a stored name any more (after a rename, say). The result is display-only, and its `queryToken` is the raw string.
+Tokens are what history, saved routes and the cache store. The 13 old places keep their English names (`Taipei`), so old saved routes still work. New places use a station code (`tra:7000`). Any code of a place resolves to it, so joining two places later can't orphan a saved route. Never change the token of a place that has shipped.
 
-`LocationService` (`lib/services/location_service.dart`) is static-only:
-- `starterLocations`: all 13 locations (12 cities, plus Banqiao as a separate New Taipei stop).
+`Location.fromRaw(String raw)` wraps an unresolved name as a `Location`. History and favorites use it when `LocationService.findByAnyName` can't resolve a stored name any more. The result is display-only, and its `queryToken` is the raw string.
+
+`LocationService` (`lib/services/location_service.dart`) is static-only and reads `places` from `places.g.dart`:
 - `popular()`: a short curated list shown before the user has any history.
-- `filter(query)`: case-insensitive search across all name fields. 臺 counts as 台, here and in `findByAnyName`.
-- `findByAnyName(raw)`: exact match on any localized name.
+- `filter(query)`: case-insensitive search across names and aliases, best match first. 臺 counts as 台; spaces, punctuation and a trailing "station" / 站 don't matter.
+- `findByAnyName(raw)`: a token, a station code or an exact name.
 - `displayName(raw, locale)` / `routeLabel(origin, destination, locale)`: localized names for stored query tokens (history, favorites, result subtitles).
-- `groupByCityEn(locations)`: groups locations into a `Map<String, List<Location>>` keyed by English city name, for the grouped sections in `LocationPickerSheet`.
+- `groupByCityEn(locations)`: groups locations by English city name, in `cityOrder`, for the sections in `LocationPickerSheet`.
+- `roadKm(a, b)`: straight-line distance × 1.25, for bus, YouBike and mock results.
+
+`LocationPickerSheet` builds a city's rows only when it's opened, because New Taipei has over 100. Its list sits in its own transparent `Material`: an `Ink` paints on the nearest one, and on the sheet's, scrolled rows showed behind the title and search box.
 
 ### Shared UI components (`lib/ui/`)
 
@@ -142,7 +157,7 @@ Tests (`test/`):
 | `TffBadge` | Small solid label chip ("Live", "Mock data", "Saved") |
 | `TffModeChip` | Selectable transport-mode chip with a 48 dp tap target |
 | `TffFocusRing` | Draws a 2 dp primary outline around an `InkWell` control while it has keyboard focus |
-| `FareResultCard` | One fare result: mode title + source badge (they wrap onto two lines when space runs out), the route on its own line, the adult price, then student/child/senior as label-and-price rows with tabular figures ("Student (est.)" when estimated) |
+| `FareResultCard` | One fare result: mode title + source badge (they wrap onto two lines when space runs out), the route on its own line, the adult price, then the passenger types that have a price as label-and-price rows with tabular figures, then notes |
 | `TffErrorCard` | Inline error with an optional retry action |
 | `TffEmptyState` | Empty state with an icon and short copy |
 | `TffSkeleton` | Shimmer placeholders: `FareResultSkeletonCard` / `CompareResultsSkeletonList` (Search, Compare) and `RouteTileSkeleton` / `RouteTileSkeletonList` (Saved) |
@@ -251,13 +266,14 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 
 - Never break localization. Every new user-facing string needs an entry in all four ARB files and a getter in `TffLocalizations`, written in the voice described in "Writing style".
 - Follow "Design rules": one accent, solid cards, 48 dp targets, `InkWell` + `TffFocusRing` for custom controls, `TffMotion` for every animation.
-- Never hardcode fare values. All fares go through the mock in `FareService._mock` or the TDX path.
-- Keep the fallbacks. `DataMode.api` uses mock for non-HSR/TRA modes, `FareService.search` falls back to cache on any failure, and a missing station makes only that mode "not served", never the whole search. All three must keep working.
+- Never hardcode fare values. All fares go through the mock in `FareService._mock`, the TDX path or the generated metro table.
+- Keep the TDX credit (logo and the line 資料介接「交通部TDX平臺」) in Settings → About. TDX's terms ask for it.
+- Keep the fallbacks. `DataMode.api` uses mock for bus and YouBike, `FareService.search` falls back to cache on any failure, and a missing station makes only that mode "not served", never the whole search. All three must keep working.
 - Search and Compare state stay separate. Never make both pages watch the same fare controller again.
-- HSR and TRA are live through TDX. Don't revert them to `UnimplementedError`. Adding a mode to the API path means adding it to `TdxFareService.fetch` and to a station map.
+- HSR and TRA are live through TDX. Don't revert them to `UnimplementedError`. Adding a mode to the API path means a branch in `FareService._searchApi` and its stations in `scripts/update_stations.py`.
 - Offline must always work. The cache and the offline toggle have to function whatever the API is doing.
 - Use `Location` for UI inputs. Never pass raw city-name strings from the UI to controllers; resolve them through `LocationService` and pass `location.queryToken` for cache keys and station lookups. To display a stored token, go through `LocationService.routeLabel` / `displayName` so it's localized.
-- Run `flutter analyze` and `flutter test` before calling a change done. Last clean on 2026-12-17 (43 tests).
+- Run `flutter analyze` and `flutter test` before calling a change done. Last clean on 2026-12-17 (76 tests; 48 `deprecated_member_use` infos and nothing else).
 - Flutter version: the old laptop ran Flutter 3.29.3; on 2026-12-07 the project moved to a new laptop with Flutter 3.50.1 (`C:\flutter`). That Flutter's `flutter_localizations` needs `intl ^0.20.3`, so `pubspec.yaml` now says `intl: ^0.20.2` instead of the exact `0.20.2` (still fine on 3.29.3), and `pubspec.lock` moved 13 packages. Flutter also added an `analyzer: exclude:` block (build and platform folders) to `analysis_options.yaml`. On 3.50.1, `flutter analyze` reports 41 infos and no errors or warnings: all `deprecated_member_use`, because Flutter 3.47 deprecated `package:flutter/material.dart` in favour of `package:material_ui/material_ui.dart`. Moving the imports over is a separate change; 32 tests pass.
 - Android build on Flutter 3.50.1 (2026-12-07): Flutter 3.50.1 refuses Gradle below 9.3.1, so the Android build moved to Gradle 9.5.0 (`gradle-wrapper.properties`), Android Gradle Plugin 9.3.1 and Kotlin 2.4.20 (`settings.gradle`), the versions in Flutter 3.50.1's own template. Flutter's migrator added `android.builtInKotlin=false` and `android.newDsl=false` to `gradle.properties`, which keep the old DSL (`kotlinOptions`, `minifyEnabled`) and the `kotlin-android` plugin working under AGP 9; leave them until `app/build.gradle` is moved to the new DSL. Also in `gradle.properties`: the hardcoded `org.gradle.java.home` (the old laptop's JDK 17 path) is gone, and Flutter now picks the JDK through `flutter config --jdk-dir` (JDK 21 on the new laptop, because Java 25 is too new for Gradle 8 and the default there). `kotlin.incremental=false` is new too, because Kotlin's incremental cache fails with "Could not close incremental caches" when the project (D:) and the pub cache (C:) are on different drives. NDK 28.2.13676358 was installed with `sdkmanager --package_file`, because cmd splits `ndk;28.2...` on the semicolon. Debug and release APKs both build (the release one debug-signed until the upload keystore is back). The release APK is 51.7 MB instead of 24.3 MB only because AGP 9 stores native libraries uncompressed; the dex is smaller. Nothing has run on a device since the upgrade.
 - Upload keystore: `android/key.properties` points to `C:\Users\felix\keys\taiwan-fare-finder-upload.jks` on the old laptop. It wasn't copied to the new laptop as of 2026-12-07. Until it is, and `storeFile` points to the new location, release builds are debug-signed (the build prints a warning).
@@ -273,9 +289,16 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 
 Carried over between sessions. Read this before assuming the project is finished.
 
-### TDX data for the station and fare update (2026-12-17, nothing built yet)
+### All stations and official metro fares (2026-12-17, built, not committed yet)
 
-`research/tdx-2026-12-17/` holds every HSR, TRA and metro station, all metro and HSR prices, and TDX's limits and credit rules. Read its `NOTES.md` before adding stations or metro fares. The free TDX plan also has a monthly cap (3 points, at most 450 MB), so the Worker can't refresh large tables every 6 hours.
+Plan: `docs/plans/2026-12-17-all-stations.md`. Data, TDX limits and credit rules: `research/tdx-2026-12-17/NOTES.md`. The app now has 491 places (12 HSR, 240 TRA, 288 metro stations), official metro fares, express and local TRA prices, real TRA times, no guessed student price, the TDX credit, and updated Terms, Privacy Policy and store text. Checks: analyze, 76 Flutter tests, 13 Worker tests, `wrangler deploy --dry-run`, and a web run with live fares (Taipei to Hualien TRA NT$583, Banqiao to HSR Chiayi NT$1,050, Taipei City Hall to Tamsui MRT NT$55) in light and dark, English and Chinese.
+
+Still to do:
+- **Felix: redeploy the Worker** (`cd proxy`, `npx.cmd wrangler deploy`, check `/health`). The app works with the old Worker, which keeps tables for only 6 hours and so uses more of the monthly quota. The new one answers 403 to app builds made before this change, for TRA only; none are published.
+- After 2026-12-18, run `fetch` and `check`: TDX announced new Danhai and Ankeng light rail data.
+- Decide whether a fresh install should start in API mode (it starts in Mock, so a new user first sees made-up prices while the store text talks about official ones).
+- Bus estimates are poor for long trips: Taipei to Hualien shows NT$56 and 428 minutes, because the mock uses city-bus speed and price. The badge says "Mock data", but sorting by price puts it first.
+- Left out on purpose: the Maokong Gondola (TDX lists NT$180 for every trip), TRA 5998 南方小站, and four TRA stops with no price.
 
 ### 2026-12-17 fix pass (committed and pushed, `a535356`)
 
@@ -288,8 +311,8 @@ A full check of the app found these, all fixed with tests first:
 - Saving a search deleted other users' saved fares (hidden so far, since the app has one local user).
 - Typing 臺北, 臺中 or 臺南 found nothing.
 - Changing the form during a search could save the wrong route to history.
-- The Worker now keeps a 7-day backup of each table and serves it (header `X-TFF-Stale: 1`) when TDX fails or the shared cap is hit, drops a token TDX refuses, and caps TDX calls at 5 a minute instead of 120. 8 Worker tests. **Needs a redeploy.**
-- The Privacy Policy now says the route never leaves the device, and "no service" and "search failed" have clearer text in all languages.
+- The Worker keeps a backup of each table and serves it (header `X-TFF-Stale: 1`) when TDX fails or the shared cap is hit, drops a token TDX refuses, and caps TDX calls at 5 a minute instead of 120. **Needs a redeploy** (changed again the same day, see above).
+- The Privacy Policy said the route never leaves the device (changed the same day: the relay sees the starting TRA station), and "no service" and "search failed" have clearer text in all languages.
 
 ### Next chat: start here (updated 2026-10-24)
 
@@ -314,7 +337,6 @@ Small things seen on the device and left alone (Felix's call):
 - Settings has both a back arrow and a close ✕ in the app bar; they do the same thing.
 - Tapping the "Offline mode" label doesn't toggle the switch (only the switch does; TalkBack gets the merged row).
 - `TffEmptyState` adds its own 16 dp padding, so inside Search/Compare it's narrower than the cards around it.
-- Picker rows repeat the city as a subtitle ("Taipei / Taipei"); only Banqiao / New Taipei differs.
 - A fresh install defaults to Mock data, while the store listings say HSR and TRA come from TDX. Consider defaulting to API when a proxy URL is set.
 - Right after a cold emulator boot the first lookup can fail with "Failed host lookup" even with the permission; Retry works once the emulator's network is up.
 
@@ -324,7 +346,7 @@ Claude can do these (ask Felix first, then follow the rules in this file):
 3. ~~Clean up dead code and stale docs~~ (done 2026-10-24, committed in `f25d85e`). Deleted `lib/ui/tff_fare_table.dart`, the `api_not_ready` error (its branches in `search_page.dart` and `compare_page.dart`, the `UnimplementedError` check in `fare_controller.dart`, the `errorApiNotReady` string and getter) and the stale `architecture.md`, `design_system.md` and `ui_components_notes.md`. A scan for strings nothing reads also removed six more from all four ARB files and `TffLocalizations`: `noResultsBody`, `offlineDataBadge`, `duration`, `transfers`, `fareByCategory`, `selectAtLeastOneMode`. Every remaining file in `lib/` is imported somewhere. Analyze and 32 tests pass. All of it is in git history if a piece is ever wanted back.
 
 Only Felix can do these (Claude can explain the steps):
-- **Redeploy the Worker** (changed 2026-12-17): `cd proxy`, `npx wrangler deploy`, then check `/health`. The app's fixes already work with the old Worker; this adds the safety net below.
+- **Redeploy the Worker** (changed 2026-12-17): `cd proxy`, `npx wrangler deploy`, then check `/health`. See "All stations and official metro fares" above.
 4. Create the Android upload keystore and fill in `android/key.properties` (passwords).
 5. Host the Privacy Policy and a Support page at public URLs, then add them to both store listing files.
 6. Confirm category, age rating and price (suggested: Travel, Everyone/4+, Free).
@@ -343,6 +365,6 @@ Only Felix can do these (Claude can explain the steps):
 - Run on the Android emulator (Pixel 6, Android 14) on 2026-10-24 as a release build; not yet on a real phone or on iOS. Driving it without a screen: `adb exec-out screencap -p` for screenshots, `adb shell uiautomator dump` for the accessibility tree (node bounds in px, density 420 → divide by 2.625 for dp), `adb shell input tap x y` to tap, `adb shell settings put system font_scale 2.0` for large text (set it back to 1.0 after), `adb shell svc wifi disable` / `svc data disable` to test the cache fallback. In Git Bash set `MSYS_NO_PATHCONV=1` so `/sdcard/...` paths aren't rewritten. `adb` lives in `%LOCALAPPDATA%\Android\Sdk\platform-tools`, not on PATH.
 - A release rebuild can reuse stale Dart and asset output: on 2026-10-24 a 22-second `flutter build apk --release` shipped the old ARB strings and widgets. Before trusting an APK, check it, e.g. `unzip -p build/app/outputs/flutter-apk/app-release.apk assets/flutter_assets/lib/l10n/app_id.arb | grep tabSaved`. If it's stale, delete `.dart_tool/flutter_build` and `build/app/intermediates/flutter` and build again.
 - Reviewing the web build in the desktop app's browser pane: after changing the viewport size, Flutter sometimes keeps laying out at the old size, so screenshots come back cropped or tiled. Reload the page after resizing. To see populated screens, seed `localStorage` keys `flutter.tff_user`, `flutter.tff_settings`, `flutter.tff_favorites`, `flutter.tff_history` (each value is a JSON string of the JSON object).
-- Mock data is coarse. Distance comes from a one-dimensional west-coast km table (`FareService._cityKm`), so MRT or YouBike between distant cities gives believable-looking but meaningless numbers. In Mock mode Keelung + HSR also gets a mock fare; only API mode reports "not served". Fine for a demo mode, but it isn't real data.
+- Mock data is coarse. Distances come from real coordinates since 2026-12-17, but the speeds and prices are still made up, so MRT or YouBike between distant cities gives believable-looking, meaningless numbers. In Mock mode Keelung + HSR also gets a mock fare; only API mode reports "not served".
 - `.flutter-plugins-dependencies` is committed even though `.gitignore` lists it. Remove it from the index with `git rm --cached .flutter-plugins-dependencies` when convenient.
 - Not a TODO: the Terms and Privacy contact sections use `maxfelix05@gmail.com` on purpose. It's Felix's own address, approved as a stand-in until a dedicated support address exists.

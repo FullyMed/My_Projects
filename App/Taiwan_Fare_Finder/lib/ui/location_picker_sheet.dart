@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:taiwan_fare_finder/config/places.g.dart';
 import 'package:taiwan_fare_finder/localization/tff_localizations.dart';
 import 'package:taiwan_fare_finder/models/location.dart';
+import 'package:taiwan_fare_finder/models/transport_mode.dart';
 import 'package:taiwan_fare_finder/services/location_service.dart';
 import 'package:taiwan_fare_finder/theme.dart';
 import 'package:taiwan_fare_finder/ui/tff_focus_ring.dart';
@@ -133,25 +135,30 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
           ),
           const SizedBox(height: AppSpacing.md),
           Flexible(
-            child: AnimatedSwitcher(
-              duration: TffMotion.of(context, TffMotion.fast),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              child: searching
-                  ? _SearchResultsList(
-                      key: const ValueKey('search'),
-                      results: results,
-                      onPick: (l) => Navigator.of(context).pop(l),
-                      selectedId: widget.initial?.id,
-                    )
-                  : _BrowseSections(
-                      key: const ValueKey('browse'),
-                      recent: widget.recent,
-                      popular: widget.popular,
-                      enableCityGrouping: widget.enableCityGrouping,
-                      onPick: (l) => Navigator.of(context).pop(l),
-                      selectedId: widget.initial?.id,
-                    ),
+            // Its own Material, because an Ink paints on the nearest one: on the
+            // sheet's, scrolled rows showed behind the title and search box.
+            child: Material(
+              type: MaterialType.transparency,
+              child: AnimatedSwitcher(
+                duration: TffMotion.of(context, TffMotion.fast),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                child: searching
+                    ? _SearchResultsList(
+                        key: const ValueKey('search'),
+                        results: results,
+                        onPick: (l) => Navigator.of(context).pop(l),
+                        selectedId: widget.initial?.id,
+                      )
+                    : _BrowseSections(
+                        key: const ValueKey('browse'),
+                        recent: widget.recent,
+                        popular: widget.popular,
+                        enableCityGrouping: widget.enableCityGrouping,
+                        onPick: (l) => Navigator.of(context).pop(l),
+                        selectedId: widget.initial?.id,
+                      ),
+              ),
             ),
           ),
         ],
@@ -193,7 +200,7 @@ class _BrowseSections extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
-    final groups = enableCityGrouping ? LocationService.groupByCityEn(LocationService.starterLocations) : const <String, List<Location>>{};
+    final groups = enableCityGrouping ? LocationService.groupByCityEn(places) : const <String, List<Location>>{};
 
     return ListView(
       children: [
@@ -264,7 +271,7 @@ class _CityGroupTileState extends State<_CityGroupTile> {
     final l10n = TffLocalizations.of(context);
     final locale = l10n.locale;
 
-    final cityLocalized = LocationService.starterLocations.firstWhere((l) => l.cityEn == widget.cityEn, orElse: () => widget.locations.first).cityForLocale(locale);
+    final cityLocalized = widget.locations.first.cityForLocale(locale);
     return Ink(
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
@@ -297,22 +304,24 @@ class _CityGroupTileState extends State<_CityGroupTile> {
             ),
           )),
           ),
-          AnimatedCrossFade(
+          // Built only when open: the biggest city has over 100 stations.
+          AnimatedSize(
             duration: TffMotion.of(context, TffMotion.medium),
-            sizeCurve: TffMotion.easeOut,
-            crossFadeState: _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-            firstChild: const SizedBox.shrink(),
-            secondChild: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
-              child: Column(
-                children: [
-                  for (final l in widget.locations) ...[
-                    LocationListItem(location: l, dense: true, selected: l.id == widget.selectedId, onTap: () => widget.onPick(l)),
-                    const SizedBox(height: AppSpacing.xs),
-                  ]
-                ],
-              ),
-            ),
+            curve: TffMotion.easeOut,
+            alignment: Alignment.topCenter,
+            child: !_expanded
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
+                    child: Column(
+                      children: [
+                        for (final l in widget.locations) ...[
+                          LocationListItem(location: l, dense: true, selected: l.id == widget.selectedId, onTap: () => widget.onPick(l)),
+                          const SizedBox(height: AppSpacing.xs),
+                        ]
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),
@@ -328,6 +337,17 @@ class LocationListItem extends StatelessWidget {
   final bool selected;
   final bool dense;
 
+  /// The city, then what stops here: "Taipei • HSR • TRA • MRT".
+  static String subtitleFor(Location l, TffLocalizations l10n) {
+    final modes = [
+      if (l.stationId('THSR') != null) TransportMode.hsr,
+      if (l.stationId('TRA') != null) TransportMode.tra,
+      if (l.metroStations.isNotEmpty) TransportMode.mrt,
+    ];
+    final city = l.cityForLocale(l10n.locale);
+    return modes.isEmpty ? city : '$city • ${l10n.modesLabel(modes)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
@@ -335,7 +355,7 @@ class LocationListItem extends StatelessWidget {
     final locale = l10n.locale;
 
     final title = location.nameForLocale(locale);
-    final city = location.cityForLocale(locale);
+    final subtitle = LocationListItem.subtitleFor(location, l10n);
     return Semantics(
       selected: selected,
       child: TffFocusRing(
@@ -359,9 +379,9 @@ class LocationListItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text(city, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ],
               ),
             ),

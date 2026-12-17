@@ -1,13 +1,14 @@
 # Taiwan Fare Finder
 
-A Flutter app that shows what a trip across Taiwan costs before you go. You pick an origin, a destination and a way to travel (HSR, TRA, MRT, bus or YouBike), and it shows the fare for adults, students, children and seniors with a rough travel time. HSR and TRA fares come live from Taiwan's TDX open-data platform; the other modes are estimates.
+A Flutter app that shows what a trip across Taiwan costs before you go. You pick an origin, a destination and a way to travel (HSR, TRA, MRT, bus or YouBike), and it shows the fare for adults, children and seniors with the travel time. HSR and TRA fares come live from Taiwan's TDX open-data platform, and official metro fares ship with the app. Bus and YouBike are estimates.
 
 ---
 
 ## What it does
 
-- Search one mode between 13 locations in 12 cities, or compare several modes side by side on the Compare page. Search and Compare keep their own results, so running one never wipes the other.
-- Show four passenger fares. For live HSR and TRA results, child and senior are the real concession fares. Neither railway has a fixed student ticket, so the student price is an estimate and the app labels it "est.".
+- Search one mode between 491 places in 17 cities and counties, or compare several modes side by side on the Compare page. Search and Compare keep their own results, so running one never wipes the other.
+- Show the fares TDX publishes. Child and senior are the real concession fares. Student and early-bird discounts depend on the train, so a note says so instead of a guess. A TRA result shows the express price and what a local train costs.
+- Say when a trip has no single price. Some metro trips use two companies that each charge their own fare.
 - Save routes you take often, and keep a history of recent searches. Re-running a saved route opens it on Search (one mode) or Compare (several modes) with the form filled in.
 - Work offline. The app caches your last 100 searches in `shared_preferences`, and offline mode shows only those.
 - Speak English, Traditional Chinese and Indonesian, including the city names in saved routes.
@@ -18,9 +19,21 @@ A Flutter app that shows what a trip across Taiwan costs before you go. You pick
 
 ---
 
-## Cities
+## Stations
 
-Taipei, New Taipei (Banqiao), Taoyuan, Hsinchu, Miaoli, Taichung, Changhua, Yunlin, Chiayi, Tainan, Kaohsiung and Keelung. That's 12 cities. Banqiao is also listed as its own stop, which makes 13 locations to pick from.
+All 12 HSR stations, 240 TRA stations and 288 metro and light rail stations (Taipei, New Taipei, Taoyuan Airport, Taichung and Kaohsiung metros, plus the Danhai, Ankeng and Kaohsiung light rails). Stations that share a building or a name count as one place, so the picker has 491 entries, grouped by city. You can search by English or Chinese name.
+
+Left out: the Maokong Gondola, because TDX lists NT$180 for every trip on it, and five TRA stops that aren't open to daily passengers or have no price.
+
+The list is a snapshot from TDX, taken on 2026-12-17. To update it:
+
+```bash
+python scripts/update_stations.py fetch   # needs TDX_CLIENT_ID and TDX_CLIENT_SECRET, takes about 5 minutes
+python scripts/update_stations.py check   # lists new, renamed and closed stations, and changed metro fares
+python scripts/update_stations.py build   # rewrites the app's files and the proxy's station list
+```
+
+Then run the tests and redeploy the proxy.
 
 ---
 
@@ -30,15 +43,15 @@ Taipei, New Taipei (Banqiao), Taoyuan, Hsinchu, Miaoli, Taichung, Changhua, Yunl
 |---|---|
 | HSR (高鐵) | TDX, live |
 | TRA (台鐵) | TDX, live |
-| MRT | Mock estimate |
+| MRT and light rail | TDX, shipped with the app and dated |
 | Bus | Mock estimate |
 | YouBike | Mock estimate |
 
-The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). The other modes use a seeded mock, so the same route always gets the same numbers. If a live request fails, the app falls back to the results it cached earlier. Saved estimates keep their "Mock data" badge.
+The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). Metro fares are in `assets/stations/metro.json`, so they also work offline. Bus and YouBike use a seeded mock, so the same route always gets the same numbers; a new install starts in Mock mode, where every mode does. If a live request fails, the app falls back to the results it cached earlier. Saved estimates keep their "Mock data" badge.
 
-TDX allows only about 5 calls a minute per key, so the app doesn't ask for single routes. It downloads the whole HSR and TRA fare tables (a few KB compressed), keeps them for 12 hours and looks your route up on the device.
+TDX allows only about 5 calls a minute per key, so the app doesn't ask for single routes. It downloads one table for all HSR fares and one per TRA starting station (about 16 KB compressed), keeps them for 12 hours and looks your route up on the device. The free TDX plan also has a monthly limit, so the proxy keeps fare tables for a week.
 
-When a city has no station for a mode, the app marks that mode as not served on this route and still shows the others. Keelung has no HSR station, for example. New Taipei uses Banqiao station, so a trip between New Taipei and Banqiao isn't served by HSR or TRA.
+When a place has no station for a mode, the app marks that mode as not served on this route and still shows the others. Keelung has no HSR station, for example. New Taipei uses Banqiao station, so a trip between New Taipei and Banqiao isn't served by HSR or TRA.
 
 ---
 
@@ -90,23 +103,23 @@ With neither a proxy URL nor credentials, every mode uses mock data. [`SECURITY.
 
 ```
 lib/
-├── config/          # build-time settings and TDX station ID maps
+├── config/          # build-time settings and the generated station list (places.g.dart)
 ├── controllers/     # ChangeNotifier controllers (Fare, CompareFare, Favorites, History, Settings, Session)
 ├── l10n/            # ARB string files (en, zh_Hant, id; zh is a Traditional-character fallback)
 ├── localization/    # TffLocalizations, which loads the ARB files at runtime
 ├── models/          # data classes (Location, FareResult, RouteQuery, …)
 ├── nav.dart         # go_router routes
 ├── pages/           # Search, Compare, Saved, Settings, Terms, Privacy, Shell, 404
-├── services/        # FareService, TdxFareService, TdxAuthService, storage, …
+├── services/        # FareService, TdxFareService, MetroFareService, station tables, storage, …
 ├── theme.dart       # Material 3 theme, spacing and radius tokens
 ├── ui/              # shared widgets (TffCard, TffButton, TffSkeleton, …)
 └── utils/           # IdGenerator, travel_duration (the speed and boarding-time estimate)
 
 test/
 ├── fixtures/        # real TDX responses (THSR and TRA fares, a timetable sample)
-├── services/        # TDX parsing, FareService (mock, API, cache, offline, LRU), favorites and history, city search
+├── services/        # TDX parsing, metro fares, FareService (mock, API, cache, offline, LRU), favorites and history, station search
 ├── controllers/     # stale-response guard, Search and Compare staying separate
-└── widgets/         # full-app flows, overflow checks (phone, desktop, 200% text), keyboard focus
+└── widgets/         # full-app flows, the station picker, overflow checks (phone, desktop, 200% text), keyboard focus
 ```
 
 ---
@@ -144,7 +157,8 @@ The app's copy follows a plain, friendly style: short sentences, written to "you
 flutter pub get       # install dependencies
 flutter run           # run on a connected device or emulator
 flutter analyze       # lint
-flutter test          # unit and widget tests (32, no network needed)
+flutter test          # unit and widget tests (76, no network needed)
+python scripts/update_stations.py check   # compare the app's stations with a new TDX snapshot
 python scripts/gen_fonts.py      # regenerate the static font weights (needs fontTools)
 flutter gen-l10n      # regenerate the ARB stubs (rarely needed)
 dart run flutter_launcher_icons  # regenerate Android, iOS and web icons from assets/icons/app_icon.png
@@ -176,7 +190,8 @@ A Play Store build also needs `android/key.properties` (gitignored) with `storeP
 - [x] Run the app on an Android emulator. Done 2026-10-24 on a Pixel 6 (Android 14) with a release build. It caught a missing `INTERNET` permission that broke every live search in release builds, plus fixes for TalkBack, the place picker, 200% text and some Indonesian wording. See "Open items" in [`CLAUDE.md`](CLAUDE.md).
 - [ ] Try it on a real Android phone and on iOS.
 - [ ] `.flutter-plugins-dependencies` is committed even though `.gitignore` lists it. Remove it from the index with `git rm --cached .flutter-plugins-dependencies`.
-- [ ] Redeploy the proxy. The rate limits went live on 2026-12-11; the 2026-12-17 version adds a 7-day backup for when TDX can't answer and lowers the TDX cap to 5 calls a minute. It's written and tested; run `npx wrangler deploy` in `proxy/`, then check that `/health` shows `"rateLimit": true`. See [`proxy/README.md`](proxy/README.md).
+- [ ] Redeploy the proxy (changed 2026-12-17): `npx wrangler deploy` in `proxy/`, then check that `/health` shows `"rateLimit": true`. The new version keeps fares for a week, refuses anything the app doesn't ask for, and keeps a 30-day backup. The app works with the old one too, but uses more of the monthly TDX quota. See [`proxy/README.md`](proxy/README.md).
+- [ ] After 2026-12-18, run `fetch` and `check` from `scripts/update_stations.py`. TDX said it was changing the Danhai and Ankeng light rail data that day.
 - [ ] Rotate the old TDX client secret and update the Worker secret (see [`SECURITY.md`](SECURITY.md)).
 - [x] Remove dead code (2026-10-24): the unused `TffFareTable` widget, the `api_not_ready` error nothing could trigger, seven strings no screen showed, and the stale `architecture.md`, `design_system.md` and `ui_components_notes.md`. `CLAUDE.md` and this README are the references.
 

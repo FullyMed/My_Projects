@@ -25,6 +25,7 @@ class FareController extends ChangeNotifier {
   RouteQuery? _lastQuery;
   List<FareResult> _results = const [];
   List<TransportMode> _unservedModes = const [];
+  List<TransportMode> _splitFareModes = const [];
   String? _error;
   String? _snackMessage;
   int _cachedQueries = 0;
@@ -41,6 +42,9 @@ class FareController extends ChangeNotifier {
 
   /// Modes from the last search that don't serve the route (API mode only).
   List<TransportMode> get unservedModes => _unservedModes;
+
+  /// Modes from the last search with no single price (API mode only).
+  List<TransportMode> get splitFareModes => _splitFareModes;
 
   /// Error message key (localized in UI).
   ///
@@ -79,6 +83,7 @@ class FareController extends ChangeNotifier {
     _lastQuery = null;
     _results = const [];
     _unservedModes = const [];
+    _splitFareModes = const [];
     _error = null;
     _snackMessage = null;
 
@@ -112,12 +117,14 @@ class FareController extends ChangeNotifier {
     _lastQuery = query;
     _results = const [];
     _unservedModes = const [];
+    _splitFareModes = const [];
     _error = null;
     _snackMessage = null;
     notifyListeners();
 
     List<FareResult> results = const [];
     List<TransportMode> unserved = const [];
+    List<TransportMode> split = const [];
     String? error;
     String? snack;
     try {
@@ -129,8 +136,9 @@ class FareController extends ChangeNotifier {
 
       results = res.results;
       unserved = res.unservedModes;
+      split = res.splitFareModes;
 
-      if (offline && res.results.isEmpty) {
+      if (offline && res.usedCache && res.results.isEmpty) {
         error = 'offline_no_cache';
       }
 
@@ -147,6 +155,7 @@ class FareController extends ChangeNotifier {
 
     _results = results;
     _unservedModes = unserved;
+    _splitFareModes = split;
     _error = error;
     _snackMessage = snack;
     _loading = false;
@@ -197,6 +206,7 @@ class FareController extends ChangeNotifier {
     _loading = false;
     _results = const [];
     _unservedModes = const [];
+    _splitFareModes = const [];
     _error = null;
     _hasSearched = false;
     _lastQuery = null;

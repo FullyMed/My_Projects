@@ -7,7 +7,7 @@ Taiwan Fare Finder runs on the user's device. The only server is a small TDX rel
 ### The TDX secret stays out of the app
 
 - No secret lives in the source. `AppConfig` (`lib/config/app_config.dart`) reads everything from `--dart-define`, normally passed in from a gitignored `tdx.env.json` passed with `--dart-define-from-file`. The app compiles in no credentials file.
-- The Worker in `proxy/` holds `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` as Worker secrets. It forwards only read-only `Rail/THSR/*` and `Rail/TRA/*` requests, gets its own bearer token, and caches responses at the edge for 6 hours. A 7-day backup copy is served only when TDX can't answer.
+- The Worker in `proxy/` holds `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` as Worker secrets. It answers only the three requests the app makes (HSR fares, HSR timetable, TRA fares from one known station) and writes the TDX URL itself, so extra query parameters can't skip the cache. It gets its own bearer token and caches fares at the edge for 7 days and the timetable for 1 day. A 30-day backup copy is served only when TDX can't answer. Empty or broken answers are never cached.
 - The Worker rate-limits itself (`[[ratelimits]]` in `proxy/wrangler.toml`, which needs Wrangler 4): 60 requests a minute per IP, and 5 TDX calls a minute in total (TDX's own limit is about 5) for requests that miss the edge cache. Over either limit it answers `429`. `/health` shows `"rateLimit": true` when both limits are active.
 - You point the app at the Worker with `--dart-define=TFF_PROXY_BASE_URL=...`. In proxy mode the app never calls `TdxAuthService`.
 - Direct mode (the `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` defines) is for local development only. A release built that way contains the secret as a plain string. R8 and Dart's `--obfuscate` don't hide string constants; this was checked against a release APK. Ship with the proxy.
@@ -19,7 +19,8 @@ Taiwan Fare Finder runs on the user's device. The only server is a small TDX rel
 - All TDX traffic uses HTTPS, and `lib/` contains no cleartext endpoints.
 - The bearer token lives in memory only. The app never writes it to disk.
 - The app decodes TDX responses as UTF-8 and checks their shape (`is List`, `is Map`, positive integers). A malformed or hostile response raises a handled exception, and the app falls back to cached results.
-- Requests to TDX don't depend on what the user searches. The app downloads whole fare tables with a fixed `$filter` and finds the route on the device, so a search never leaves it.
+- The app downloads whole fare tables and finds the route on the device. The HSR tables are the same for everyone. The TRA table is per starting station, so the relay can see where a TRA search starts, but not where it ends. The Privacy Policy says so.
+- Metro fares ship with the app and need no request.
 - Every request times out after 15 seconds.
 
 ### Local storage
@@ -49,7 +50,7 @@ Done:
 
 Still open:
 - [ ] Rotate the TDX client secret in the TDX portal, then update the Worker with `npx wrangler secret put TDX_CLIENT_SECRET`. An earlier value sat in plain text in a local file and a test APK, so treat it as exposed. This hasn't been confirmed as done.
-- [ ] Redeploy the Worker (changed 2026-12-17): `cd proxy`, `npx wrangler deploy`, then check that `/health` shows `"rateLimit": true`. The version live since 2026-12-11 has rate limits, but its TDX cap of 120 a minute is far above what TDX allows, so someone sending odd queries can block live fares. The new one caps at 5 and serves its backup copy meanwhile.
+- [ ] Redeploy the Worker (changed 2026-12-17): `cd proxy`, `npx wrangler deploy`, then check that `/health` shows `"rateLimit": true`. The version live since 2026-12-11 forwards any `Rail/THSR/*` or `Rail/TRA/*` request, up to 120 a minute, so someone could use up the monthly TDX quota and stop live fares until the next month. The new one caps TDX calls at 5 a minute and refuses everything the app doesn't ask for.
 - [ ] Create an upload keystore, fill in `android/key.properties`, and keep the `.jks` file outside the repo.
 - [ ] Keep `build/symbols/` from every obfuscated build so you can read crash traces.
 - [ ] Run `flutter pub outdated` now and then.

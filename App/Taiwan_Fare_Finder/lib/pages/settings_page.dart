@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:taiwan_fare_finder/config/places.g.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -468,9 +470,9 @@ class _AboutCardState extends State<AboutCard> {
                 .textTheme
                 .bodySmall
                 ?.copyWith(color: cs.onSurfaceVariant, height: 1.45),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
           ),
+          const SizedBox(height: AppSpacing.md),
+          const _TdxCredit(),
           const SizedBox(height: AppSpacing.md),
           const Divider(height: 1),
           const SizedBox(height: AppSpacing.sm),
@@ -481,6 +483,38 @@ class _AboutCardState extends State<AboutCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// TDX's terms ask apps to show its logo and this credit line.
+class _TdxCredit extends StatelessWidget {
+  const _TdxCredit();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = TffLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.45);
+    final date = DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // The logo has black text, so it needs a white plate in dark mode too.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(color: cs.outline.withValues(alpha: 0.15)),
+          ),
+          child: Image.asset('assets/credits/tdx_logo.png', height: 32, semanticLabel: 'TDX'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(l10n.aboutTdxCredit, style: style),
+        const SizedBox(height: AppSpacing.xs),
+        Text(l10n.aboutMetroDate(date.format(DateTime.parse(stationDataDate))), style: style),
+      ],
     );
   }
 }

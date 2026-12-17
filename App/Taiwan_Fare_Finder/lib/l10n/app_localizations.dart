@@ -410,7 +410,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataModeBody.
   ///
   /// In en, this message translates to:
-  /// **'Mock shows made-up but consistent fares and works offline. API gets real HSR and TRA fares from TDX; the other modes still use mock data.'**
+  /// **'Mock shows made-up but consistent fares and works offline. API shows official HSR, TRA and MRT fares from TDX. Bus and YouBike still use mock data.'**
   String get dataModeBody;
 
   /// No description provided for @dataModeMock.
@@ -422,7 +422,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataModeApi.
   ///
   /// In en, this message translates to:
-  /// **'API (HSR & TRA)'**
+  /// **'API (HSR, TRA & MRT)'**
   String get dataModeApi;
 
   /// No description provided for @offlineMode.
@@ -434,7 +434,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineModeBody.
   ///
   /// In en, this message translates to:
-  /// **'Only show fares you\'ve already looked up. The app won\'t fetch or make up anything new.'**
+  /// **'Only show fares you\'ve already looked up. Nothing gets downloaded. In API mode, MRT fares still work, because they come with the app.'**
   String get offlineModeBody;
 
   /// No description provided for @dataManagement.
@@ -623,6 +623,48 @@ abstract class AppLocalizations {
   /// **'Live'**
   String get sourceLive;
 
+  /// No description provided for @sourceOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Official price'**
+  String get sourceOfficial;
+
+  /// No description provided for @noteDiscountsVary.
+  ///
+  /// In en, this message translates to:
+  /// **'Student and early-bird discounts depend on the train, so they aren\'t shown.'**
+  String get noteDiscountsVary;
+
+  /// No description provided for @noteTraLocalPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'These prices are for express trains. A local train costs {price}.'**
+  String noteTraLocalPrice(Object price);
+
+  /// No description provided for @noteTraLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only local trains run straight through here, so these are local-train prices.'**
+  String get noteTraLocalOnly;
+
+  /// No description provided for @noteTraLocalChange.
+  ///
+  /// In en, this message translates to:
+  /// **'No train runs the whole way. These are local-train prices, and an express for part of the trip costs more.'**
+  String get noteTraLocalChange;
+
+  /// No description provided for @noteMetroTaipeiChild.
+  ///
+  /// In en, this message translates to:
+  /// **'The child fare is for children registered in Taipei or New Taipei.'**
+  String get noteMetroTaipeiChild;
+
+  /// No description provided for @noteMetroNotListed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger types with no listed price aren\'t shown.'**
+  String get noteMetroNotListed;
+
   /// No description provided for @routeNotServedTitle.
   ///
   /// In en, this message translates to:
@@ -640,6 +682,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not served on this route: {modes}'**
   String routeNotServedList(Object modes);
+
+  /// No description provided for @routeSplitFareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No single price for this trip'**
+  String get routeSplitFareTitle;
+
+  /// No description provided for @routeSplitFareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can get there by metro, but two companies run the lines and each one charges its own fare. Search each part on its own to see both prices.'**
+  String get routeSplitFareBody;
+
+  /// No description provided for @routeSplitFareList.
+  ///
+  /// In en, this message translates to:
+  /// **'No single MRT price: two companies run these lines, and each one charges its own fare.'**
+  String get routeSplitFareList;
 
   /// No description provided for @estimatedShort.
   ///
@@ -664,6 +724,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'1–2 transfers'**
   String get transferOneToTwo;
+
+  /// No description provided for @transferTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'2 or more transfers'**
+  String get transferTwo;
+
+  /// No description provided for @transferNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Change trains on the way'**
+  String get transferNeeded;
 
   /// No description provided for @transferDockSwap.
   ///
@@ -734,7 +806,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyBody.
   ///
   /// In en, this message translates to:
-  /// **'Everything you search and save stays on this device. You don\'t need an account, and the app doesn\'t track you.'**
+  /// **'Your searches and saved routes stay on this device. You don\'t need an account, and the app doesn\'t track you.'**
   String get privacyBody;
 
   /// No description provided for @privacyReadMore.
@@ -760,6 +832,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Data source'**
   String get aboutDataSource;
+
+  /// No description provided for @aboutTdxCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Rail and metro data from TDX, the open-data platform of Taiwan\'s Ministry of Transportation and Communications. 資料介接「交通部TDX平臺」'**
+  String get aboutTdxCredit;
+
+  /// No description provided for @aboutMetroDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Metro prices in this version are from {date}.'**
+  String aboutMetroDate(Object date);
 
   /// No description provided for @notFoundTitle.
   ///
@@ -788,7 +872,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsLastUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Last updated: October 15, 2026'**
+  /// **'Last updated: December 17, 2026'**
   String get termsLastUpdated;
 
   /// No description provided for @termsIntro.
@@ -830,7 +914,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsSection3Body.
   ///
   /// In en, this message translates to:
-  /// **'With API mode on, the App gets High Speed Rail (HSR) and Taiwan Railway (TRA) fares from Taiwan\'s official TDX open-data platform. MRT, bus and YouBike fares are the App\'s own estimates, not official prices, and so is the student fare for HSR and TRA. Any fare or travel time can be out of date or wrong, so check with the operator before you travel.'**
+  /// **'With API mode on, the App shows High Speed Rail (HSR), Taiwan Railway (TRA), metro and light rail fares from Taiwan\'s official TDX open-data platform. HSR and TRA fares are downloaded when you search. Metro and light rail fares come with the App and carry the date we downloaded them, so they can be older than the operator\'s own list. Bus and YouBike fares are the App\'s own estimates, not official prices. Any fare or travel time can be out of date or wrong, so check with the operator before you travel.'**
   String get termsSection3Body;
 
   /// No description provided for @termsSection4Title.
@@ -866,7 +950,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsSection6Body.
   ///
   /// In en, this message translates to:
-  /// **'Live HSR and TRA fares come from TDX (Transport Data eXchange), the open-data platform run by Taiwan\'s Ministry of Transportation and Communications (tdx.transportdata.tw). TDX\'s own terms apply to that data, and we don\'t control them.'**
+  /// **'HSR, TRA, metro and light rail fares come from TDX (Transport Data eXchange), the open-data platform run by Taiwan\'s Ministry of Transportation and Communications (tdx.transportdata.tw). TDX\'s own terms apply to that data, and we don\'t control them.'**
   String get termsSection6Body;
 
   /// No description provided for @termsSection7Title.
@@ -932,7 +1016,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacySection2Body.
   ///
   /// In en, this message translates to:
-  /// **'In Mock mode, nothing you search leaves your device. In API mode, the App downloads the full HSR and TRA fare tables from our small relay server, a proxy hosted on Cloudflare, and looks up your route on your device. So your origin and destination never leave it. The relay gets the tables from Taiwan\'s official TDX open-data platform. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.'**
+  /// **'In Mock mode, nothing you search leaves your device. In API mode, the App downloads fare tables from our small relay server, a proxy hosted on Cloudflare, and looks up your route on your device. For HSR that\'s one table for every route. For TRA there\'s one table per starting station, so the relay can see which TRA station a search starts from, but not where you\'re going. Metro fares come with the App and need no download. The relay gets its tables from Taiwan\'s official TDX open-data platform. The relay holds the TDX access key, so the key never ships inside the App. It caches fare data to stay fast, but it doesn\'t record who asked. The requests carry no name, account or device ID, because the App doesn\'t have any. Like any internet request, they reveal your IP address to the networks that carry them.'**
   String get privacySection2Body;
 
   /// No description provided for @privacySection3Title.

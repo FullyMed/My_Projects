@@ -169,20 +169,20 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get dataModeBody =>
-      'Simulasi menampilkan tarif rekaan yang konsisten dan bisa dipakai offline. Mode API mengambil tarif HSR dan TRA asli dari TDX; moda lain tetap memakai data simulasi.';
+      'Simulasi menampilkan tarif rekaan yang konsisten dan bisa dipakai offline. Mode API menampilkan tarif resmi HSR, TRA, dan MRT dari TDX. Bus dan YouBike tetap memakai data simulasi.';
 
   @override
   String get dataModeMock => 'Simulasi';
 
   @override
-  String get dataModeApi => 'API (HSR & TRA)';
+  String get dataModeApi => 'API (HSR, TRA & MRT)';
 
   @override
   String get offlineMode => 'Mode offline';
 
   @override
   String get offlineModeBody =>
-      'Hanya tampilkan tarif yang sudah pernah Anda cari. Aplikasi tidak akan mengambil atau membuat data baru.';
+      'Hanya tampilkan tarif yang sudah pernah Anda cari. Tidak ada yang diunduh. Dalam mode API, tarif MRT tetap bisa dicari karena sudah ada di aplikasi.';
 
   @override
   String get dataManagement => 'Kelola data';
@@ -282,6 +282,34 @@ class AppLocalizationsId extends AppLocalizations {
   String get sourceLive => 'Terkini';
 
   @override
+  String get sourceOfficial => 'Harga resmi';
+
+  @override
+  String get noteDiscountsVary =>
+      'Diskon pelajar dan early bird tergantung keretanya, jadi tidak ditampilkan.';
+
+  @override
+  String noteTraLocalPrice(Object price) {
+    return 'Harga ini untuk kereta ekspres. Naik kereta lokal harganya $price.';
+  }
+
+  @override
+  String get noteTraLocalOnly =>
+      'Hanya kereta lokal yang langsung di rute ini, jadi ini harga kereta lokal.';
+
+  @override
+  String get noteTraLocalChange =>
+      'Tidak ada kereta yang langsung sampai. Ini harga kereta lokal, dan naik ekspres di sebagian rute lebih mahal.';
+
+  @override
+  String get noteMetroTaipeiChild =>
+      'Tarif anak berlaku untuk anak yang terdaftar sebagai penduduk Taipei atau New Taipei.';
+
+  @override
+  String get noteMetroNotListed =>
+      'Jenis penumpang yang harganya tidak tercantum tidak ditampilkan.';
+
+  @override
   String get routeNotServedTitle => 'Tidak ada layanan di rute ini';
 
   @override
@@ -295,6 +323,17 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get routeSplitFareTitle => 'Tidak ada satu harga untuk perjalanan ini';
+
+  @override
+  String get routeSplitFareBody =>
+      'Anda bisa ke sana naik MRT, tetapi jalurnya dikelola dua perusahaan dan masing-masing punya tarif sendiri. Cari tiap bagian secara terpisah untuk melihat kedua harganya.';
+
+  @override
+  String get routeSplitFareList =>
+      'Tidak ada satu harga MRT: jalurnya dikelola dua perusahaan dengan tarif masing-masing.';
+
+  @override
   String get estimatedShort => 'perkiraan';
 
   @override
@@ -305,6 +344,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get transferOneToTwo => '1–2 kali transit';
+
+  @override
+  String get transferTwo => '2 kali transit atau lebih';
+
+  @override
+  String get transferNeeded => 'Ganti kereta di jalan';
 
   @override
   String get transferDockSwap => 'Ganti sepeda di tengah jalan';
@@ -344,7 +389,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'Semua yang Anda cari dan simpan tetap ada di perangkat ini. Anda tidak perlu akun, dan aplikasi ini tidak melacak Anda.';
+      'Pencarian dan rute tersimpan Anda tetap ada di perangkat ini. Anda tidak perlu akun, dan aplikasi ini tidak melacak Anda.';
 
   @override
   String get privacyReadMore => 'Baca selengkapnya';
@@ -359,6 +404,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get aboutDataSource => 'Sumber data';
 
   @override
+  String get aboutTdxCredit =>
+      'Data kereta dan MRT dari TDX, platform data terbuka Kementerian Perhubungan dan Komunikasi Taiwan. 資料介接「交通部TDX平臺」';
+
+  @override
+  String aboutMetroDate(Object date) {
+    return 'Harga MRT di versi ini diambil pada $date.';
+  }
+
+  @override
   String get notFoundTitle => 'Halaman tidak ditemukan';
 
   @override
@@ -371,7 +425,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get termsOfUse => 'Ketentuan Penggunaan';
 
   @override
-  String get termsLastUpdated => 'Terakhir diperbarui: 15 Oktober 2026';
+  String get termsLastUpdated => 'Terakhir diperbarui: 17 Desember 2026';
 
   @override
   String get termsIntro =>
@@ -396,7 +450,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get termsSection3Body =>
-      'Saat mode API aktif, Aplikasi mengambil tarif High Speed Rail (HSR) dan Taiwan Railway (TRA) dari platform data terbuka resmi TDX Taiwan. Tarif MRT, bus, dan YouBike adalah perkiraan Aplikasi sendiri, bukan harga resmi, begitu pula tarif pelajar untuk HSR dan TRA. Tarif dan waktu tempuh apa pun bisa usang atau keliru, jadi pastikan dulu ke operator sebelum Anda berangkat.';
+      'Saat mode API aktif, Aplikasi menampilkan tarif High Speed Rail (HSR), Taiwan Railway (TRA), MRT, dan kereta ringan dari platform data terbuka resmi TDX Taiwan. Tarif HSR dan TRA diunduh saat Anda mencari. Tarif MRT dan kereta ringan sudah ada di dalam Aplikasi dan mencantumkan tanggal pengambilannya, jadi bisa lebih lama daripada daftar resmi operator. Tarif bus dan YouBike adalah perkiraan Aplikasi sendiri, bukan harga resmi. Tarif dan waktu tempuh apa pun bisa usang atau keliru, jadi pastikan dulu ke operator sebelum Anda berangkat.';
 
   @override
   String get termsSection4Title => 'Penggunaan yang diizinkan';
@@ -417,7 +471,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get termsSection6Body =>
-      'Tarif HSR dan TRA langsung berasal dari TDX (Transport Data eXchange), platform data terbuka yang dikelola Kementerian Perhubungan dan Komunikasi Taiwan (tdx.transportdata.tw). Ketentuan TDX sendiri berlaku untuk data tersebut, dan kami tidak mengendalikannya.';
+      'Tarif HSR, TRA, MRT, dan kereta ringan berasal dari TDX (Transport Data eXchange), platform data terbuka yang dikelola Kementerian Perhubungan dan Komunikasi Taiwan (tdx.transportdata.tw). Ketentuan TDX sendiri berlaku untuk data tersebut, dan kami tidak mengendalikannya.';
 
   @override
   String get termsSection7Title => 'Perubahan ketentuan ini';
@@ -455,7 +509,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get privacySection2Body =>
-      'Dalam mode Simulasi, apa pun yang Anda cari tidak keluar dari perangkat Anda. Dalam mode API, Aplikasi mengunduh seluruh tabel tarif HSR dan TRA dari server perantara kecil kami, sebuah proxy di Cloudflare, lalu mencari rute Anda di perangkat Anda. Jadi, asal dan tujuan Anda tidak keluar dari perangkat. Server itu mengambil tabelnya dari platform data terbuka resmi TDX Taiwan. Server perantara menyimpan kunci akses TDX, jadi kunci itu tidak ikut di dalam Aplikasi. Server ini menyimpan data tarif sementara agar tetap cepat, tetapi tidak mencatat siapa yang bertanya. Permintaan itu tidak membawa nama, akun, atau ID perangkat, karena Aplikasi tidak punya data semacam itu. Seperti permintaan internet lainnya, alamat IP Anda terlihat oleh jaringan yang membawanya.';
+      'Dalam mode Simulasi, apa pun yang Anda cari tidak keluar dari perangkat Anda. Dalam mode API, Aplikasi mengunduh tabel tarif dari server perantara kecil kami, sebuah proxy di Cloudflare, lalu mencari rute Anda di perangkat Anda. Untuk HSR ada satu tabel untuk semua rute. Untuk TRA ada satu tabel per stasiun asal, jadi server itu bisa melihat stasiun TRA asal sebuah pencarian, tetapi tidak tahu tujuan Anda. Tarif MRT sudah ada di dalam Aplikasi dan tidak perlu diunduh. Server itu mengambil tabelnya dari platform data terbuka resmi TDX Taiwan. Server perantara menyimpan kunci akses TDX, jadi kunci itu tidak ikut di dalam Aplikasi. Server ini menyimpan data tarif sementara agar tetap cepat, tetapi tidak mencatat siapa yang bertanya. Permintaan itu tidak membawa nama, akun, atau ID perangkat, karena Aplikasi tidak punya data semacam itu. Seperti permintaan internet lainnya, alamat IP Anda terlihat oleh jaringan yang membawanya.';
 
   @override
   String get privacySection3Title => 'Analitik';

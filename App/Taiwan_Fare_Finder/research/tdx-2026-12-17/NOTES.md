@@ -1,6 +1,6 @@
 # TDX data collected on 2026-12-17
 
-Input for updating Taiwan Fare Finder. The app doesn't read this folder, and no app code has changed yet.
+Input for updating Taiwan Fare Finder. The app doesn't read this folder, but `scripts/update_stations.py build` makes the app's station list and metro fares from `raw/`. "What the app is missing" below describes the app before that update.
 
 ## Files
 

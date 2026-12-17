@@ -135,17 +135,29 @@ class TffLocalizations {
   String get sourceMock => _t('sourceMock');
   String get sourceCached => _t('sourceCached');
   String get sourceLive => _t('sourceLive');
+  String get sourceOfficial => _t('sourceOfficial');
+  String get noteDiscountsVary => _t('noteDiscountsVary');
+  String noteTraLocalPrice(String price) => _t('noteTraLocalPrice').replaceAll('{price}', price);
+  String get noteTraLocalOnly => _t('noteTraLocalOnly');
+  String get noteTraLocalChange => _t('noteTraLocalChange');
+  String get noteMetroTaipeiChild => _t('noteMetroTaipeiChild');
+  String get noteMetroNotListed => _t('noteMetroNotListed');
   String get estimatedShort => _t('estimatedShort');
 
   // Route not served by a mode (API mode, e.g. HSR from Keelung)
   String get routeNotServedTitle => _t('routeNotServedTitle');
   String routeNotServedBody(String mode) => _t('routeNotServedBody').replaceAll('{mode}', mode);
   String routeNotServedList(String modes) => _t('routeNotServedList').replaceAll('{modes}', modes);
+  String get routeSplitFareTitle => _t('routeSplitFareTitle');
+  String get routeSplitFareBody => _t('routeSplitFareBody');
+  String get routeSplitFareList => _t('routeSplitFareList');
 
   // Transfers
   String get transferDirect => _t('transferDirect');
   String get transferOne => _t('transferOne');
   String get transferOneToTwo => _t('transferOneToTwo');
+  String get transferTwo => _t('transferTwo');
+  String get transferNeeded => _t('transferNeeded');
   String get transferDockSwap => _t('transferDockSwap');
 
   // Errors / retry
@@ -170,6 +182,8 @@ class TffLocalizations {
   String get about => _t('about');
   String get aboutVersion => _t('aboutVersion');
   String get aboutDataSource => _t('aboutDataSource');
+  String get aboutTdxCredit => _t('aboutTdxCredit');
+  String aboutMetroDate(String date) => _t('aboutMetroDate').replaceAll('{date}', date);
 
   // 404 / unknown route
   String get notFoundTitle => _t('notFoundTitle');

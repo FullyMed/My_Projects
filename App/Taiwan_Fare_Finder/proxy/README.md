@@ -1,6 +1,14 @@
 # TDX proxy (Cloudflare Worker)
 
-This Worker keeps the TDX `client_id` and `client_secret` out of the app. The Flutter app calls it without any credentials. The Worker holds the secret, gets its own bearer token, and forwards read-only HSR and TRA fare and timetable requests to TDX. Cloudflare caches successful responses at the edge for 6 hours. A backup copy stays for 7 days and is served, with an `X-TFF-Stale: 1` header, only when TDX can't answer.
+This Worker keeps the TDX `client_id` and `client_secret` out of the app. The Flutter app calls it without any credentials. The Worker holds the secret, gets its own bearer token, and fetches three kinds of table from TDX:
+
+| Request | Kept at the edge |
+|---|---|
+| `Rail/THSR/ODFare`: all HSR fares | 7 days |
+| `Rail/THSR/GeneralTimetable`: the HSR timetable | 1 day |
+| `Rail/TRA/ODFare` with `$filter=OriginStationID eq '1000'`: TRA fares from one station | 7 days |
+
+A backup copy stays for 30 days and is served, with an `X-TFF-Stale: 1` header, only when TDX can't answer. Cached answers carry an `Age` header, which the app uses to show how old a fare is.
 
 ## One-time setup
 
@@ -42,7 +50,7 @@ npm run dev                      # http://localhost:8787
 To test it:
 
 ```bash
-curl "http://localhost:8787/api/basic/v2/Rail/THSR/ODFare?\$format=JSON&\$filter=OriginStationID%20eq%20'1000'%20and%20DestinationStationID%20eq%20'1070'"
+curl "http://localhost:8787/api/basic/v2/Rail/TRA/ODFare?\$filter=OriginStationID%20eq%20'1000'"
 ```
 
 Cloudflare's bot check rejects some default clients (Python's `urllib` gets error 1010). `curl` and the app's own Dart client get through.
@@ -55,16 +63,19 @@ Cloudflare's bot check rejects some default clients (Python's `urllib` gets erro
 npm test
 ```
 
-These run the Worker in Node with a fake cache, fake rate limiters and a mocked `fetch`, so they never call TDX or Cloudflare. They cover `/health`, the per-IP limit, the shared TDX limit, cache hits, the backup copy, a refused token and refused paths.
+These run the Worker in Node with a fake cache, fake rate limiters and a mocked `fetch`, so they never call TDX or Cloudflare. They cover `/health`, the per-IP limit, the shared TDX limit, cache hits and cache times, the backup copy, a refused token, empty answers from TDX and refused requests.
 
 ## Hardening
 
-- The Worker proxies only `Rail/THSR/*` and `Rail/TRA/*` paths, so it can't be used as an open relay.
+- The Worker answers only the three requests in the table above, so it can't be used as an open relay. It writes the TDX URL itself and ignores anything else in the query, so nobody can skip the cache by adding parameters.
+- TRA starting stations must be on the list in `src/tra_stations.js`. `scripts/update_stations.py build` writes that file. When it changes, redeploy, or new stations get a `403` and no live fare.
+- This matters because the free TDX plan has a monthly limit: 3 points, where a point is 1,500 calls or 150 MB. Every table once a week is about 260 MB a month in one Cloudflare location. If the key runs out, live fares stop until the next month or an upgrade (200 points for NT$200 a month when checked on 2026-12-17).
+- An empty or broken answer from TDX is never cached, so it can't stay for a week.
 - It accepts `GET`, plus `OPTIONS` for CORS preflight.
 - It doesn't pass upstream error details back to clients.
 - It has two rate limits, set in `wrangler.toml`:
   - 60 requests a minute per IP, on every proxied request. One search in the app makes at most 3, so a person searching never gets close.
-  - 5 calls a minute to TDX in total, counted only when a request misses the edge cache. This is what protects your TDX quota: someone can dodge the per-IP limit with many IPs, and dodge the cache by changing the query, but every call that reaches TDX counts here. TDX allows about 5 calls a minute on this key (measured 2026-12-17; the 6th gets a 429). That's enough because the app only ever asks for 3 different URLs: the HSR fares, the HSR timetable and the TRA fares.
+  - 5 calls a minute to TDX in total, counted only when a request misses the edge cache. TDX allows about 5 calls a minute on this key (measured 2026-12-17; the 6th gets a 429). That's enough because each table is fetched once and then kept for days. The first search from a TRA station nobody has used that week counts as one call.
 
   Both answer with `429`, a `Retry-After: 60` header and `{"error":"rate_limited"}` or `{"error":"upstream_busy"}`. For the second one the Worker serves its backup copy instead if it has one. The app treats a `429` like any failed request and shows saved fares if it has them. Cloudflare counts these limits per data center and only roughly, so a burst can go a little over. If a limit binding is missing, the Worker lets requests through rather than failing, and `/health` shows `"rateLimit": false`.
 - A WAF rate limiting rule in the dashboard doesn't fit here, because WAF rules belong to a zone (your own domain) and this Worker runs on `workers.dev`. If you move it to your own domain later, you can add one there as well.

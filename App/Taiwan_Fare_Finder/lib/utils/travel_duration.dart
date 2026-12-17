@@ -23,3 +23,8 @@ int estimateTravelMinutes({required TransportMode mode, required int distanceKm}
   };
   return max(6, max(1, (distanceKm / speedKmh * 60).round()) + boardingMin);
 }
+
+/// TRA trips with no train that runs the whole way: slower, plus a wait for the
+/// second train. [express] when both ends are express stops.
+int estimateTraMinutesWithChange({required int distanceKm, required bool express}) =>
+    (distanceKm / (express ? 85 : 55) * 60).round() + 25;

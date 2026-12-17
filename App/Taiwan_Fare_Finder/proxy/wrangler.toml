@@ -22,7 +22,8 @@ namespace_id = "7301"
 
 # All clients together, only requests that miss the edge cache and call TDX.
 # TDX allows about 5 calls a minute on this key (measured 2026-12-17). The app
-# only ever asks for 3 different URLs, so 5 is enough.
+# asks for 2 HSR tables and one TRA table per starting station, and each stays
+# in the edge cache for 1 to 7 days, so 5 new ones a minute is enough.
 [[ratelimits]]
 name = "UPSTREAM_LIMITER"
 namespace_id = "7302"
