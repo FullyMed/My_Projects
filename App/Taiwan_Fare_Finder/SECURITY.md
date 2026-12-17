@@ -50,7 +50,7 @@ Done:
 
 Still open:
 - [ ] Rotate the TDX client secret in the TDX portal, then update the Worker with `npx wrangler secret put TDX_CLIENT_SECRET`. An earlier value sat in plain text in a local file and a test APK, so treat it as exposed. This hasn't been confirmed as done.
-- [ ] Redeploy the Worker (changed 2026-12-17): `cd proxy`, `npx wrangler deploy`, then check that `/health` shows `"rateLimit": true`. The version live since 2026-12-11 forwards any `Rail/THSR/*` or `Rail/TRA/*` request, up to 120 a minute, so someone could use up the monthly TDX quota and stop live fares until the next month. The new one caps TDX calls at 5 a minute and refuses everything the app doesn't ask for.
+- [x] Redeploy the Worker (done 2026-12-17, `/health` shows `"rateLimit": true`). The new version caps TDX calls at 5 a minute and refuses everything the app doesn't ask for. The one before it forwarded any `Rail/THSR/*` or `Rail/TRA/*` request, up to 120 a minute, so someone could have used up the monthly TDX quota.
 - [ ] Create an upload keystore, fill in `android/key.properties`, and keep the `.jks` file outside the repo.
 - [ ] Keep `build/symbols/` from every obfuscated build so you can read crash traces.
 - [ ] Run `flutter pub outdated` now and then.

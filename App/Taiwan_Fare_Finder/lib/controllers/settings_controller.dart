@@ -22,7 +22,7 @@ class SettingsController extends ChangeNotifier {
   AppSettings? get settings => _settings;
   ThemeMode get themeMode => _settings?.themeMode ?? ThemeMode.system;
   bool get offlineMode => _settings?.offlineMode ?? false;
-  DataMode get dataMode => _settings?.dataMode ?? DataMode.mock;
+  DataMode get dataMode => _settings?.dataMode ?? settingsService.defaultDataMode;
 
   Locale? get locale {
     final tag = _settings?.localeTag ?? 'en';

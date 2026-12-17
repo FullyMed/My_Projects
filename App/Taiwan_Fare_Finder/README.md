@@ -47,7 +47,7 @@ Then run the tests and redeploy the proxy.
 | Bus | Mock estimate |
 | YouBike | Mock estimate |
 
-The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). Metro fares are in `assets/stations/metro.json`, so they also work offline. Bus and YouBike use a seeded mock, so the same route always gets the same numbers; a new install starts in Mock mode, where every mode does. If a live request fails, the app falls back to the results it cached earlier. Saved estimates keep their "Mock data" badge.
+The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). Metro fares are in `assets/stations/metro.json`, so they also work offline. Bus and YouBike use a seeded mock, so the same route always gets the same numbers. A new install starts in API mode if the build has a proxy URL or (except on web) TDX credentials. You can switch to Mock mode in Settings, where every price is made up. If a live request fails, the app falls back to the results it cached earlier. Saved estimates keep their "Mock data" badge.
 
 TDX allows only about 5 calls a minute per key, so the app doesn't ask for single routes. It downloads one table for all HSR fares and one per TRA starting station (about 16 KB compressed), keeps them for 12 hours and looks your route up on the device. The free TDX plan also has a monthly limit, so the proxy keeps fare tables for a week.
 
@@ -89,7 +89,7 @@ For local development without the proxy, put the raw credentials in the same fil
 }
 ```
 
-With neither a proxy URL nor credentials, every mode uses mock data. [`SECURITY.md`](SECURITY.md) covers the threat model.
+With neither a proxy URL nor credentials, a new install starts in Mock mode, where every mode uses mock data. [`SECURITY.md`](SECURITY.md) covers the threat model.
 
 ---
 
@@ -157,7 +157,7 @@ The app's copy follows a plain, friendly style: short sentences, written to "you
 flutter pub get       # install dependencies
 flutter run           # run on a connected device or emulator
 flutter analyze       # lint
-flutter test          # unit and widget tests (76, no network needed)
+flutter test          # unit and widget tests (81, no network needed)
 python scripts/update_stations.py check   # compare the app's stations with a new TDX snapshot
 python scripts/gen_fonts.py      # regenerate the static font weights (needs fontTools)
 flutter gen-l10n      # regenerate the ARB stubs (rarely needed)

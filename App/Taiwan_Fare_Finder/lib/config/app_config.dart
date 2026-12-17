@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Build-time app configuration.
 ///
 /// Nothing secret is stored in source. All values come from `--dart-define`
@@ -44,4 +46,19 @@ class AppConfig {
   static bool get hasProxy => tdxProxyBaseUrl.isNotEmpty;
   static bool get hasDirectCredentials =>
       tdxClientId.isNotEmpty && tdxClientSecret.isNotEmpty;
+
+  /// Whether this build can fetch official fares. It decides the data source a
+  /// new install starts with.
+  static bool get hasLiveFares => canReachTdx(
+      hasProxy: hasProxy,
+      hasDirectCredentials: hasDirectCredentials,
+      isWeb: kIsWeb);
+
+  /// Web builds refuse direct calls (see `TdxFareService`), so there only the
+  /// proxy counts.
+  static bool canReachTdx(
+          {required bool hasProxy,
+          required bool hasDirectCredentials,
+          required bool isWeb}) =>
+      hasProxy || (hasDirectCredentials && !isWeb);
 }
