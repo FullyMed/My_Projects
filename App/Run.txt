@@ -1,1 +1,1 @@
-Taiwan_Fare_Finder : flutter run
+Taiwan_Fare_Finder : flutter run --dart-define-from-file=tdx.env.json

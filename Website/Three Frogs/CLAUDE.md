@@ -26,11 +26,10 @@ Do the production steps in this order. Tick them off or delete them once they're
 
 ### Next steps (as of 2026-12-17)
 
-The 2026-12-17 fix pass is not committed yet; everything before it is. What's left, in order:
+Everything, including the 2026-12-17 fix pass, is committed and pushed (`a535356`); nothing is deployed. What's left, in order:
 
-1. The owner commits the fix pass.
-2. The owner sorts out the domain (step 0), then deploys, following the checklist above. The fix pass needs no database change.
-3. After deploying, test on a real phone. So far only phone widths in the browser have been tested.
+1. The owner sorts out the domain (step 0), then deploys, following the checklist above. The fix pass needs no database change.
+2. After deploying, test on a real phone. So far only phone widths in the browser have been tested.
 
 ### 2026-12-17 fix pass
 

@@ -273,7 +273,7 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 
 Carried over between sessions. Read this before assuming the project is finished.
 
-### 2026-12-17 fix pass (not committed yet)
+### 2026-12-17 fix pass (committed and pushed, `a535356`)
 
 A full check of the app found these, all fixed with tests first:
 - Live fares broke for everyone after about 5 new routes a minute (the TDX limit). See "Download whole tables" under "TDX API integration".

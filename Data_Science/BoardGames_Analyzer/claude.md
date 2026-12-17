@@ -675,7 +675,7 @@ Found by a WCAG AA contrast audit (all pages, both themes, OS in both modes), ke
 - **pandas FutureWarning** (`fillna` downcasting on the object-dtype `score_like` of an empty title result): coerced with `pd.to_numeric` first.
 - **Analytics "Most Reviewed Games"** actually charts `usersrated`: renamed "most-rated games".
 
-## 2026-12-17 fix pass (bugs 21-25, not committed yet)
+## 2026-12-17 fix pass (bugs 21-25, committed and pushed in `a535356`)
 The engine's output is unchanged for exact titles: 180 reference searches gave byte-identical results before and after, so the paper's numbers still hold (Notebook 09 only looks up exact, unique names).
 
 - **Bug 21: every second edit to a text box was lost** (`1_Recommendation.py`, root `app.py`). Typing "Catan" and then changing it to "Catan, Azul" snapped back to "Catan". The boxes passed `value=st.session_state[...]`, and a changing `value=` makes Streamlit build a new widget. They now use `key=` (`remembered_text_input()`), which also keeps the text when the visitor opens another page. Never pass a changing `value=` to a widget.

@@ -9,12 +9,12 @@ in `docs/OPERATIONS.md` since 2026-12-11, not in the README.
 
 ## Next steps (as of 2026-12-17)
 
-**A 2026-12-17 fix pass is in the working tree, not committed yet** (175
+**A 2026-12-17 fix pass is committed and pushed (`a535356`)** (175
 tests, `tsc`, `next build` and a browser check against a mock API pass; no
 migration, no new env var). It upgrades Next.js from 16.3.0 to 16.5.2, because
 16.0.0 to 16.4.4 have critical advisories, including remote code execution.
-**The live Vercel site runs the old version until the owner pushes, so that
-push is the most urgent item here.** What else it fixed is under "2026-12-17
+**The live Vercel site runs 16.5.2 (checked 2026-12-17). The API part waits
+for the Cloud Run redeploy, like everything else in item 0.** What else it fixed is under "2026-12-17
 fix pass" below. Everything before it is committed and pushed, including the
 2026-12-15 fixes (keyword ranking past 1000 candidates, migration `0015`), the
 service notice, and the 2026-10-24 fix pass
@@ -55,7 +55,7 @@ these is still open, and delete an item here once it's done.
    and `sodium-petal-498614-c4` (My Maps Project) projects. While it's down,
    every page shows a notice above the content
    (`apps/web/components/ServiceNotice.tsx`, rendered in `app/layout.tsx`,
-   added 2026-12-11; it goes live when the owner pushes). Once `/jobs`
+   added 2026-12-11). Once `/jobs`
    answers again, set `SERVICE_NOTICE` to `null` in that file and push. The
    notice adds its own height above pages that use `min-h-screen`, so those
    scroll a little while it's up; that's accepted for a temporary notice.

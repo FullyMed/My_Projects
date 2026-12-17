@@ -11,7 +11,9 @@ the README can focus on the product.
 
 **The backend API is paused as of 2026-12-11.** The Google Cloud Free Trial
 ended, so billing is off and Cloud Run turns every request away. It stays
-off until the billing account is upgraded to a paid one. Meanwhile every page
+off until the billing account is upgraded to a paid one. Google deletes an
+ended trial's resources after 30 days, so the service could be gone from around
+2027-01-06; `CLAUDE.md` ("Next steps", item 0) says how to rebuild it. Meanwhile every page
 shows a short notice saying the dashboard can't load or save anything
 (`apps/web/components/ServiceNotice.tsx`). When the API is back, set
 `SERVICE_NOTICE` in that file to `null` and push.
