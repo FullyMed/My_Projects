@@ -33,7 +33,7 @@ VITE_SUPABASE_ANON_KEY=...
 
 **Paused again in December 2026, despite the ping.** The daily runs succeeded up to 2026-12-04, then every run from 2026-12-05 to 2026-12-10 failed with `HTTP 000` (the step took about 30s each time: three instant failures 10s apart, which is a hostname that doesn't resolve). The project logs are empty until 2026-12-11 01:00 UTC, and then every service boots at once: Supabase's management API restored the project at 01:16 UTC (a dashboard or MCP restore from before the 2026-12-11 check; Postgres start time `2026-12-11 01:15:26+00`). So the project was paused for about six days while the ping was running daily. Why is not known: the pings were answering 200 until 12-04, so the 7-day idle rule alone doesn't explain it. Supabase emails the owner when it pauses a project, so that email should give the reason. Also note GitHub runs this cron hours late (03:17 UTC scheduled, 12:00 to 18:22 UTC actual in December). If the next runs are green the ping still works; if the project pauses again with green runs, the ping isn't counted as activity any more and needs a different approach.
 
-**Analytics and search tools (2026-12-18)**: Google Analytics with a cookie banner, plus the Google Search Console and Bing Webmaster tags. **Not committed yet.** Both search tools can only verify the site once the tags are live (see "Analytics and cookies" under Architecture, and item 0 under Known gaps).
+**Analytics and search tools (2026-12-18)**: Google Analytics with a cookie banner, plus the Google Search Console and Bing Webmaster tags. Committed, pushed and live (`1bd7b75`). Checked on the live site on 2026-12-19: Search Console and Bing both verified it, the sitemap is submitted in both (Google found its 3 pages, Bing was still processing), and a test visit showed up under Realtime in Google Analytics while opening the planner sent nothing to Google (see "Analytics and cookies" under Architecture).
 
 **Improvements (2026-12-18)**: four things the owner asked for. Committed, pushed and live (`4b1e70c`). Migration `20261218090000_add_carry_weekly_tasks.sql` **was applied to the live project the same day** with the owner's OK, so pushing is safe. (Without the migration the planner still loads, but shows "We couldn't copy your weekly tasks into this week" and copies nothing.)
 - **Weekly tasks are copied when a week is opened**, not only by Next week (see "Recurring tasks" under Key behaviours).
@@ -174,7 +174,7 @@ Public pages (`/`, `/terms`, `/privacy`) also pass their path as the third argum
 
 ### Analytics and cookies (`src/utils/analytics.ts`, `CookieBanner.tsx`, `LegalLinks.tsx`)
 
-Google Analytics 4 property "JourneySet" (measurement ID `G-9WHNTP402C`) in the owner's "Max" Analytics account. The owner chose what it counts: views of the public pages and new sign-ups, only after **Accept**.
+Google Analytics 4 property "JourneySet" (`570878061`, measurement ID `G-9WHNTP402C`) in the owner's "Max" Analytics account. The owner chose what it counts: views of the public pages and new sign-ups, only after **Accept**.
 
 - **Nothing from Google loads before Accept.** The choice is kept in `journeyset:v1:analytics_consent` (`granted` / `denied`). "Cookie settings" in the public footers (`LegalLinks`) opens the banner again. "No thanks" turns sending off and deletes the `_ga` cookies.
 - **Only on `journeyset.vercel.app`.** On localhost and preview builds there's no banner, no "Cookie settings" link and no tag.
@@ -343,9 +343,7 @@ On 2026-10-16 the owner had all user-facing text, the legal pages and both docs 
 
 Not broken, not asked for yet. Flagged here so a future session (or a fresh chat) has the context without re-deriving it:
 
-**Start here: the owner's open to-do list (as of 2026-12-18).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-18 was green). Offer these steps, don't do them unasked, most important first.
-
-0. **Commit and push the analytics change**, then, once it's live: press Verify in Google Search Console and in Bing Webmaster Tools (both already have the site, waiting for the tags), submit `https://journeyset.vercel.app/sitemap.xml` in both, and accept cookies on the live site to see the visit under Realtime in Google Analytics.
+**Start here: the owner's open to-do list (as of 2026-12-19).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-18 was green). Offer these steps, don't do them unasked, most important first.
 
 1. **One password reset on the live site.** The reset flow is proven on `localhost:5173`, but the production redirect (`https://journeyset.vercel.app/reset-password`) hasn't been used yet. Needs the owner's inbox and a throwaway account (about 2 minutes).
 2. **A real-phone check.** All phone testing so far was in an emulated 375px viewport. Tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
