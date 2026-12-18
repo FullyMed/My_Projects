@@ -1,20 +1,14 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { getISOWeek, getISOWeekYear } from 'date-fns';
 import WeeklyPlanner from '../components/WeeklyPlanner';
 import ExportButton from '../components/ExportButton';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useAuth } from '../hooks/useAuth';
 import { getPlannerTasks } from '../api/plannerApi';
 import { downloadWeekAsText } from '../utils/exportWeekText';
+import { dateToWeekKey } from '../utils/weekKey';
 
 // Only needed on Export, so it's split into its own chunk.
 const PrintView = lazy(() => import('../components/PrintView'));
-
-const getWeekKey = (date: Date) => {
-  const year = getISOWeekYear(date);
-  const week = getISOWeek(date);
-  return `${year}-W${String(week).padStart(2, '0')}`;
-};
 
 const PlannerPage: React.FC = () => {
   usePageMeta(
@@ -25,7 +19,7 @@ const PlannerPage: React.FC = () => {
   const [printView, setPrintView] = useState(false);
   // Initialise to the current ISO week so PrintView is correct even before
   // the user navigates to a different week.
-  const [currentWeekKey, setCurrentWeekKey] = useState(() => getWeekKey(new Date()));
+  const [currentWeekKey, setCurrentWeekKey] = useState(() => dateToWeekKey(new Date()));
 
   return (
     <>

@@ -7,4 +7,8 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
+  build: {
+    // Vite 5's browser list. Vite 8's default would drop iPhones before iOS 16.4.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+  },
 });

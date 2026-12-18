@@ -22,6 +22,19 @@ export const requireSession = async () => {
   if (!data.session) throw new Error('No valid session');
 };
 
+/** Waits for `work`, but gives up with an error after `ms`. */
+export const withTimeout = async <T>(work: Promise<T>, ms: number): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Timed out')), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /** Reads every row, a page at a time. The query needs a fixed order (end it with `id`). */
 export const fetchAllRows = async <Row>(
   getPage: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>
@@ -40,13 +53,5 @@ export const fetchAllRows = async <Row>(
     }
   };
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Timed out')), READ_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([read(), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return withTimeout(read(), READ_TIMEOUT_MS);
 };

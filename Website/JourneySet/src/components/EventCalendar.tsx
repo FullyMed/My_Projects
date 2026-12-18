@@ -27,6 +27,10 @@ import {
 import { EVENT_CATEGORIES, getCategoryColor, getCategoryLabel } from '../constants/categories';
 import { getEvents, createEvent, updateEvent, deleteEvent } from '../api/eventsApi';
 
+/** Dates outside this range are typos or half-typed years ("0002"). */
+const MIN_DATE = '1900-01-01';
+const MAX_DATE = '2100-12-31';
+
 interface EventCalendarProps {
   /** Called with the first day of the visible month whenever it changes (used by Export). */
   onMonthChange?: (month: Date) => void;
@@ -43,6 +47,7 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
     description: '',
     category: 'personal' as Event['category'],
     time: '',
+    dateISO: '',
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -88,7 +93,7 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
     setShowEventModal(true);
     setEditingEvent(null);
     setModalError('');
-    setNewEvent({ title: '', description: '', category: 'personal', time: '' });
+    setNewEvent({ title: '', description: '', category: 'personal', time: '', dateISO: format(date, 'yyyy-MM-dd') });
   };
 
   const handleEventClick = (event: Event, e?: React.MouseEvent | React.KeyboardEvent) => {
@@ -100,6 +105,7 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
       description: event.description || '',
       category: event.category,
       time: event.time || '',
+      dateISO: event.dateISO,
     });
     // parseISO treats a bare YYYY-MM-DD as local midnight; `new Date()` would
     // read it as UTC and land on the previous day west of Greenwich.
@@ -115,15 +121,14 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
   };
 
   const saveEvent = async () => {
-    if (!newEvent.title.trim() || !selectedDate || !userId || saving) return;
+    if (!newEvent.title.trim() || !dateValid || !userId || saving) return;
 
-    const dateISO = format(selectedDate, 'yyyy-MM-dd');
     const fields = {
       title: newEvent.title.trim(),
       description: newEvent.description.trim() || undefined,
       category: newEvent.category,
       time: newEvent.time || undefined,
-      dateISO,
+      dateISO: newEvent.dateISO,
     };
 
     setSaving(true);
@@ -139,6 +144,12 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
     setEvents(prev =>
       editingEvent ? prev.map(e => (e.id === editingEvent.id ? saved : e)) : [...prev, saved]
     );
+    // If the date was changed, show the day the event is on now.
+    const savedDate = parseISO(saved.dateISO);
+    if (!selectedDate || !isSameDay(savedDate, selectedDate)) {
+      setSelectedDate(savedDate);
+      setCurrentDate(savedDate);
+    }
     closeModal();
   };
 
@@ -192,8 +203,8 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
   const isSearching = searchQuery.trim() !== '';
   const filteredEvents = getFilteredEvents();
   const selectedDateEvents = isSearching ? filteredEvents : getSelectedDateEvents();
-  const dateISO = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : '';
-  const timeConflicts = newEvent.time ? checkConflicts(dateISO, newEvent.time, editingEvent?.id) : [];
+  const dateValid = newEvent.dateISO >= MIN_DATE && newEvent.dateISO <= MAX_DATE;
+  const timeConflicts = newEvent.time ? checkConflicts(newEvent.dateISO, newEvent.time, editingEvent?.id) : [];
 
   const inputClass =
     'w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 transition-colors';
@@ -430,7 +441,7 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
       {/* Event modal: bottom sheet on mobile, centred on sm+ */}
       {showEventModal && (
         <div
-          className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe"
+          className="!mt-0 backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe"
           role="presentation"
           {...backdrop}
         >
@@ -460,14 +471,6 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
               </div>
 
               <div className="space-y-4">
-                {/* Date display */}
-                <div className="flex items-center gap-2 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700">
-                  <CalendarIcon className="h-4 w-4 text-indigo-500" />
-                  <span className="text-sm text-slate-700 dark:text-slate-300 font-medium">
-                    {selectedDate && format(selectedDate, 'EEEE, MMMM d, yyyy')}
-                  </span>
-                </div>
-
                 <div>
                   <label htmlFor="event-title" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
                     Title
@@ -482,6 +485,26 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
                     className={inputClass}
                     data-autofocus
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="event-date" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
+                    Date
+                  </label>
+                  <input
+                    id="event-date"
+                    type="date"
+                    value={newEvent.dateISO}
+                    min={MIN_DATE}
+                    max={MAX_DATE}
+                    onChange={e => setNewEvent({ ...newEvent, dateISO: e.target.value })}
+                    aria-describedby="event-date-hint"
+                    className={inputClass}
+                  />
+                  {/* The field shows numbers in the browser's own order; this spells the day out */}
+                  <p id="event-date-hint" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    {dateValid ? format(parseISO(newEvent.dateISO), 'EEEE, MMMM d, yyyy') : 'Pick a date for this event.'}
+                  </p>
                 </div>
 
                 <div>
@@ -564,7 +587,7 @@ const EventCalendar: React.FC<EventCalendarProps> = ({ onMonthChange }) => {
                   </button>
                   <button
                     onClick={saveEvent}
-                    disabled={!newEvent.title.trim() || saving}
+                    disabled={!newEvent.title.trim() || !dateValid || saving}
                     className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-on-accent rounded-lg transition duration-200 cursor-pointer shadow-sm shadow-indigo-500/20"
                   >
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}

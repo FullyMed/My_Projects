@@ -55,7 +55,7 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, days, onSave, onClo
     'w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 transition-colors';
 
   return (
-    <div className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe" role="presentation">
+    <div className="!mt-0 backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe" role="presentation">
       <div
         ref={modalRef}
         className="bg-white dark:bg-slate-900 rounded-t-2xl xs:rounded-2xl w-full xs:max-w-sm border border-slate-200 dark:border-slate-800 shadow-2xl shadow-black/20 sheet-enter max-h-[92dvh] overflow-y-auto"

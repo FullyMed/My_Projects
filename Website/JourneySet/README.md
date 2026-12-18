@@ -6,15 +6,15 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 
 ## What it does
 
-- Weekly planner: add tasks to any day, with an optional time. Tasks marked "weekly" are copied into next week when you move forward. If you delete or rename a copy, it stays that way.
+- Weekly planner: add tasks to any day, with an optional time. Tasks marked "weekly" are copied into the new week when you open it, even if you were away for a few weeks. If you delete or rename a copy, it stays that way on all your devices.
 - Goal tracker: set a target in any unit and press +1 as you go. A goal can stop at its target or be allowed to go past it.
-- Event calendar: a monthly view with colour-coded categories. It warns you when two events share a time.
+- Event calendar: a monthly view with colour-coded categories. You can move an event by changing its date. It warns you when two events share a time.
 - Export menu: print the week you're looking at, your goals or the month you're looking at, or save them as a PDF. Only the report prints, not the app around it. On the planner the same menu also downloads the week as a text file.
 - Accessible on phones and keyboards: readable contrast in every theme, 16px text fields (so iPhones don't zoom), touch-sized buttons, visible keyboard focus, a skip link, and short animations that switch off when your system asks for reduced motion.
 - Five themes (Light, Dark, Sky, Gold, Forest). The browser remembers your choice and follows your system's dark mode on the first visit.
 - A compact mode that shrinks the sidebar to icons.
 - Offline copy: if Supabase can't be reached, the app shows your last-loaded data from the browser (the planner keeps each week separately), says that it's the saved copy, and offers to try again. Failed saves show an error you can dismiss.
-- Signing out removes your offline copy and your saved sign-in, even without a connection, so the next person on a shared computer can't see your data.
+- Signing out removes your offline copy and your saved sign-in, even without a connection, so the next person on a shared computer can't see your data. It signs you out of that browser only; Settings also has "Sign out on all devices".
 - If a page can't be opened (after an update, for example), the app reloads itself once, then shows a message instead of a blank screen.
 - Password reset by email ("Forgot password?" in the sign-in window leads to `/reset-password`).
 - Self-serve account deletion in Settings. You confirm by typing your email, and every task, goal and event goes with the account.
@@ -31,7 +31,7 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 | Layer | Technology |
 |---|---|
 | Framework | React 18 + TypeScript |
-| Build | Vite 5 |
+| Build | Vite 8 |
 | Styling | Tailwind CSS 3 (Plus Jakarta Sans; CSS-variable accent colours for 5 themes) |
 | Backend | Supabase (PostgreSQL + Auth + Row Level Security) |
 | Routing | react-router-dom v7 |
@@ -42,7 +42,7 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 
 ### 1. Prerequisites
 
-- Node.js 18+
+- Node.js 20.19+ or 22.12+
 - A [Supabase](https://supabase.com) project
 
 ### 2. Clone and install
@@ -74,6 +74,7 @@ supabase/migrations/
   20260405053937_create_events_table.sql
   20260930063000_add_updated_at_triggers.sql   # keeps updated_at current on every UPDATE
   20261006090000_add_delete_my_account.sql     # lets a user delete their own account (Settings → Delete account)
+  20261218090000_add_carry_weekly_tasks.sql    # copies weekly tasks into a new week when it's opened
 ```
 
 > **Free-tier note**: Supabase pauses free projects after about a week without activity. While paused, nobody can sign in. Restore it from the Supabase dashboard.
@@ -93,7 +94,7 @@ npm run lint       # ESLint
 npm run icons      # regenerate favicons + og-image.png from SVG
 ```
 
-> **WSL users**: if Vite errors with `Cannot find module @rollup/rollup-linux-x64-gnu`, run `npm install @rollup/rollup-linux-x64-gnu --no-save` once.
+> **WSL users**: if Vite can't find its Linux files (`@rolldown/binding-linux-x64-gnu`), `node_modules` was installed on Windows. Run `npm ci` inside WSL.
 
 ## Project structure
 
@@ -126,7 +127,7 @@ src/
 ├── constants/        # EVENT_CATEGORIES, THEMES (the 5 theme definitions), shared messages
 ├── data/             # Static quotes array
 ├── types/            # Shared TypeScript interfaces
-└── utils/            # storage.ts (localStorage), supabaseClient.ts, weekKey.ts, weeklyCopies.ts, staleChunk.ts, exportWeekText.ts
+└── utils/            # storage.ts (localStorage), supabaseClient.ts, weekKey.ts, staleChunk.ts, exportWeekText.ts
 scripts/
 └── generate-icons.mjs  # favicons + Open Graph image (sharp + png-to-ico)
 supabase/
@@ -173,7 +174,7 @@ On phones, pop-up windows slide up from the bottom of the screen as sheets. All 
 
 ```
 profiles          user display name, linked to auth.users
-planner_tasks     day_key (weekday name: Monday–Sunday), week_key (YYYY-Www), recurring
+planner_tasks     day_key (weekday name: Monday–Sunday), week_key (YYYY-Www), recurring, copied_to_week
 goals             target_value, current_value, unit, allow_exceed_target
 events            date_iso (YYYY-MM-DD), time (HH:MM), category, title
 ```
@@ -194,7 +195,7 @@ Nothing here is broken. These are known gaps, written down so they don't get los
 - Email provider: emails have gone out through custom SMTP (Gmail) since 2026-10-06. That's fine at this scale. Switch to a dedicated provider (e.g. Resend) if sign-ups grow past Gmail's daily sending limit.
 - Supabase hardening: leaked-password protection is off (it needs a paid plan). If the tables grow, rewrite the RLS policies to use `(select auth.uid())`, which is faster at scale.
 - Legal review: the Terms of Use and Privacy Policy (`/terms`, `/privacy`) were drafted, not written by a lawyer. Have someone check them before the app has paying users, and add GDPR or CCPA wording if those laws start to apply.
-- Tooling upgrades: `npm audit` flags the build tools (esbuild through Vite 5). The app that ships to users has no known vulnerabilities (rechecked on 2026-12-17). Clearing the rest means upgrading to Vite 8.
+- Tooling upgrades: Vite 8 is in since 2026-12-18 and `npm audit` finds nothing. React 19 and Tailwind 4 are out, but nothing here needs them yet.
 
 ## License
 

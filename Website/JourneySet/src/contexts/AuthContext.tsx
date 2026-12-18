@@ -13,7 +13,10 @@ interface AuthContextType {
     password: string,
     name: string
   ) => Promise<{ success: boolean; error?: string; needsConfirmation?: boolean }>;
+  /** Signs out of this browser only. */
   logout: () => Promise<void>;
+  /** Signs out of every browser and device. Fails, and keeps you signed in, when the server can't be reached. */
+  logoutEverywhere: () => Promise<{ success: boolean; error?: string }>;
   /** Sends a password-reset email whose link lands on /reset-password. */
   requestPasswordReset: (email: string) => Promise<{ success: boolean; error?: string }>;
   /** Sets a new password for the signed-in (or recovery-session) user. */
@@ -46,6 +49,8 @@ const friendlyAuthError = (message: string): string => {
 
 /** How long signing out waits for the server before it ends the session on this device anyway. */
 const SIGN_OUT_WAIT_MS = 4000;
+
+const SIGN_OUT_EVERYWHERE_ERROR = "We couldn't reach the server, so you're still signed in on all your devices. Check your connection and try again.";
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -222,18 +227,34 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const logout = async () => {
-    // Tell the server, so the sign-in stops working everywhere. When it can't be
-    // reached, signOut() returns an error and keeps the saved session, even with
-    // `scope: 'local'`, so the session is always removed by hand as well.
+    // 'local' ends this browser's session and leaves other devices signed in
+    // (the default is every session). When the server can't be reached, signOut()
+    // returns an error and keeps the saved session, so it's always removed by
+    // hand as well.
     try {
       await Promise.race([
-        supabase.auth.signOut(),
+        supabase.auth.signOut({ scope: 'local' }),
         new Promise(done => setTimeout(done, SIGN_OUT_WAIT_MS)),
       ]);
     } catch (err) {
       console.error('Logout error:', err);
     }
     endLocalSession(user?.id);
+  };
+
+  const logoutEverywhere = async (): Promise<{ success: boolean; error?: string }> => {
+    const userId = user?.id;
+    try {
+      // Without a session signOut() says it worked but never asks the server.
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !data.session) return { success: false, error: SIGN_OUT_EVERYWHERE_ERROR };
+      const { error } = await supabase.auth.signOut({ scope: 'global' });
+      if (error) return { success: false, error: SIGN_OUT_EVERYWHERE_ERROR };
+    } catch {
+      return { success: false, error: SIGN_OUT_EVERYWHERE_ERROR };
+    }
+    endLocalSession(userId);
+    return { success: true };
   };
 
   const deleteAccount = async (): Promise<{ success: boolean; error?: string }> => {
@@ -259,6 +280,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         login,
         register,
         logout,
+        logoutEverywhere,
         requestPasswordReset,
         updatePassword,
         passwordRecovery,

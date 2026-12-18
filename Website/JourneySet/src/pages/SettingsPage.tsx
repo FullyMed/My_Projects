@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, LogOut, Palette, Check, Clock, Maximize2, Minimize2, User, Wifi, UserX } from 'lucide-react';
+import { Trash2, LogOut, Palette, Check, Clock, Maximize2, Minimize2, User, Wifi, UserX, MonitorSmartphone, Loader2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useCompactMode } from '../hooks/useCompactMode';
@@ -17,11 +17,13 @@ const SettingsPage: React.FC = () => {
     'Settings | JourneySet',
     'Change your theme, see when your changes were last saved, or delete your account.'
   );
-  const { user, logout } = useAuth();
+  const { user, logout, logoutEverywhere } = useAuth();
   const { theme, setTheme, themes } = useTheme();
   const { isCompact, toggleCompact } = useCompactMode();
   const [showResetModal, setShowResetModal] = useState(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
   const [lastSync, setLastSync] = useState<string | null>(null);
   const { modalRef: resetModalRef } = useModalFocus(showResetModal, () => setShowResetModal(false));
   const resetBackdrop = useBackdropClose(() => setShowResetModal(false));
@@ -30,6 +32,18 @@ const SettingsPage: React.FC = () => {
     if (user) {
       storage.clearUserCache(user.id);
       setShowResetModal(false);
+    }
+  };
+
+  const handleSignOutEverywhere = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError('');
+    const { success, error } = await logoutEverywhere();
+    // On success the app has already gone back to the landing page.
+    if (!success) {
+      setSignOutError(error ?? '');
+      setSigningOut(false);
     }
   };
 
@@ -185,6 +199,25 @@ const SettingsPage: React.FC = () => {
               <LogOut className="h-4 w-4" />
               <span className="text-sm font-medium">Sign out</span>
             </button>
+            <button
+              onClick={handleSignOutEverywhere}
+              disabled={signingOut}
+              aria-describedby="sign-out-everywhere-hint"
+              className="w-full flex items-center gap-3 px-4 py-3 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-60 rounded-xl transition-colors border border-rose-200 dark:border-rose-900/50 cursor-pointer"
+            >
+              {signingOut ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="text-sm font-medium">Sign out on all devices</span>
+            </button>
+            {signOutError && (
+              <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{signOutError}</p>
+            )}
+            <p id="sign-out-everywhere-hint" className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Use this if you lost a device or left yourself signed in somewhere. Your other devices can take up to an hour to sign out.
+            </p>
             <button
               onClick={() => setShowDeleteAccount(true)}
               className="w-full flex items-center gap-3 px-4 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition-colors cursor-pointer"

@@ -15,10 +15,7 @@ npm run icons      # Regenerate favicons + public/og-image.png (scripts/generate
 
 `vite build` alone does **not** type-check (esbuild just strips types). Before 2026-09-30 `build` was plain `vite build` and 4 type errors had piled up unnoticed. Keep `typecheck` in the build.
 
-**WSL / Linux note**: `node_modules` is installed on Windows. If Vite fails with `Cannot find module @rollup/rollup-linux-x64-gnu`, run:
-```bash
-npm install @rollup/rollup-linux-x64-gnu --no-save
-```
+**WSL / Linux note**: `node_modules` is installed on Windows. If Vite can't find its Linux files (`@rolldown/binding-linux-x64-gnu`), run `npm ci` inside WSL.
 
 There is no test suite. Verify changes by running the dev server and exercising the affected flow.
 
@@ -36,6 +33,15 @@ VITE_SUPABASE_ANON_KEY=...
 
 **Paused again in December 2026, despite the ping.** The daily runs succeeded up to 2026-12-04, then every run from 2026-12-05 to 2026-12-10 failed with `HTTP 000` (the step took about 30s each time: three instant failures 10s apart, which is a hostname that doesn't resolve). The project logs are empty until 2026-12-11 01:00 UTC, and then every service boots at once: Supabase's management API restored the project at 01:16 UTC (a dashboard or MCP restore from before the 2026-12-11 check; Postgres start time `2026-12-11 01:15:26+00`). So the project was paused for about six days while the ping was running daily. Why is not known: the pings were answering 200 until 12-04, so the 7-day idle rule alone doesn't explain it. Supabase emails the owner when it pauses a project, so that email should give the reason. Also note GitHub runs this cron hours late (03:17 UTC scheduled, 12:00 to 18:22 UTC actual in December). If the next runs are green the ping still works; if the project pauses again with green runs, the ping isn't counted as activity any more and needs a different approach.
 
+**Improvements (2026-12-18)**: four things the owner asked for. **Not committed yet.** Migration `20261218090000_add_carry_weekly_tasks.sql` **was applied to the live project the same day** with the owner's OK, so pushing is safe. (Without the migration the planner still loads, but shows "We couldn't copy your weekly tasks into this week" and copies nothing.)
+- **Weekly tasks are copied when a week is opened**, not only by Next week (see "Recurring tasks" under Key behaviours).
+- **An event's date can be changed** in its dialog (see "Event date").
+- **Sign out ends this browser's session only.** Settings has "Sign out on all devices" (see "Sign-out" under Auth).
+- **Vite 8** (from 5) with `@vitejs/plugin-react` 6. `npm audit` finds 0 problems. `build.target` in `vite.config.ts` keeps Vite 5's browser list, because Vite 8's default drops iPhones before iOS 16.4. Needs Node 20.19+ or 22.12+ (Vercel uses 24.x).
+- Also fixed: a 20px strip at the top of the screen wasn't dimmed behind the event and edit-task dialogs. They sit inside a `space-y-5` block, which adds a top margin, hence `!mt-0` on their backdrops.
+
+Checked with the SQL on a throwaway Postgres (15 checks, including two devices at the same moment, RLS and a failed insert) and the production build in Chrome against a mocked Supabase (22 checks). Screenshots of the landing page, Terms, planner, goals, calendar and 404 match the live Vite 5 site in two themes at desktop and phone size.
+
 **Fix pass (2026-12-17)**: committed, pushed and live (`a535356`). No migration, no new env var. Every bug was first reproduced in a browser against a mocked Supabase, then fixed and re-checked (`tsc`, lint and build pass too):
 - **Signing out offline didn't sign you out.** The landing page showed, but the session stayed in the browser and the next reload opened the account again (see "Sign-out" under Auth initialisation pattern).
 - **A tab left open over a deploy went blank** on the next page it opened (see "Stale page files" under Deployment).
@@ -45,7 +51,7 @@ VITE_SUPABASE_ANON_KEY=...
 - **Selecting text and letting go outside a dialog closed it** and lost what was typed.
 - Smaller: labels for the planner and goal form fields, the sign-in error is announced, focus moves into the print view and back, the printed goal percentage matches the card, -1 takes off 1 on a goal that's past its target, the "Clear the offline copy?" button says "Clear", and a failed profile read no longer rewrites the name. `robots.txt`, `sitemap.xml`, canonical links and structured data were added, and `npm audit fix` cleared `semver`.
 
-Known and left alone: weekly tasks are copied only when you press Next week, so opening the app in a new week shows no weekly tasks until you go back and forward; an event's date can't be changed in the edit dialog; signing out ends the session on every device.
+The three things left alone that day (weekly tasks only copied by Next week, no way to change an event's date, sign-out ending every session) were done on 2026-12-18.
 
 To check signed-in pages without a real account, run `npm run build` and `npx vite preview`, and in Playwright intercept `https://awpkrppcpdgrvnmnanjp.supabase.co/**` with an in-memory mock, plus a made-up `sb-awpkrppcpdgrvnmnanjp-auth-token` in localStorage (`access_token`, `refresh_token`, a future `expires_at`, `user`).
 
@@ -63,7 +69,7 @@ Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fully
 | Concern | Library / approach |
 |---|---|
 | UI framework | React 18 + TypeScript |
-| Build tool | Vite 5 |
+| Build tool | Vite 8 |
 | Styling | Tailwind CSS 3, dark mode via `dark:` class on `<html>` |
 | Icons | lucide-react only. Do **not** add other icon packages |
 | Routing | react-router-dom v7 |
@@ -121,7 +127,7 @@ Each API file (`plannerApi`, `goalsApi`, `eventsApi`) follows the same pattern:
 - **`ErrorBanner`** (`src/components/ErrorBanner.tsx`) is a dismissible rose alert. `WeeklyPlanner`, `GoalTracker` and `EventCalendar` each hold an `error` string and render `<ErrorBanner>` above their content when a write fails (message: `SAVE_ERROR` in `src/constants/messages.ts`). `EditTaskModal` and the event modal show their own inline error and **stay open** on failure, so the user's edits aren't lost.
 - **Functional state updates**: after an `await`, always `setX(prev => ...)`, never `setX([...x, item])`. The captured array is stale if another write finished in the meantime.
 - **Stale-response guard**: each feature's load effect keys on `user?.id` (not the `user` object) and sets a `cancelled` flag in its cleanup. A slow response for week A can't overwrite week B.
-- **Double-submit guards**: `adding` (planner/goal forms), `saving` (event modal, `EditTaskModal`), `navigating` (planner next/prev), and `pendingIds` (GoalTracker, per goal). Goal +1/-1 computes the new value from the current one, so two quick clicks used to send the same value twice. The goal's controls are now disabled until its write settles. **Next week** is also disabled while the current week is loading, because recurring tasks are copied from the loaded week.
+- **Double-submit guards**: `adding` (planner/goal forms), `saving` (event modal, `EditTaskModal`), and `pendingIds` (GoalTracker, per goal). Goal +1/-1 computes the new value from the current one, so two quick clicks used to send the same value twice. The goal's controls are now disabled until its write settles. **Next week** is also disabled while the current week is loading, because weekly tasks move on from week to week and a skipped week would stay without them.
 
 ### Loading states
 
@@ -166,7 +172,7 @@ Public pages (`/`, `/terms`, `/privacy`) also pass their path as the third argum
 
 ### Storage (`src/utils/storage.ts`)
 
-Typed `localStorage` wrapper. Fixed keys are in the `StorageKey` union type (add new keys there, or `tsc` rejects them; `last_sync` was missing until 2026-09-30). User-scoped cache keys are generated by `storage.getUserKey(feature, userId)` (which returns `StorageKey` via a cast) and look like `journeyset:v1:planner:{userId}`. `storage.clearUserCache(userId)` removes the three data caches (Settings → Clear offline copy). `storage.clearUserData(userId)` removes those and `weekly_copies`; sign-out and account deletion call it, so a shared device doesn't keep the previous user's data.
+Typed `localStorage` wrapper. Fixed keys are in the `StorageKey` union type (add new keys there, or `tsc` rejects them; `last_sync` was missing until 2026-09-30). User-scoped cache keys are generated by `storage.getUserKey(feature, userId)` (which returns `StorageKey` via a cast) and look like `journeyset:v1:planner:{userId}`. `storage.clearUserCache(userId)` removes the three data caches (Settings → Clear offline copy). `storage.clearUserData(userId)` removes those and `weekly_copies` (a list older versions kept; nothing writes it since 2026-12-18); sign-out and account deletion call it, so a shared device doesn't keep the previous user's data.
 
 ### DB ↔ TypeScript naming
 
@@ -178,10 +184,12 @@ All four tables have **Row Level Security** enabled. Every policy enforces `auth
 
 `20261006090000_add_delete_my_account.sql` defines `public.delete_my_account()`, a `SECURITY DEFINER` function (`search_path=''`) that deletes `auth.users` where `id = auth.uid()`. All four tables `ON DELETE CASCADE` from `auth.users`, so it removes everything the user owns. EXECUTE is granted to `authenticated` only (revoked from `PUBLIC`/`anon`). Verified beforehand: the migration role `postgres` has DELETE on `auth.users`, and all four FKs are cascade (`confdeltype = 'c'`). **Applied to the live project on 2026-10-06** with the owner's OK, then verified: `prosecdef = true`, `search_path=""`, anon can't execute, authenticated can. The Supabase security advisor lists it under "Signed-In Users Can Execute SECURITY DEFINER Function" (lint 0029). That's intended here: the function can only ever delete the caller's own row.
 
+`20261218090000_add_carry_weekly_tasks.sql` adds `planner_tasks.copied_to_week` and `public.carry_weekly_tasks(target_week)`, a `SECURITY INVOKER` function (RLS applies) that only `authenticated` can execute. See "Recurring tasks" under Key behaviours. **Applied to the live project on 2026-12-18** (listed there as version `20261218124908`), then verified: `SECURITY INVOKER`, `search_path=""`, anon gets 401/42501, a signed-in call works and changed no existing rows, and the security advisor shows nothing new.
+
 | Table | Key fields |
 |---|---|
 | `profiles` | `user_id` (FK → `auth.users`), `email`, `name` |
-| `planner_tasks` | `day_key` (day name: `Monday`–`Sunday`), `week_key` (YYYY-Www), `recurring` (`'none'`\|`'weekly'`) |
+| `planner_tasks` | `day_key` (day name: `Monday`–`Sunday`), `week_key` (YYYY-Www), `recurring` (`'none'`\|`'weekly'`), `copied_to_week` (YYYY-Www, set once a weekly task has been copied) |
 | `goals` | `target_value`, `current_value`, `unit`, `allow_exceed_target` |
 | `events` | `date_iso` (YYYY-MM-DD), `time` (HH:MM, optional), `category` (`work`\|`personal`\|`health`\|`social`\|`other`) |
 
@@ -257,7 +265,7 @@ A **5 s safety timer** also ends the loading state if `INITIAL_SESSION` never ar
 
 **Sign-in form**: the 8-character `minLength` applies to **register only**. On login it would block existing accounts created under Supabase's 6-character default.
 
-**Sign-out**: `logout` calls `signOut()`, waits at most 4 seconds, and then always runs `endLocalSession()`, which removes the saved session from localStorage by hand and clears the user's data and the last-sync stamp. **Keep the removal by hand.** When the server can't be reached, `signOut()` returns an error and keeps the session, and so does `signOut({ scope: 'local' })`, because it calls the server first too. Until 2026-12-17 that meant the next reload signed the person back in.
+**Sign-out**: `logout` calls `signOut({ scope: 'local' })`, which ends this browser's session and leaves other devices signed in (supabase-js's default is every session). It waits at most 4 seconds, and then always runs `endLocalSession()`, which removes the saved session from localStorage by hand and clears the user's data and the last-sync stamp. **Keep the removal by hand.** When the server can't be reached, `signOut()` returns an error and keeps the session, and so does `signOut({ scope: 'local' })`, because it calls the server first too. Until 2026-12-17 that meant the next reload signed the person back in. `logoutEverywhere` (Settings → Sign out on all devices) uses `scope: 'global'` and does the opposite when the server can't be reached: it keeps you signed in and says so, because pretending it worked would be a lie. It checks for a session first, since `signOut()` without one reports success and never calls the server. Other devices keep working until their access token runs out, up to an hour with Supabase's default.
 
 **Offline with an expired sign-in**: supabase-js retries for up to 30 seconds and then reports no session, but keeps the saved one (it deletes it only when the server rejects it). So on the 5-second timer, or on an `INITIAL_SESSION` with no session, `AuthContext` shows the user from `getStoredAuthUser()` with their offline copy, and supabase-js renews the sign-in by itself later. `currentUserId` is a ref that `endLocalSession` resets; without that, signing in again as the same person would do nothing.
 
@@ -274,7 +282,8 @@ Testing note: the error text only appears on a real page load. Changing just the
 
 ## Key behaviours to preserve
 
-- **Recurring tasks**: when advancing to the next week (`handleNextWeek` in `WeeklyPlanner`), tasks marked `recurring: 'weekly'` are created via `createPlannerTask` in Supabase for the new week before the week state changes. Do not revert to client-only UUID generation. `handleNextWeek` first fetches the target week and skips any recurring task already present (matched on `dayKey|time|title`) so navigating forward → back → forward doesn't create duplicates. Keep that guard. Since 2026-12-17 there are two more: the ids already copied into a week are remembered in this browser (`utils/weeklyCopies.ts`, key `weekly_copies`, latest 20 weeks), so a copy the user deleted or renamed isn't made again; and nothing is copied when the target week comes from the cache, because then we can't tell what's there. The memory is per browser and cleared on sign-out; doing it across devices would need a column on `planner_tasks`.
+- **Recurring tasks**: `WeeklyPlanner`'s load effect calls `carryWeeklyTasks` (`carry_weekly_tasks` in Postgres) before it reads the week, for the current week and later ones, never for past weeks. The function copies every weekly task from an earlier week that hasn't been copied yet, and marks the original with `copied_to_week` in the same statement. Each task is copied once, ever; the copy carries the repeat on. So a copy that was deleted or renamed stays that way on every device, two devices can't double a task, and after a few weeks away the tasks land in the week you open. Keep the order (copy, then read), or the copies won't show. Until 2026-12-18 only Next week copied, and each browser kept its own list.
+- **Event date**: the event dialog edits `newEvent.dateISO`; `selectedDate` stays on the clicked day until the save works, then the calendar moves to the new date. Save is disabled for an empty date or one outside 1900 to 2100 (a half-typed year reads as "0002").
 - **Event delete in modal**: the Delete button inside the event edit modal opens `ConfirmDialog`, whose confirm must call `deleteEventHandler` (closes modal + updates state), not the raw `deleteEvent` API import.
 - **No one-click deletes**: tasks, goals and events are deleted only through `ConfirmDialog`; the account only through `DeleteAccountDialog` (type-your-email). Keep new destructive actions behind a confirmation too.
 - **Parsing `YYYY-MM-DD`**: use date-fns `parseISO(dateISO)` (local midnight), never `new Date(dateISO)` (UTC midnight, which is the previous day for anyone west of UTC). Or compare the strings directly, as `PrintView` does.
@@ -315,13 +324,13 @@ On 2026-10-16 the owner had all user-facing text, the legal pages and both docs 
 
 Not broken, not asked for yet. Flagged here so a future session (or a fresh chat) has the context without re-deriving it:
 
-**Start here: the owner's open to-do list (as of 2026-12-17).** Everything, including the 2026-12-17 fix pass, is committed, pushed and live, and the new laptop is fully set up (see Environment → New laptop check). Supabase is `ACTIVE_HEALTHY` again, but it was paused from about 2026-12-05 to 2026-12-11 even though the keep-alive was running (see Environment → Paused again in December 2026). If sign-in ever fails everywhere again, first look at the latest keep-alive run and `get_project`. These are the remaining optional steps, most important first. Offer them, don't do them unasked.
+**Start here: the owner's open to-do list (as of 2026-12-18).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-18 was green). Offer these steps, don't do them unasked, most important first.
 
-0. ~~**Commit and push the 2026-12-17 fix pass.**~~ **Done 2026-12-17** (`a535356`): the live site serves the same bundle as the local build, `robots.txt` and `sitemap.xml` are real files, and `/assets/nope.js` is a 404. The keep-alive is fine again: every daily run from 2026-12-11 to 2026-12-16 was green.
+0. **Commit and push the 2026-12-18 improvements** (the migration is already applied). Afterwards check on the live site that opening the planner shows no copy error.
 
 1. **One password reset on the live site.** The reset flow is proven on `localhost:5173`, but the production redirect (`https://journeyset.vercel.app/reset-password`) hasn't been used yet. Needs the owner's inbox and a throwaway account (about 2 minutes).
 2. **A real-phone check.** All phone testing so far was in an emulated 375px viewport. Tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
-3. **Longer term:** a human legal review of Terms/Privacy before real or paying users; move email off Gmail SMTP (to Resend or similar) if sign-ups grow; Vite 8 / Tailwind 4 to clear the dev-tool `npm audit` warnings (nothing shipped is affected); RLS `(select auth.uid())` rewrite if tables grow.
+3. **Longer term:** a human legal review of Terms/Privacy before real or paying users; move email off Gmail SMTP (to Resend or similar) if sign-ups grow; RLS `(select auth.uid())` rewrite if tables grow.
 
 The bullets below have the detail and history for each.
 
@@ -343,6 +352,6 @@ The bullets below have the detail and history for each.
 - **Per-route link previews**: the OG tags are site-wide (see Link previews above). Per-route cards would need prerendering/SSR; not worth it for this app.
 - **Legal pages content review**: `TermsPage`/`PrivacyPage` (see above) were drafted by Claude, grounded in what the app actually does (Supabase, RLS, localStorage caching), but are not a substitute for actual legal review. Worth a human pass before treating them as binding, especially if the app ever gets real paying users or handles data from EU/UK users (GDPR) or California users (CCPA); neither is addressed explicitly.
 - **Landing-page stats are product facts** (`3-in-1` / `5` themes / `$0`), replacing the fake "10K+ / 95% / 5K+" on 2026-10-06. Keep them true; there's a comment on the array.
-- **Dev-tooling advisories**: after the 2026-12-11 `npm audit fix`, `npm audit` reports 2 issues, both esbuild's dev-server issue via Vite 5 (it was 9 on 2026-10-06, all build/dev tooling). `npm audit --omit=dev` is clean, so nothing ships to users. Clearing the rest needs the Vite major upgrade (Vite 8; Tailwind 4 too if its advisories come back, and it changes the config format), which is a separate project. New production advisories can appear at any time, so run `npm audit --omit=dev` now and then; a plain `npm audit fix` (no `--force`) is the safe first step.
+- **Advisories**: `npm audit` finds 0 problems since the Vite 8 upgrade (2026-12-18). New ones can appear at any time, so run `npm audit --omit=dev` now and then; a plain `npm audit fix` (no `--force`) is the safe first step.
 - **Supabase advisors (as of 2026-09-30)**: Security: *Leaked password protection disabled* (Auth → Password settings; may need a paid plan). Performance: all 15 RLS policies call `auth.uid()` directly instead of `(select auth.uid())`, so it's re-evaluated per row. Harmless at this data size; fix by recreating the policies with the `select` wrapper if tables grow. The remaining "unused index" infos just mean there's barely any traffic yet.
 - **Auth URL configuration**: the owner set it on 2026-10-06 (Site URL `https://journeyset.vercel.app`; Redirect URLs `https://journeyset.vercel.app/**` and `http://localhost:5173/**`). The localhost redirect is proven, since the reset test landed on `localhost:5173/reset-password`. The production redirect will be proven by the first real reset after deploy. The Supabase MCP can't read these settings, so changes there must be checked by hand.

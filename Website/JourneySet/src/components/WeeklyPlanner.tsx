@@ -3,15 +3,17 @@ import { Plus, Clock, Check, Trash2, Pencil, Copy, ChevronLeft, ChevronRight, Fi
 import { PlannerTask } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { useCompactMode } from '../hooks/useCompactMode';
-import { format, startOfWeek, addDays, isToday, subWeeks, addWeeks, getISOWeek, getISOWeekYear } from 'date-fns';
+import { format, startOfWeek, addDays, isToday, subWeeks, addWeeks } from 'date-fns';
 import EditTaskModal from './EditTaskModal';
 import ErrorBanner from './ErrorBanner';
 import ConfirmDialog from './ConfirmDialog';
 import OfflineNotice from './OfflineNotice';
 import { useReload } from '../hooks/useReload';
-import { getCopiedIds, addCopiedIds } from '../utils/weeklyCopies';
+import { dateToWeekKey } from '../utils/weekKey';
 import { SAVE_ERROR } from '../constants/messages';
-import { getPlannerTasks, createPlannerTask, updatePlannerTask, deletePlannerTask } from '../api/plannerApi';
+import { getPlannerTasks, carryWeeklyTasks, createPlannerTask, updatePlannerTask, deletePlannerTask } from '../api/plannerApi';
+
+const CARRY_ERROR = "We couldn't copy your weekly tasks into this week. Check your connection, then reload the page.";
 
 interface WeeklyPlannerProps {
   onWeekChange?: (weekKey: string) => void;
@@ -28,7 +30,6 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
   const [filter, setFilter] = useState<'all' | 'completed' | 'incomplete'>('all');
   const [tasksLoading, setTasksLoading] = useState(true);
   const [adding, setAdding] = useState(false);
-  const [navigating, setNavigating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deletingTask, setDeletingTask] = useState<PlannerTask | null>(null);
   const [fromCache, setFromCache] = useState(false);
@@ -39,13 +40,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
 
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-  const getWeekKey = (date: Date): string => {
-    const year = getISOWeekYear(date);
-    const week = getISOWeek(date);
-    return `${year}-W${String(week).padStart(2, '0')}`;
-  };
-
-  const currentWeekKey = getWeekKey(currentWeek);
+  const currentWeekKey = dateToWeekKey(currentWeek);
 
   useEffect(() => {
     if (!userId) return;
@@ -53,12 +48,20 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
     // another week, so a slow request can't overwrite the visible week.
     let cancelled = false;
     setTasksLoading(true);
-    getPlannerTasks(userId, currentWeekKey).then(loaded => {
+    const load = async () => {
+      // Weekly tasks are copied into this week and later ones, never into the
+      // past. The copying has to finish first, or the copies wouldn't show.
+      const isPastWeek = currentWeekKey < dateToWeekKey(new Date());
+      const carried = isPastWeek || (await carryWeeklyTasks(userId, currentWeekKey));
+      const loaded = await getPlannerTasks(userId, currentWeekKey);
       if (cancelled) return;
       setTasks(loaded.items);
       setFromCache(loaded.fromCache);
       setTasksLoading(false);
-    });
+      // When the week itself didn't load, OfflineNotice already says so.
+      if (!carried && !loaded.fromCache) setError(CARRY_ERROR);
+    };
+    load();
     return () => {
       cancelled = true;
     };
@@ -153,67 +156,11 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
         return 0;
       });
 
-  const handlePreviousWeek = () => {
-    if (navigating) return;
-    const prevWeek = subWeeks(currentWeek, 1);
-    setCurrentWeek(prevWeek);
-    onWeekChange?.(getWeekKey(prevWeek));
-  };
-
-  const handleNextWeek = async () => {
-    // Recurring tasks are copied from the loaded week, so it must be loaded
-    // (and not already mid-navigation) or they'd be silently skipped.
-    if (navigating || tasksLoading) return;
-    const nextWeek = addWeeks(currentWeek, 1);
-    const nextWeekKey = getWeekKey(nextWeek);
-
-    setNavigating(true);
-    try {
-      if (userId) {
-        const recurringTasks = tasks.filter(
-          task => task.recurring === 'weekly' && task.weekKey === currentWeekKey
-        );
-
-        if (recurringTasks.length > 0) {
-          const target = await getPlannerTasks(userId, nextWeekKey);
-          if (target.fromCache) {
-            // Without the real list we can't tell what's already there.
-            setError("We couldn't check next week, so your weekly tasks weren't copied. Check your connection, then go back a week and forward again.");
-          } else {
-            // Skip any weekly task that's already in the target week, or that
-            // was copied there before and then deleted or renamed, so going
-            // forward → back → forward doesn't bring it back or double it.
-            const slot = (t: PlannerTask) => `${t.dayKey}|${t.time ?? ''}|${t.title}`;
-            const seen = new Set(target.items.map(slot));
-            const copied = getCopiedIds(userId, nextWeekKey);
-
-            const results = await Promise.all(
-              recurringTasks.map(async task => {
-                if (copied.has(task.id) || seen.has(slot(task))) return true;
-                const copy = await createPlannerTask(userId, {
-                  title: task.title,
-                  dayKey: task.dayKey,
-                  weekKey: nextWeekKey,
-                  time: task.time,
-                  completed: false,
-                  recurring: 'weekly',
-                });
-                return copy !== null;
-              })
-            );
-            addCopiedIds(userId, nextWeekKey, recurringTasks.filter((_, i) => results[i]).map(t => t.id));
-            if (results.includes(false)) {
-              setError("We couldn't copy some weekly tasks into next week. Check your connection, then go back a week and forward again.");
-            }
-          }
-        }
-      }
-
-      setCurrentWeek(nextWeek);
-      onWeekChange?.(nextWeekKey);
-    } finally {
-      setNavigating(false);
-    }
+  // Opening a week loads it and copies weekly tasks into it (see the effect above).
+  const goToWeek = (week: Date) => {
+    setError(null);
+    setCurrentWeek(week);
+    onWeekChange?.(dateToWeekKey(week));
   };
 
   const getDayDate = (dayIndex: number) => addDays(currentWeek, dayIndex);
@@ -228,9 +175,8 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1 xs:gap-2 min-w-0">
           <button
-            onClick={handlePreviousWeek}
-            disabled={navigating}
-            className="disabled:opacity-40 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-500 dark:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer flex-shrink-0"
+            onClick={() => goToWeek(subWeeks(currentWeek, 1))}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-500 dark:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer flex-shrink-0"
             aria-label="Previous week"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -241,12 +187,13 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
               <span className="hidden xs:inline">{format(currentWeek, ', yyyy')}</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tasksLoading || navigating ? 'Loading…' : `${currentWeekKey} · ${weekTaskCount} task${weekTaskCount !== 1 ? 's' : ''}`}
+              {tasksLoading ? 'Loading…' : `${currentWeekKey} · ${weekTaskCount} task${weekTaskCount !== 1 ? 's' : ''}`}
             </p>
           </div>
           <button
-            onClick={handleNextWeek}
-            disabled={navigating || tasksLoading}
+            onClick={() => goToWeek(addWeeks(currentWeek, 1))}
+            // Weekly tasks move on from week to week, so don't skip one mid-copy.
+            disabled={tasksLoading}
             className="disabled:opacity-40 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-500 dark:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer flex-shrink-0"
             aria-label="Next week"
           >

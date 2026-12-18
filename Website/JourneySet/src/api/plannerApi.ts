@@ -1,9 +1,12 @@
 import { supabase } from '../utils/supabaseClient';
 import { PlannerTask } from '../types';
 import { storage } from '../utils/storage';
-import { fetchAllRows, requireSession, type Loaded } from './fetchRows';
+import { fetchAllRows, requireSession, withTimeout, type Loaded } from './fetchRows';
 
 const SYNC_KEY = 'journeyset:v1:last_sync';
+
+/** The planner waits for the copying before it shows the week, so don't wait long. */
+const CARRY_TIMEOUT_MS = 5000;
 
 interface PlannerTaskRow {
   id: string;
@@ -48,6 +51,30 @@ export const getPlannerTasks = async (userId: string, weekKey: string): Promise<
   } catch (err) {
     console.error('Error fetching planner tasks:', err);
     return { items: getLocalCache(userId).filter(t => t.weekKey === weekKey), fromCache: true };
+  }
+};
+
+/**
+ * Copies weekly tasks from earlier weeks into `weekKey`. The database remembers
+ * what it has copied (migration 20261218...), so calling this again is safe and
+ * never brings back a copy the user deleted. Returns false when it failed.
+ */
+export const carryWeeklyTasks = async (userId: string, weekKey: string): Promise<boolean> => {
+  if (navigator.onLine === false) return false;
+  try {
+    const carry = async () => {
+      await requireSession();
+      const { data, error } = await supabase.rpc('carry_weekly_tasks', { target_week: weekKey });
+      if (error) throw error;
+      return data as number;
+    };
+    if ((await withTimeout(carry(), CARRY_TIMEOUT_MS)) > 0) recordSync();
+    // Until 2026-12-18 each browser kept its own list of what it had copied.
+    storage.remove(storage.getUserKey('weekly_copies', userId));
+    return true;
+  } catch (err) {
+    console.error('Error copying weekly tasks:', err);
+    return false;
   }
 };
 

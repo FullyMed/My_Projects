@@ -10,7 +10,7 @@ const PrivacyPage: React.FC = () => {
   );
 
   return (
-    <LegalPageLayout title="Privacy Policy" lastUpdated="December 17, 2026">
+    <LegalPageLayout title="Privacy Policy" lastUpdated="December 18, 2026">
       <section>
         <h2>1. Overview</h2>
         <p>
@@ -56,9 +56,8 @@ const PrivacyPage: React.FC = () => {
         <h2>5. Cookies and local storage</h2>
         <p>
           JourneySet doesn't use advertising or tracking cookies. It uses your browser's{' '}
-          <code>localStorage</code> only to remember your theme and compact mode setting, to
-          remember which weekly tasks it has already copied into another week, and to keep the
-          offline copy of your planner, goals and events. Supabase also keeps your
+          <code>localStorage</code> only to remember your theme and compact mode setting, and to
+          keep the offline copy of your planner, goals and events. Supabase also keeps your
           sign-in session in browser storage, so you stay signed in between visits.
         </p>
       </section>
@@ -92,7 +91,7 @@ const PrivacyPage: React.FC = () => {
           <li>See and edit anything you've entered in the app.</li>
           <li>Print your planner, goals or calendar, or save them as a PDF, with the <strong>Export</strong> button.</li>
           <li>Delete single items, or clear the offline copy from Settings.</li>
-          <li>Sign out, which ends your session on this device and removes the offline copy of your data from this browser.</li>
+          <li>Sign out, which ends your session on this device and removes the offline copy of your data from this browser. To end your sessions everywhere, use <strong>Settings → Sign out on all devices</strong>.</li>
           <li>Delete your account and all its data from <strong>Settings → Delete account</strong>.</li>
         </ul>
       </section>
