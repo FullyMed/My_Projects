@@ -26,6 +26,7 @@ const PrivacyPage: React.FC = () => {
           <li>The email address and name you give when you sign up.</li>
           <li>The tasks, goals (with their progress) and calendar events you create, including the titles, descriptions, dates, times and categories you enter.</li>
           <li>On your own device: your theme, your compact mode setting and an offline copy of your data. Your browser keeps these in <code>localStorage</code> so the app still loads when you lose your connection.</li>
+          <li>Visit statistics from Google Analytics, only if you accept cookies. Section 5 lists what's in them.</li>
         </ul>
       </section>
 
@@ -36,6 +37,7 @@ const PrivacyPage: React.FC = () => {
           <li>Sign you in and keep your account secure.</li>
           <li>Store your planner, goals and calendar, and keep them in sync across your sessions and devices.</li>
           <li>Show your data back to you.</li>
+          <li>Count visits and new sign-ups, if you accept cookies, so we know whether people find JourneySet.</li>
         </ul>
         <p>We don't use your data for advertising, and we don't sell or rent it to anyone.</p>
       </section>
@@ -55,20 +57,40 @@ const PrivacyPage: React.FC = () => {
       <section>
         <h2>5. Cookies and local storage</h2>
         <p>
-          JourneySet doesn't use advertising or tracking cookies. It uses your browser's{' '}
-          <code>localStorage</code> only to remember your theme and compact mode setting, and to
-          keep the offline copy of your planner, goals and events. Supabase also keeps your
-          sign-in session in browser storage, so you stay signed in between visits.
+          JourneySet uses your browser's <code>localStorage</code> to remember your theme, your
+          compact mode setting and your cookie choice, and to keep the offline copy of your
+          planner, goals and events. Supabase also keeps your sign-in session in browser storage,
+          so you stay signed in between visits. The app needs these to work.
+        </p>
+        <p>
+          We'd also like to count visits with Google Analytics, but only if you choose{' '}
+          <strong>Accept</strong> when we ask. Until then, nothing from Google Analytics loads. If
+          you accept:
+        </p>
+        <ul>
+          <li>It counts visits to the home page, Terms of Use and Privacy Policy, and it counts when someone creates an account.</li>
+          <li>It collects which of those pages you opened, when and for how long, the site you came from, your browser, device type, screen size and language, and a rough location such as your city.</li>
+          <li>It sets cookies whose names start with <code>_ga</code>. They hold a random number that tells Google you've visited before, and they last up to two years.</li>
+          <li>It never gets your name, your email address, or your tasks, goals and events. We don't send it anything while you're using your planner, goals, calendar or settings.</li>
+        </ul>
+        <p>
+          We've turned off Google's advertising features, so we don't use this to show you ads. To
+          change your mind, choose <strong>Cookie settings</strong> at the bottom of this page. If
+          you pick <strong>No thanks</strong>, we stop counting and delete the cookies.
         </p>
       </section>
 
       <section>
         <h2>6. Who we share data with</h2>
         <p>
-          We don't share your personal data with anyone except{' '}
-          <a href="https://supabase.com" target="_blank" rel="noopener noreferrer">Supabase</a>,
-          which hosts the database and the sign-in system that run the Service. We don't share
-          your data for marketing.
+          <a href="https://supabase.com" target="_blank" rel="noopener noreferrer">Supabase</a>{' '}
+          hosts the database and the sign-in system that run the Service, so your account and
+          everything you enter is stored there. If you accept cookies, Google gets the visit
+          statistics described in section 5. Google explains{' '}
+          <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">
+            how it uses information from sites like ours
+          </a>. We don't share your personal data with anyone else, and we don't share it for
+          marketing.
         </p>
       </section>
 
@@ -91,6 +113,7 @@ const PrivacyPage: React.FC = () => {
           <li>See and edit anything you've entered in the app.</li>
           <li>Print your planner, goals or calendar, or save them as a PDF, with the <strong>Export</strong> button.</li>
           <li>Delete single items, or clear the offline copy from Settings.</li>
+          <li>Accept or turn off Google Analytics with <strong>Cookie settings</strong> at the bottom of this page.</li>
           <li>Sign out, which ends your session on this device and removes the offline copy of your data from this browser. To end your sessions everywhere, use <strong>Settings → Sign out on all devices</strong>.</li>
           <li>Delete your account and all its data from <strong>Settings → Delete account</strong>.</li>
         </ul>

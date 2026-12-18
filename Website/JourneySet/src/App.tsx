@@ -12,6 +12,7 @@ import AppLayout from './components/AppLayout';
 import NotFoundPage from './components/NotFoundPage';
 import LoadingScreen from './components/LoadingScreen';
 import ErrorBoundary from './components/ErrorBoundary';
+import CookieBanner from './components/CookieBanner';
 
 // Route-level code-splitting: the landing page, auth modal and app shell stay
 // in the main bundle (first paint); everything else loads on demand.
@@ -92,6 +93,7 @@ const AppContent: React.FC = () => {
         </Routes>
       </Suspense>
       </ErrorBoundary>
+      <CookieBanner />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import LegalPageLayout from '../components/LegalPageLayout';
 import { usePageMeta } from '../hooks/usePageMeta';
 
@@ -10,7 +11,7 @@ const TermsPage: React.FC = () => {
   );
 
   return (
-    <LegalPageLayout title="Terms of Use" lastUpdated="October 16, 2026">
+    <LegalPageLayout title="Terms of Use" lastUpdated="December 18, 2026">
       <section>
         <h2>1. Accepting these terms</h2>
         <p>
@@ -64,6 +65,10 @@ const TermsPage: React.FC = () => {
           JourneySet uses <a href="https://supabase.com" target="_blank" rel="noopener noreferrer">Supabase</a>{' '}
           for sign-in and data storage. Supabase's own terms and privacy practices also apply to
           the parts of the Service it runs for us.
+        </p>
+        <p>
+          If you accept cookies, we also use Google Analytics to count visits to our public pages
+          and new sign-ups. The <Link to="/privacy">Privacy Policy</Link> explains what it collects.
         </p>
       </section>
 

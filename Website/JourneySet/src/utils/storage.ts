@@ -6,7 +6,8 @@ type StorageKey =
   | 'journeyset:v1:users'
   | 'journeyset:v1:theme'
   | 'journeyset:v1:lastQuoteDate'
-  | 'journeyset:v1:last_sync';
+  | 'journeyset:v1:last_sync'
+  | 'journeyset:v1:analytics_consent';
 
 type CacheFeature = 'planner' | 'goals' | 'events' | 'weekly_copies';
 

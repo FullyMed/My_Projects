@@ -23,6 +23,7 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 - Each page sets its own title and meta description, and shared links show a preview card with the logo (Open Graph and Twitter tags plus a 1200×630 image). Search engines get a `robots.txt`, a sitemap, canonical links and structured data.
 - Pages and the print view load on demand, which keeps the first download small.
 - A full-page loader while sign-in resolves, plus a spinner per list, so an empty list never flashes before your data arrives.
+- A cookie banner asks before Google Analytics loads. It counts visits to the public pages and new sign-ups, never anything inside the planner. Visitors can change their mind with "Cookie settings" in the footer.
 - Terms of Use and Privacy Policy at `/terms` and `/privacy`, linked from the landing page footer, the sign-up form and Settings.
 - A full favicon set (SVG, ICO, Apple touch icon, web manifest icons) drawn from the in-app logo. `npm run icons` regenerates them and the preview image.
 
@@ -119,6 +120,8 @@ src/
 │   ├── LandingPage.tsx       # Marketing page
 │   ├── NotFoundPage.tsx      # Custom 404 (standalone or embedded in AppLayout)
 │   ├── LoadingScreen.tsx     # Full-page loading state (auth resolving)
+│   ├── CookieBanner.tsx      # Asks before Google Analytics loads
+│   ├── LegalLinks.tsx        # Footer links: Terms, Privacy, Cookie settings
 │   ├── LegalPageLayout.tsx   # Shared nav/footer + prose chrome for Terms/Privacy
 │   └── PrintView.tsx         # Print view (portalled to <body>)
 ├── contexts/         # React contexts (Auth, Theme, CompactMode)
@@ -127,7 +130,7 @@ src/
 ├── constants/        # EVENT_CATEGORIES, THEMES (the 5 theme definitions), shared messages
 ├── data/             # Static quotes array
 ├── types/            # Shared TypeScript interfaces
-└── utils/            # storage.ts (localStorage), supabaseClient.ts, weekKey.ts, staleChunk.ts, exportWeekText.ts
+└── utils/            # storage.ts (localStorage), analytics.ts (consent + Google Analytics), supabaseClient.ts, weekKey.ts, staleChunk.ts, exportWeekText.ts
 scripts/
 └── generate-icons.mjs  # favicons + Open Graph image (sharp + png-to-ico)
 supabase/

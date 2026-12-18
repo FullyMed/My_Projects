@@ -1,8 +1,8 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { Calendar, Target, CheckSquare, Moon, Sun, BarChart3, Download, Compass, ArrowRight, Zap, Globe } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { usePageMeta } from '../hooks/usePageMeta';
+import LegalLinks from './LegalLinks';
 
 interface LandingPageProps {
   onShowAuth: (mode: 'login' | 'register') => void;
@@ -235,10 +235,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onShowAuth }) => {
             </div>
             <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">JourneySet</span>
           </div>
-          <div className="flex items-center gap-4 text-xs xs:text-sm text-slate-500 dark:text-slate-400">
-            <Link to="/terms" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Terms of Use</Link>
-            <Link to="/privacy" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Privacy Policy</Link>
-          </div>
+          <LegalLinks />
           <p className="text-xs xs:text-sm text-slate-500 dark:text-slate-400">
             A free planner for your week.
           </p>

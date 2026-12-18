@@ -33,7 +33,9 @@ VITE_SUPABASE_ANON_KEY=...
 
 **Paused again in December 2026, despite the ping.** The daily runs succeeded up to 2026-12-04, then every run from 2026-12-05 to 2026-12-10 failed with `HTTP 000` (the step took about 30s each time: three instant failures 10s apart, which is a hostname that doesn't resolve). The project logs are empty until 2026-12-11 01:00 UTC, and then every service boots at once: Supabase's management API restored the project at 01:16 UTC (a dashboard or MCP restore from before the 2026-12-11 check; Postgres start time `2026-12-11 01:15:26+00`). So the project was paused for about six days while the ping was running daily. Why is not known: the pings were answering 200 until 12-04, so the 7-day idle rule alone doesn't explain it. Supabase emails the owner when it pauses a project, so that email should give the reason. Also note GitHub runs this cron hours late (03:17 UTC scheduled, 12:00 to 18:22 UTC actual in December). If the next runs are green the ping still works; if the project pauses again with green runs, the ping isn't counted as activity any more and needs a different approach.
 
-**Improvements (2026-12-18)**: four things the owner asked for. **Not committed yet.** Migration `20261218090000_add_carry_weekly_tasks.sql` **was applied to the live project the same day** with the owner's OK, so pushing is safe. (Without the migration the planner still loads, but shows "We couldn't copy your weekly tasks into this week" and copies nothing.)
+**Analytics and search tools (2026-12-18)**: Google Analytics with a cookie banner, plus the Google Search Console and Bing Webmaster tags. **Not committed yet.** Both search tools can only verify the site once the tags are live (see "Analytics and cookies" under Architecture, and item 0 under Known gaps).
+
+**Improvements (2026-12-18)**: four things the owner asked for. Committed, pushed and live (`4b1e70c`). Migration `20261218090000_add_carry_weekly_tasks.sql` **was applied to the live project the same day** with the owner's OK, so pushing is safe. (Without the migration the planner still loads, but shows "We couldn't copy your weekly tasks into this week" and copies nothing.)
 - **Weekly tasks are copied when a week is opened**, not only by Next week (see "Recurring tasks" under Key behaviours).
 - **An event's date can be changed** in its dialog (see "Event date").
 - **Sign out ends this browser's session only.** Settings has "Sign out on all devices" (see "Sign-out" under Auth).
@@ -169,6 +171,23 @@ Both are thin content components wrapped in `LegalPageLayout` (`src/components/L
 This is a client-rendered SPA with no SSR, so there's no head-management library (react-helmet, etc.); `usePageMeta(title, description)` sets `document.title` and the `<meta name="description">` content directly in a `useEffect`, restoring the previous values on unmount. Every route-level component calls it once near the top of the component body: `LandingPage`, `NotFoundPage`, and each page in `src/pages/` (`PlannerPage`, `GoalsPage`, `CalendarPage`, `SettingsPage`). When adding a new route, add a `usePageMeta` call with a distinct title/description rather than leaving the previous page's meta in place.
 
 Public pages (`/`, `/terms`, `/privacy`) also pass their path as the third argument, which adds a canonical link. A new public page needs that and a line in `public/sitemap.xml`. `public/robots.txt` keeps crawlers out of `/app/` and `/reset-password`. The structured data is in `index.html`; the CSP allows it because browsers don't run `application/ld+json`.
+
+### Analytics and cookies (`src/utils/analytics.ts`, `CookieBanner.tsx`, `LegalLinks.tsx`)
+
+Google Analytics 4 property "JourneySet" (measurement ID `G-9WHNTP402C`) in the owner's "Max" Analytics account. The owner chose what it counts: views of the public pages and new sign-ups, only after **Accept**.
+
+- **Nothing from Google loads before Accept.** The choice is kept in `journeyset:v1:analytics_consent` (`granted` / `denied`). "Cookie settings" in the public footers (`LegalLinks`) opens the banner again. "No thanks" turns sending off and deletes the `_ga` cookies.
+- **Only on `journeyset.vercel.app`.** On localhost and preview builds there's no banner, no "Cookie settings" link and no tag.
+- **Public pages only.** `usePageMeta` calls `openPublicPage` when a page passes a `canonicalPath`. On every other page `window['ga-disable-G-9WHNTP402C']` is true, so the tag sends nothing from `/app/*`, `/reset-password` or the 404. **Never give a private page a `canonicalPath`.**
+- **The tag counts the first page by itself.** Google serves new tags as a Tag Manager container (`GTM-PBNTKKM3`, made automatically) that ignores on-page settings such as `send_page_view: false`, and it reads the address bar. So `loadTag` first removes everything but `utm_*` from the address, and the code only sends `page_view` for later pages. Sending one for the first page too would count it twice.
+- **`sign_up`** is sent from `register` in `AuthContext`, with no name, email or id. An email that already has an account isn't counted (Supabase returns no `identities` for it).
+- **Settings in Google that must stay off**, because the Privacy Policy depends on them: enhanced measurement (it would record clicks, scrolls and forms) and "user-provided data" in the tag's settings (it looks for emails and phone numbers on the page). Google signals and ad personalisation are off in the code.
+- **CSP**: `script-src` allows only `https://www.googletagmanager.com/gtag/`; `img-src` and `connect-src` allow that host and `*.google-analytics.com`. Don't add a tag to the container without checking the CSP, the banner text and the Privacy Policy.
+- The banner is `sticky` after the page content, not `fixed`, so it never covers the footer.
+
+To test it, serve `dist` under the live address in Playwright (`context.route('https://journeyset.vercel.app/**')` with the headers from `vercel.json`), let the real `gtag/js` load, and answer `*.google-analytics.com` yourself so no test visits are counted.
+
+The `google-site-verification` and `msvalidate.01` tags in `index.html` prove ownership to Search Console and Bing. Removing them loses access to the reports.
 
 ### Storage (`src/utils/storage.ts`)
 
@@ -326,7 +345,7 @@ Not broken, not asked for yet. Flagged here so a future session (or a fresh chat
 
 **Start here: the owner's open to-do list (as of 2026-12-18).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-18 was green). Offer these steps, don't do them unasked, most important first.
 
-0. **Commit and push the 2026-12-18 improvements** (the migration is already applied). Afterwards check on the live site that opening the planner shows no copy error.
+0. **Commit and push the analytics change**, then, once it's live: press Verify in Google Search Console and in Bing Webmaster Tools (both already have the site, waiting for the tags), submit `https://journeyset.vercel.app/sitemap.xml` in both, and accept cookies on the live site to see the visit under Realtime in Google Analytics.
 
 1. **One password reset on the live site.** The reset flow is proven on `localhost:5173`, but the production redirect (`https://journeyset.vercel.app/reset-password`) hasn't been used yet. Needs the owner's inbox and a throwaway account (about 2 minutes).
 2. **A real-phone check.** All phone testing so far was in an emulated 375px viewport. Tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
@@ -350,7 +369,7 @@ The bullets below have the detail and history for each.
 
 - **Email delivery**: the owner set up custom SMTP (Gmail) on 2026-10-06. Confirmation and reset emails both reached a non-team Gmail address that day. Gmail SMTP has its own daily sending limits, so a dedicated provider (Resend, etc.) is worth it if the user base grows. Supabase's built-in sender only reaches the Supabase team and is not an option for real users.
 - **Per-route link previews**: the OG tags are site-wide (see Link previews above). Per-route cards would need prerendering/SSR; not worth it for this app.
-- **Legal pages content review**: `TermsPage`/`PrivacyPage` (see above) were drafted by Claude, grounded in what the app actually does (Supabase, RLS, localStorage caching), but are not a substitute for actual legal review. Worth a human pass before treating them as binding, especially if the app ever gets real paying users or handles data from EU/UK users (GDPR) or California users (CCPA); neither is addressed explicitly.
+- **Legal pages content review**: `TermsPage`/`PrivacyPage` (see above) were drafted by Claude, grounded in what the app actually does (Supabase, RLS, localStorage caching, Google Analytics after consent), but are not a substitute for actual legal review. Worth a human pass before treating them as binding, especially if the app ever gets real paying users or handles data from EU/UK users (GDPR) or California users (CCPA); neither is addressed explicitly.
 - **Landing-page stats are product facts** (`3-in-1` / `5` themes / `$0`), replacing the fake "10K+ / 95% / 5K+" on 2026-10-06. Keep them true; there's a comment on the array.
 - **Advisories**: `npm audit` finds 0 problems since the Vite 8 upgrade (2026-12-18). New ones can appear at any time, so run `npm audit --omit=dev` now and then; a plain `npm audit fix` (no `--force`) is the safe first step.
 - **Supabase advisors (as of 2026-09-30)**: Security: *Leaked password protection disabled* (Auth → Password settings; may need a paid plan). Performance: all 15 RLS policies call `auth.uid()` directly instead of `(select auth.uid())`, so it's re-evaluated per row. Harmless at this data size; fix by recreating the policies with the `select` wrapper if tables grow. The remaining "unused index" infos just mean there's barely any traffic yet.

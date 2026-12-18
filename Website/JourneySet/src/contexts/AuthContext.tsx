@@ -4,6 +4,7 @@ import { User } from '../types';
 import { supabase, getStoredAuthUser, removeStoredSession } from '../utils/supabaseClient';
 import { storage } from '../utils/storage';
 import { clearLastSync } from '../api/plannerApi';
+import { trackSignUp } from '../utils/analytics';
 
 interface AuthContextType {
   user: User | null;
@@ -186,6 +187,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         options: { data: { name }, emailRedirectTo: window.location.origin },
       });
       if (error) return { success: false, error: friendlyAuthError(error.message) };
+      // For an email that already has an account, Supabase answers the same way but with no identities.
+      if (data.user?.identities?.length) trackSignUp();
       // With email confirmation enabled, signUp succeeds without a session.
       return { success: true, needsConfirmation: !data.session };
     } catch {

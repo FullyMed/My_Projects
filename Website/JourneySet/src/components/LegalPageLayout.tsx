@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Compass, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import LegalLinks from './LegalLinks';
 
 interface LegalPageLayoutProps {
   title: string;
@@ -59,10 +60,7 @@ const LegalPageLayout: React.FC<LegalPageLayoutProps> = ({ title, lastUpdated, c
             </div>
             <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">JourneySet</span>
           </div>
-          <div className="flex items-center gap-4 text-xs xs:text-sm text-slate-500 dark:text-slate-400">
-            <Link to="/terms" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Terms of Use</Link>
-            <Link to="/privacy" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Privacy Policy</Link>
-          </div>
+          <LegalLinks />
         </div>
       </footer>
     </div>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { openPublicPage } from '../utils/analytics';
 
 const SITE_URL = 'https://journeyset.vercel.app';
 
@@ -9,7 +10,8 @@ const SITE_URL = 'https://journeyset.vercel.app';
  * per-route meta without adding a head-management dependency.
  *
  * Public pages also pass their path as `canonicalPath`, which adds a
- * <link rel="canonical"> so search engines don't list preview URLs.
+ * <link rel="canonical"> so search engines don't list preview URLs. It also
+ * marks the page as public, which is what Google Analytics is allowed to count.
  */
 export function usePageMeta(title: string, description: string, canonicalPath?: string) {
   useEffect(() => {
@@ -21,14 +23,17 @@ export function usePageMeta(title: string, description: string, canonicalPath?: 
     meta?.setAttribute('content', description);
 
     let canonical: HTMLLinkElement | null = null;
+    let closePublicPage: (() => void) | undefined;
     if (canonicalPath) {
       canonical = document.createElement('link');
       canonical.rel = 'canonical';
       canonical.href = SITE_URL + canonicalPath;
       document.head.appendChild(canonical);
+      closePublicPage = openPublicPage(canonicalPath, title);
     }
 
     return () => {
+      closePublicPage?.();
       canonical?.remove();
       document.title = previousTitle;
       meta?.setAttribute('content', previousDescription);
