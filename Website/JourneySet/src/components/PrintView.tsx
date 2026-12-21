@@ -289,22 +289,23 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
       role="dialog"
       aria-modal="true"
       aria-label={`${titles[view]} print preview`}
-      className="fixed inset-0 bg-white dark:bg-slate-950 z-50 overflow-y-auto print:static print:overflow-visible print:bg-white"
+      className="fixed inset-0 bg-land-bg text-fg z-50 overflow-y-auto print:static print:overflow-visible print:bg-white"
     >
       {/* ── Toolbar (hidden on print) ── */}
-      <div className="print:hidden sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 px-4 xs:px-6 py-3 flex items-center justify-between gap-4 z-10 pt-safe">
+      <div className="print:hidden land-nav sticky top-0 z-10 pt-safe">
+        <div className="px-4 xs:px-6 py-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <h1 className="text-sm xs:text-base font-bold text-slate-900 dark:text-white truncate">
-            {titles[view]}: print preview
+          <h1 className="font-display text-lg xs:text-2xl font-extrabold tracking-tight truncate">
+            {titles[view]}<span className="hidden xs:inline">: print preview</span>
           </h1>
-          {isLoading && <Loader2 className="h-4 w-4 text-indigo-500 animate-spin flex-shrink-0" />}
+          {isLoading && <Loader2 className="h-4 w-4 animate-spin flex-shrink-0" />}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={() => window.print()}
             aria-label="Print"
             disabled={isLoading}
-            className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-on-accent rounded-lg transition duration-200 cursor-pointer shadow-sm"
+            className="btn btn-solid"
           >
             <Printer className="h-4 w-4" />
             <span className="hidden xs:inline">Print</span>
@@ -313,11 +314,12 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
             onClick={onClose}
             aria-label="Close"
             data-autofocus
-            className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
+            className="btn btn-soft"
           >
             <X className="h-4 w-4" />
             <span className="hidden xs:inline">Close</span>
           </button>
+        </div>
         </div>
       </div>
 
@@ -334,11 +336,11 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
         )}
         {isLoading ? (
           <div className="print:hidden flex flex-col items-center justify-center py-24 gap-4">
-            <Loader2 className="h-10 w-10 text-indigo-500 animate-spin" />
-            <p className="text-sm text-slate-500 dark:text-slate-400">Loading data…</p>
+            <Loader2 className="h-8 w-8 animate-spin" />
+            <p className="text-base font-medium">Loading data…</p>
           </div>
         ) : (
-          <div className="print:contents bg-white text-slate-900 rounded-xl shadow-lg p-6 xs:p-10">
+          <div className="print:contents bg-white text-black rounded-[1.25rem] p-6 xs:p-10">
             {view === 'planner' && renderPlannerView()}
             {view === 'goals' && renderGoalsView()}
             {view === 'calendar' && renderCalendarView()}

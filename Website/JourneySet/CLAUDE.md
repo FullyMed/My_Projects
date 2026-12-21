@@ -33,10 +33,20 @@ VITE_SUPABASE_ANON_KEY=...
 
 **Paused again in December 2026, despite the ping.** The daily runs succeeded up to 2026-12-04, then every run from 2026-12-05 to 2026-12-10 failed with `HTTP 000` (the step took about 30s each time: three instant failures 10s apart, which is a hostname that doesn't resolve). The project logs are empty until 2026-12-11 01:00 UTC, and then every service boots at once: Supabase's management API restored the project at 01:16 UTC (a dashboard or MCP restore from before the 2026-12-11 check; Postgres start time `2026-12-11 01:15:26+00`). So the project was paused for about six days while the ping was running daily. Why is not known: the pings were answering 200 until 12-04, so the 7-day idle rule alone doesn't explain it. Supabase emails the owner when it pauses a project, so that email should give the reason. Also note GitHub runs this cron hours late (03:17 UTC scheduled, 12:00 to 18:22 UTC actual in December). If the next runs are green the ping still works; if the project pauses again with green runs, the ping isn't counted as activity any more and needs a different approach.
 
-**Public site redesign (2026-12-21)**: finished, **not committed yet**. The owner asked for a futuristic landing page, picked "seven panes" combined with "fill the glass", and approved the hero before the rest was built. No migration, no new env var, no CSP change. It adds one dependency (`three`).
+**Signed-in app redesign (2026-12-21)**: finished, **not committed yet**. The owner liked the public site and asked for the same inside. Everything under `/app` now uses the public site's colours, headline font and glass panes. It's a look-and-layout change: no migration, no new dependency, no new env var, no CSP change, and the data layer, auth and legal promises are untouched.
+- **Planner**: seven panes side by side (rows on tablets, a list on phones). Today is lit, and the other days get lighter as their tasks get done. New: "x of y done" per day, a + in each day that picks the day and goes to the title field, and a "This week" button when you're elsewhere.
+- **Goals**: each goal is a set of beads and +1 fills one (`GoalBeads`). A full goal lights up.
+- **Calendar**: a month of small panes with a "This month" button; it fills a tall window.
+- **Settings**: five theme panes in their own colours, then Layout, Account, Signing out and Your data. The "Danger zone" heading is gone; Delete account is under Your data.
+- **Sidebar**: part of the page on wide screens. The daily quote moved into it from the header, so phones now have it in the menu.
+- **Also fixed**: the logo sat against the top edge (`pt-safe` cancelled the padding), the print preview had no report styles on screen, a time field lost its focus ring when Tab reached its clock button, goal titles skipped a heading level, and quotes with no known author said "Unknown".
+
+Checked in Chrome: contrast of all text, icons, fields, beads and dots on every app screen and dialog in all five themes; seven window sizes from 320 to 2560px, normal and compact; keyboard; reduced motion; the weekly task, event, sign-out, stale-file, analytics and public page checks; the production build under the real CSP. tsc, lint, the build and `npm audit` (0) pass. **Not tried on a real phone yet.**
+
+**Public site redesign (2026-12-21)**: committed and pushed (`7de5ecd`). The owner asked for a futuristic landing page, picked "seven panes" combined with "fill the glass", and approved the hero before the rest was built. No migration, no new env var, no CSP change. It adds one dependency (`three`).
 - **Landing page**: hero, weekly planner, goals, calendar, theme picker, good to know, last call to action and footer. One 3D scene runs behind all of it (see "Landing page and the 3D week" under Architecture).
 - **Restyled to match**: the sign-in window, Terms, Privacy, the public 404, the reset-password page, the cookie banner, the loading screen on public pages, and the link-preview image. Their words and behaviour didn't change.
-- **The signed-in app stays as it was**, its own 404 included. The one difference there: printed goal cards lost the coloured bar down their side.
+- The signed-in app was redesigned right after (above). Printed goal cards lost the coloured bar down their side.
 - Bugs found and fixed on the way: the headline grew about 110px while its letters shuffled; Chrome sometimes drew the panes' words with a piece of a letter missing; words on a turned pane ran off its lit panel.
 
 Checked in Chrome: 20 page checks (contrast in all five themes on every public page and the sign-in window, keyboard, the examples, reduced motion, no WebGL, six window sizes from 320 to 1920px), the hero checks, the analytics and cookie checks, the production build under the real CSP, and the sign-out, weekly task, event and stale-file checks. tsc, lint, the build and `npm audit` (0) pass. The full scene ran at 102 to 145 fps on the owner's laptop. **Not tried on a real phone yet.**
@@ -86,7 +96,7 @@ Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fully
 | Backend / auth | Supabase (`@supabase/supabase-js`) |
 | Date utilities | date-fns |
 | 3D (landing page only) | Three.js 0.187, lazy-loaded; keep `three` and `@types/three` on the same version |
-| Font | Plus Jakarta Sans; Funnel Display 800 for big headlines on public pages only (`font-display`). Both load from Google Fonts in `index.html` |
+| Font | Plus Jakarta Sans; Funnel Display 800 for headlines, page titles and the big day numbers (`font-display`). Both load from Google Fonts in `index.html` |
 
 ## Routing
 
@@ -135,15 +145,15 @@ Each API file (`plannerApi`, `goalsApi`, `eventsApi`) follows the same pattern:
 
 ### Write failures & in-flight guards
 
-- **`ErrorBanner`** (`src/components/ErrorBanner.tsx`) is a dismissible rose alert. `WeeklyPlanner`, `GoalTracker` and `EventCalendar` each hold an `error` string and render `<ErrorBanner>` above their content when a write fails (message: `SAVE_ERROR` in `src/constants/messages.ts`). `EditTaskModal` and the event modal show their own inline error and **stay open** on failure, so the user's edits aren't lost.
+- **`ErrorBanner`** (`src/components/ErrorBanner.tsx`) is a dismissible alert. `WeeklyPlanner`, `GoalTracker` and `EventCalendar` each hold an `error` string and render `<ErrorBanner>` above their content when a write fails (message: `SAVE_ERROR` in `src/constants/messages.ts`). `EditTaskModal` and the event modal show their own inline error and **stay open** on failure, so the user's edits aren't lost.
 - **Functional state updates**: after an `await`, always `setX(prev => ...)`, never `setX([...x, item])`. The captured array is stale if another write finished in the meantime.
 - **Stale-response guard**: each feature's load effect keys on `user?.id` (not the `user` object) and sets a `cancelled` flag in its cleanup. A slow response for week A can't overwrite week B.
 - **Double-submit guards**: `adding` (planner/goal forms), `saving` (event modal, `EditTaskModal`), and `pendingIds` (GoalTracker, per goal). Goal +1/-1 computes the new value from the current one, so two quick clicks used to send the same value twice. The goal's controls are now disabled until its write settles. **Next week** is also disabled while the current week is loading, because weekly tasks move on from week to week and a skipped week would stay without them.
 
 ### Loading states
 
-- **`LoadingScreen`** (`src/components/LoadingScreen.tsx`; it uses the public page's colours outside `/app`): the single full-viewport loading UI (logo + `Loader2` spinner) shown while auth is resolving. Used by both `App.tsx` (top-level `isLoading` from `useAuth`) and `ProtectedRoute`. Don't reintroduce a bespoke spinner in either place. Route any new "waiting on auth" case through this component so the loading UI stays visually consistent and on-theme.
-- **Per-feature data fetches**: `WeeklyPlanner`, `GoalTracker`, and `EventCalendar` each track their own `[tasks|goals|events]Loading` boolean around their initial Supabase fetch (and, for `WeeklyPlanner`, each week change) and render a centered `Loader2` block (`h-8 w-8 text-indigo-500 animate-spin` + a muted caption) in place of the grid while `true`. This matters because these lists start empty: without a loading flag, the "no data yet" empty state flashes before the real data arrives. `PrintView` already had this pattern (`isLoading` + `Loader2`); the other three follow the same convention. When adding a new data-fetching feature component, follow this pattern rather than leaving the empty state to double as a loading state.
+- **`LoadingScreen`** (`src/components/LoadingScreen.tsx`): the single full-viewport loading UI (logo + `Loader2` spinner) shown while auth is resolving. Used by both `App.tsx` (top-level `isLoading` from `useAuth`) and `ProtectedRoute`. Don't reintroduce a bespoke spinner in either place. Route any new "waiting on auth" case through this component so the loading UI stays visually consistent and on-theme.
+- **Per-feature data fetches**: `WeeklyPlanner`, `GoalTracker`, and `EventCalendar` each track their own `[tasks|goals|events]Loading` boolean around their initial Supabase fetch (and, for `WeeklyPlanner`, each week change) and render a centered `Loader2` block (`h-8 w-8 animate-spin` + a caption) in place of the content while `true`. The planner keeps its seven panes on screen instead and shows "Loading…" next to the week. This matters because these lists start empty: without a loading flag, the "no data yet" empty state flashes before the real data arrives. `PrintView` already had this pattern (`isLoading` + `Loader2`); the other three follow the same convention. When adding a new data-fetching feature component, follow this pattern rather than leaving the empty state to double as a loading state.
 - **`AuthModal`** shows a `Loader2` spin icon next to "Please wait…" on its submit button while `loading` is true, matching the same icon+text convention. The event modal, `EditTaskModal` and the add buttons follow the same icon convention while saving.
 
 ### Modals (`src/hooks/useModalFocus.ts`)
@@ -158,14 +168,14 @@ Deleting a task, goal or event always goes through `ConfirmDialog`. It is a smal
 
 ### Print / export (`src/components/PrintView.tsx`, `ExportButton.tsx`)
 
-Each page has one **Export** menu (`ExportButton`): "Print or save as PDF" opens `PrintView`, and on the planner only, "Download as text (.txt)" calls `downloadWeekAsText()` (`src/utils/exportWeekText.ts`) with that week's tasks from `getPlannerTasks`. Before 2026-10-19 the text download was a separate white button inside `WeeklyPlanner`. The menu is a real menu button: `aria-expanded`, `role="menu"`/`menuitem`, arrow keys, Escape returns focus to the button. Week-key helpers (`dateToWeekKey`, `weekKeyToMonday`) live in `src/utils/weekKey.ts` and are shared by `PrintView` and the text export.
+Each page has one **Export** menu (`ExportButton`): "Print or save as PDF" opens `PrintView`, and on the planner only, "Download as text (.txt)" calls `downloadWeekAsText()` (`src/utils/exportWeekText.ts`) with that week's tasks from `getPlannerTasks`. Before 2026-10-19 the text download was a separate white button inside `WeeklyPlanner`. The report's styles (`.print-*`, `.goal-item`, `.event-item` and so on) apply on screen too, so the preview looks like the paper. Their class names are shared with nothing else; the planner's own `.task-title` is written as `.task > .task-title` to stay out of the report. The menu is a real menu button: `aria-expanded`, `role="menu"`/`menuitem`, arrow keys, Escape returns focus to the button. Week-key helpers (`dateToWeekKey`, `weekKeyToMonday`) live in `src/utils/weekKey.ts` and are shared by `PrintView` and the text export.
 
 
 `PrintView` is **portalled to `<body>`** and adds `print-view-open` to `<body>` while mounted. `index.css` has `@media print { body.print-view-open > #root { display: none } }`, so only the report prints, not the sidebar, header and page underneath it. Escape closes it. Props: `view`, `weekKey` (planner: `PlannerPage` tracks it via `WeeklyPlanner`'s `onWeekChange`), and `month` (calendar: `CalendarPage` tracks it via `EventCalendar`'s `onMonthChange`, so Export prints the month you're looking at, not always the current one). `weekKeyToMonday` uses `setISOWeek` + `startOfISOWeek`. Don't go back to adding `86400000` ms per day, which lands on Sunday 23:00 across a daylight-saving change.
 
 ### Favicon set (`public/`)
 
-`favicon.svg` is the source of truth: a 32×32 vector redraw of the in-app logo badge (indigo-500→violet-600 gradient, `rounded-lg`-equivalent corners, white lucide `Compass` glyph at the exact same geometry used in `AppLayout`/`LandingPage`/etc.). `favicon.ico` (16/32/48 multi-res), `apple-touch-icon.png` (180×180), `icon-192.png`, and `icon-512.png` are all rasterized from it. Don't hand-edit the PNGs/ICO directly; regenerate them from `favicon.svg` if the mark ever changes. `site.webmanifest` references the two PNG icons plus `theme_color` (`#4f46e5`, indigo-600) and `background_color` (`#f8fafc`, slate-50), matching the design system tokens above. Update those two values together if the primary/background tokens ever change. All five files plus the manifest are linked from `index.html`'s `<head>`. Regenerate them with **`npm run icons -- favicons`** (`scripts/generate-icons.mjs`; `sharp` + `png-to-ico` are devDependencies since 2026-10-06). Run against the current `favicon.svg`, it reproduces the committed files visually; only the PNG compression differs, so the originals were kept to avoid binary churn.
+`favicon.svg` is the source of truth: a 32×32 vector redraw of the in-app logo badge (indigo-500→violet-600 gradient, `rounded-lg`-equivalent corners, white lucide `Compass` glyph at the exact same geometry used in `AppLayout`/`LandingPage`/etc.). `favicon.ico` (16/32/48 multi-res), `apple-touch-icon.png` (180×180), `icon-192.png`, and `icon-512.png` are all rasterized from it. Don't hand-edit the PNGs/ICO directly; regenerate them from `favicon.svg` if the mark ever changes. `site.webmanifest` references the two PNG icons plus `theme_color` (`#4f46e5`, indigo-600) and `background_color` (`#f8fafc`, slate-50), matching the design system tokens above. The app itself moved off those colours on 2026-12-21, but the logo badge stays indigo, so they were left alone. All five files plus the manifest are linked from `index.html`'s `<head>`. Regenerate them with **`npm run icons -- favicons`** (`scripts/generate-icons.mjs`; `sharp` + `png-to-ico` are devDependencies since 2026-10-06). Run against the current `favicon.svg`, it reproduces the committed files visually; only the PNG compression differs, so the originals were kept to avoid binary churn.
 
 ### Link previews / Open Graph (`index.html`, `public/og-image.png`)
 
@@ -204,7 +214,7 @@ The `google-site-verification` and `msvalidate.01` tags in `index.html` prove ow
 - **Chapters**: `week, day, goals, month, themes, end` (`CHAPTERS`), one per `<section data-chapter>` and in the same order. Each has a pose: where the panes stand and where the camera is. `WeekCanvas` turns the scroll position into `setView`, which blends two poses. A new 3D section needs both a `data-chapter` section and a pose in `buildPoses`.
 - **Layout lives in CSS.** Every chapter keeps an empty `data-stage` box and the scene fits its picture into it. `.land-pin` holds a section still while you scroll, but only in windows at least 700px tall. `GoodToKnow` has a solid background and `data-cover`, which pauses the scene while it covers the window.
 - **The examples are shared**: `LandingPage` holds the goals, weekly toggles and event times, and passes them to both the sections and the scene. They're made up (`exampleGoals.ts`), and so are the beads in the other panes and the dots in the month, so keep the word "example" next to them. The month uses today's real date.
-- **Colours** are the `--land-*` variables in `index.css`, one set per theme, with matching `land-*` Tailwind classes. The scene reads the same variables; `--land-sky` places the disc (a moon in Dark). Tone mapping is off so the canvas matches the page exactly. On public pages use `land-*`, not `indigo-*`. `ThemeContext` also gives the browser's own bar the page colour.
+- **Colours** are the `--land-*` variables in `index.css`, one set per theme, with matching `land-*` Tailwind classes. The scene reads the same variables; `--land-sky` places the disc (a moon in Dark). Tone mapping is off so the canvas matches the page exactly. The signed-in app uses them too (see Design system). `ThemeContext` also gives the browser's own bar the page colour.
 - **Speed**: Three.js is its own chunk (about 144 kB gzip), loaded after the text and buttons. Touch devices, 4 GB / 4 cores or less, and data saver start with the `lite` scene; `watchSpeed` steps a slow device down further (pixel ratio, then no real glass).
 - **Fallbacks**: reduced motion draws still frames; no WebGL shows `FlatWeek`, `FlatPanes` or `FlatMonth` in the same boxes.
 - **CSP**: everything in the scene is drawn in code. No model, texture or HDR files, so nothing needs adding to the CSP.
@@ -237,36 +247,35 @@ All four tables have **Row Level Security** enabled. Every policy enforces `auth
 
 ## Design system
 
-The UI uses an **indigo/violet Enterprise SaaS** palette by default.
+Since 2026-12-21 the whole site shares one system. The page is one field of the theme's colour, and glass panes sit on it.
 
-| Token | Value |
-|---|---|
-| Primary | `indigo-600` (#4F46E5) |
-| Accent | `violet-600` (#7C3AED) |
-| Background | `slate-50` / dark: `slate-950` |
-| Surface | `white` / dark: `slate-900` |
-| Muted text | `slate-500` |
-| Border | `slate-200` / dark: `slate-800` |
-| Success | `emerald-500/600` |
-| Destructive | `rose-500/600` |
-| Card shadow | `shadow-card` (`0 2px 12px rgb(var(--accent-600)/0.07)`) |
-| Primary button | `bg-gradient-to-r from-indigo-600 to-violet-600` |
+| Surface | Class | Used for |
+|---|---|---|
+| The page | `.app-shell`, `.landing` | `--land-bg` with `--land-ink` text |
+| A pane | `.pane` | forms, days, goals, calendar cells |
+| The lit pane | `.pane-lit` | today, and a finished goal |
+| A sheet | `.sheet` | dialogs, menus, notices, event labels |
+
+**Text takes its colour from the surface.** `.pane-lit` and `.sheet` reset `--fg` (text and solid buttons), `--on-fg` (text on a solid button) and `--bead`; `--danger` and the `--cat-*` category colours follow too. So use `text-fg`, `text-fg/80`, `bg-fg/10`, `bg-fg text-on-fg` and `text-danger`, and the same markup works on every surface. There are no `indigo`, `slate` or `dark:` colours in the app any more, and no `text-on-accent`.
+
+Shared classes in `src/index.css`: `.btn` with `.btn-solid`, `.btn-soft` or `.btn-danger`; `.icon-btn` and `.icon-btn-sm`; `.field` and `.field-label`; `.check` (checkbox); `.bead` with `.is-full`; `.app-title` (page titles).
+
+**The week's layout goes by the room next to the sidebar, not the window** (`.week-room` is a CSS container): a list, rows from 600px, seven columns from 940px, roomier columns from 1300px. `--done` on a `.day` sets how light it is.
 
 ### Themes
 
 Five **fixed** themes: `light`, `dark`, `sky`, `gold`, `forest` (defined in `src/constants/themes.ts`).
 
-- Each theme = a base (light or dark) **+** an accent hue. The base is still the `.dark` class (`dark` and `forest` set it); the accent is a set of CSS variables.
+- Each theme is one block of `--land-*` colours in `src/index.css`; `dark` and `forest` also set the `.dark` class.
 - **Until someone picks a theme** (since 2026-12-21) the public pages are Gold and `/app/*` follows the system's light or dark mode. The rule is in `defaultTheme` (`ThemeContext`) and again in `public/theme-init.js`; change both. Only a real choice is saved.
 - `ThemeContext` writes `data-theme="<name>"` on `<html>` and persists the theme **name** to `localStorage` (`journeyset:v1:theme`; the old `'light'`/`'dark'` values are still valid). A pre-paint script, **`public/theme-init.js`** (loaded by a `<script src>` in `index.html`'s `<head>`; it's external because the CSP's `script-src 'self'` forbids inline scripts), applies the saved theme before React mounts to avoid a flash.
-- `tailwind.config.js` remaps the `indigo` scale → `--accent-*` and `violet` → `--accent2-*` (space-separated R G B triplets, so `/60` opacity modifiers still work). `src/index.css` holds one `[data-theme=…]` block per non-default theme. **Never hardcode a hex accent**. Use `indigo-*` / `violet-*` classes and they follow the theme.
-- Text/icons that sit on an accent-filled surface use **`text-on-accent`** (not `text-white`). It is white for every theme except Gold, where it is near-black for contrast.
-- Adding a theme: add an entry to `THEMES`, add a `[data-theme='…']` block in `index.css`, add its name to the allow-list in `public/theme-init.js`. Keep filled-accent (`--accent-600`) at ≥4.5:1 against `--accent-contrast`.
+- `tailwind.config.js` maps the variables to `land-*`, `fg`, `on-fg`, `bead` and `danger`. Values are R G B triplets, so `/80` modifiers work. **Never hardcode a colour.** After changing the config, restart the dev server if a new class doesn't show up.
+- `data-theme` also works on a single element: that's how Settings draws each theme's pane in its own colours.
+- Adding a theme: add an entry to `THEMES` (its swatch colours are used by the sidebar and the landing page), add a `[data-theme='…']` block in `index.css`, add its name to the allow-list in `public/theme-init.js`.
 - The picker lives in `SettingsPage` (full) and the `AppLayout` sidebar (swatch row / cycle button when compact). The `PrintView` `@media print` CSS is intentionally still hardcoded indigo, because printouts are always light.
 
 **Custom Tailwind additions** (see `tailwind.config.js`):
 - Breakpoint `xs: 475px`: fills the gap between 320 px phones and the standard `sm: 640px`.
-- `shadow-card` and `shadow-card-hover` tinted with the live accent (`rgb(var(--accent-600) / …)`).
 - `fontFamily.sans` set to Plus Jakarta Sans.
 - `minHeight.dvh` / `height.dvh` = `100dvh`.
 
@@ -285,7 +294,7 @@ Five **fixed** themes: `light`, `dark`, `sky`, `gold`, `forest` (defined in `src
 
 **Key responsive patterns**:
 - Modals (`AuthModal`, `EventCalendar` event modal, `EditTaskModal`; the Settings reset dialog, `ConfirmDialog` and `DeleteAccountDialog` are centred cards at every size) render as **bottom sheets** on mobile (`items-end`, `rounded-t-2xl`, `sheet-enter`) and centred cards on `xs:+`. See Design rules for the motion.
-- Below `lg` the sidebar is a drawer: the header shows the menu button (`aria-expanded`, Escape closes the drawer and refocuses the button) and the JourneySet name. The daily quote and its refresh button only show from `sm` up, and not in compact mode.
+- Below `lg` the sidebar is a drawer: the header shows the menu button (`aria-expanded`, Escape closes the drawer and refocuses the button) and the JourneySet name. The daily quote sits in the sidebar; it hides in compact mode and in windows up to 760px tall.
 - Buttons have `min-h-[44px]` (Apple HIG minimum touch target); icon buttons follow the touch-target rule under Design rules.
 - `min-h-dvh` replaces `min-h-screen` everywhere, because `100vh` on iOS Safari includes the retractable URL bar.
 - `viewport-fit=cover` in `index.html` enables safe-area CSS on notched devices.
@@ -319,7 +328,7 @@ A **5 s safety timer** also ends the loading state if `INITIAL_SESSION` never ar
 
 Testing note: the error text only appears on a real page load. Changing just the `#hash` in an open tab doesn't reload the page.
 
-**Account deletion**: Settings → Danger zone → **Delete account** opens `DeleteAccountDialog`. The user must type their email to enable the button. `deleteAccount()` calls `supabase.rpc('delete_my_account')`, then signs out locally, clears the cache and goes to `/`. The SQL function is in `20261006090000_add_delete_my_account.sql` (see Database schema; applied).
+**Account deletion**: Settings → Your data → **Delete account** opens `DeleteAccountDialog`. The user must type their email to enable the button. `deleteAccount()` calls `supabase.rpc('delete_my_account')`, then signs out locally, clears the cache and goes to `/`. The SQL function is in `20261006090000_add_delete_my_account.sql` (see Database schema; applied).
 
 **Expected console noise on delete**: right after the RPC, `signOut({ scope: 'local' })` still POSTs `/auth/v1/logout`. The user is already gone, so Supabase answers **403 `user_not_found`** ("User from sub claim in JWT does not exist"). supabase-js deliberately ignores 401/403/404 there and removes the local session anyway. The browser still prints the failed request in red. Leave it; it is not a bug.
 
@@ -336,20 +345,21 @@ Testing note: the error text only appears on a real page load. Changing just the
 
 ## Design rules
 
-**Public pages (since 2026-12-21)** have their own look: `land-*` colours, Funnel Display headlines of two lines at most at every width, frosted panels (`.land-glass`), and full pill buttons at least 44px tall. No labels above headings, numbered steps, thin dividing lines or rows of icon cards. Everything below still applies to them, except the indigo/violet palette.
+**One look for the whole site (since 2026-12-21)**: theme colours over the whole page, Funnel Display headlines (two lines at most on public pages), glass panes, and pill buttons at least 44px tall. No labels above headings, numbered steps, thin dividing lines, rows of icon cards, coloured side bars or gradients. No panes inside panes. 3D and scroll effects are for the landing page only; the app is a daily tool.
 
-On 2026-10-19 the owner had the UI reviewed and polished with the UI/UX Pro Max, taste (redesign-existing-projects), Frontend Design and Emil Kowalski design-engineering skills. It was a fix-up pass, not a redesign: the indigo/violet palette, themes, layout and fonts stayed. Keep new UI to these rules.
+On 2026-10-19 the owner had the UI reviewed and polished with the UI/UX Pro Max, taste (redesign-existing-projects), Frontend Design and Emil Kowalski design-engineering skills. The look changed on 2026-12-21, but these rules still hold.
 
-- **Contrast (WCAG AA)**: body-size text needs 4.5:1. On light surfaces use `text-slate-500` or darker for secondary text, never `text-slate-400` (2.6:1); in dark mode the matching muted colour is `dark:text-slate-400`. Calendar dates outside the current month are `text-slate-500 dark:text-slate-400`, still dimmer than this month's `slate-700` / `slate-300`. The 2026-10-19 audit measured every visible text node on all four app screens in Light and Dark; only the visually hidden skip link is below 4.5:1.
-- **Touch targets**: icon buttons (edit, duplicate, delete, reset) use `h-9 w-9` (36px) with a negative margin so cards don't grow, and shrink to 28px with `[@media(pointer:fine)]:h-7 w-7` for mouse users, which keeps task titles from wrapping on desktop. The planner's complete toggle is a 36px button around a 20px circle. Other buttons keep `min-h-[44px]` (±1 goal buttons are 40×44).
-- **Focus**: `index.css` gives every element a 2px accent `:focus-visible` outline (keyboard only, never on mouse clicks); text fields keep their own ring. Don't add `outline-none` without a replacement. Both layouts have a "Skip to content" link to `#main`.
-- **Text fields** are `text-base sm:text-sm`: 16px on phones, because iOS zooms the page when you focus anything smaller.
+- **Contrast (WCAG AA)**: body-size text needs 4.5:1, and icons, field borders, beads and category dots 3:1. The lightest text allowed is `text-fg/80`; anything fainter fails in Gold or Sky. Check a new colour in all five themes and on a plain pane, a lit pane and a sheet.
+- **Touch targets**: `.icon-btn` is 44px. `.icon-btn-sm` (edit, duplicate, delete, reset) is 36px for a finger and 30px for a mouse. The planner's complete toggle is a 36px button around a 20px bead. Other buttons are at least 44px (the filter pills 40px).
+- **Task buttons**: in the seven-column week they float over the task on hover, for mice only. `:has(:focus-visible)` shows them for keyboard users; don't use `:focus-within`, or they stay open after a click. Touch screens always show them.
+- **Focus**: `index.css` gives every element a 2px `:focus-visible` outline in the text colour of its surface (keyboard only, never on mouse clicks); text fields keep their own ring, on `:focus-within` too, because the clock and date buttons inside them take the focus. Don't add `outline-none` without a replacement. Both layouts have a "Skip to content" link to `#main`.
+- **Text fields** use `.field`: 16px on phones, because iOS zooms the page when you focus anything smaller.
 - **Hover** only applies on devices that can hover (`future.hoverOnlyWhenSupported` in `tailwind.config.js`), so taps don't leave buttons stuck in their hover style.
-- **Motion** (Emil Kowalski's rules): only `transform` and `opacity` animate, never `transition-all` (use `transition`, or `transition-[width]` for the goal bar). Tokens: `--ease-out: cubic-bezier(0.23,1,0.32,1)` and `--ease-drawer: cubic-bezier(0.32,0.72,0,1)`. Buttons scale to 0.97 while pressed (`button:active` in `index.css`). Dialogs slide up as sheets on phones (`.sheet-enter`, 280ms drawer curve) and fade/scale in from 0.96 on larger screens (180ms); centred dialogs use `.modal-pop`, backdrops `.backdrop-enter`, menus `.menu-enter` (grows from the top-right, where its button is). Keep UI animation under 300ms. `prefers-reduced-motion` turns off every movement but keeps colour and opacity fades.
+- **Motion** (Emil Kowalski's rules): only `transform` and `opacity` animate, never `transition-all` (use `transition`). Tokens: `--ease-out: cubic-bezier(0.23,1,0.32,1)` and `--ease-drawer: cubic-bezier(0.32,0.72,0,1)`. Buttons scale to 0.97 while pressed (`button:active` in `index.css`). Dialogs slide up as sheets on phones (`.sheet-enter`, 280ms drawer curve) and fade/scale in from 0.96 on larger screens (180ms); centred dialogs use `.modal-pop`, backdrops `.backdrop-enter`, menus `.menu-enter` (grows from the top-right, where its button is). Keep UI animation under 300ms. `prefers-reduced-motion` turns off every movement but keeps colour and opacity fades.
 - **Dark themes** set `color-scheme: dark` (`.dark` in `index.css`), so checkboxes, time pickers, select lists and scrollbars aren't bright white.
 - **Icons**: lucide only, decorative ones get `aria-hidden="true"`, icon-only buttons need an `aria-label`. Edit is `Pencil` (it was a mis-imported `CreditCard` until 2026-10-19).
 - **Semantics**: no interactive element inside another (calendar day cells are clickable `div`s whose date number is the real `<button>`; event labels are `<button>`s). Toggles use `aria-pressed` (planner filters, goal "Stops at target", compact mode), the current nav item `aria-current="page"`, today's date `aria-current="date"`, goal bars `role="progressbar"` with values.
-- **Calendar layout**: the side panel sits under the grid until `xl` (it squeezed day cells to about 43px at 1024px). From `sm` up, cells show event titles; the time shows only at `2xl`, on hover and in the side panel. Phones show one coloured dot per event.
+- **Calendar layout**: the month's height comes from `--weeks` (rows in the month) and the window. The side panel sits under the grid until `xl` (it squeezed day cells to about 43px at 1024px). From `sm` up, cells show event titles; the time shows only at `2xl`, on hover and in the side panel. Phones show one coloured dot per event.
 
 ## Writing style
 
@@ -372,7 +382,7 @@ Not broken, not asked for yet. Flagged here so a future session (or a fresh chat
 **Start here: the owner's open to-do list (as of 2026-12-19).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-18 was green). Offer these steps, don't do them unasked, most important first.
 
 1. **One password reset on the live site.** The reset flow is proven on `localhost:5173`, but the production redirect (`https://journeyset.vercel.app/reset-password`) hasn't been used yet. Needs the owner's inbox and a throwaway account (about 2 minutes).
-2. **A real-phone check.** All phone testing so far was in emulated phone windows. Scroll the new landing page (does the 3D week stay smooth?), then tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
+2. **A real-phone check.** (Now also for the redesigned planner, goals and calendar.) All phone testing so far was in emulated phone windows. Scroll the new landing page (does the 3D week stay smooth?), then tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
 3. **Longer term:** a human legal review of Terms/Privacy before real or paying users; move email off Gmail SMTP (to Resend or similar) if sign-ups grow; RLS `(select auth.uid())` rewrite if tables grow.
 
 The bullets below have the detail and history for each.

@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Clock, Check, Trash2, Pencil, Copy, ChevronLeft, ChevronRight, Filter, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Plus, Check, Trash2, Pencil, Copy, ChevronLeft, ChevronRight, Repeat, Loader2 } from 'lucide-react';
 import { PlannerTask } from '../types';
 import { useAuth } from '../hooks/useAuth';
-import { useCompactMode } from '../hooks/useCompactMode';
-import { format, startOfWeek, addDays, isToday, subWeeks, addWeeks } from 'date-fns';
+import { format, startOfWeek, addDays, isToday, isSameMonth, subWeeks, addWeeks } from 'date-fns';
 import EditTaskModal from './EditTaskModal';
 import ErrorBanner from './ErrorBanner';
 import ConfirmDialog from './ConfirmDialog';
@@ -36,7 +35,7 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
   const { reloadKey, reload } = useReload();
   const { user } = useAuth();
   const userId = user?.id;
-  const { isCompact } = useCompactMode();
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -166,247 +165,197 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
   const getDayDate = (dayIndex: number) => addDays(currentWeek, dayIndex);
   const weekTaskCount = tasks.filter(task => task.weekKey === currentWeekKey).length;
 
-  const inputClass =
-    'w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 transition-colors';
+  const thisWeek = startOfWeek(new Date(), { weekStartsOn: 1 });
+  const isThisWeek = currentWeekKey === dateToWeekKey(thisWeek);
+  const lastDay = getDayDate(6);
+  const weekLabel = `${format(currentWeek, 'MMM d')} to ${format(lastDay, isSameMonth(currentWeek, lastDay) ? 'd, yyyy' : 'MMM d, yyyy')}`;
+
+  /** The + in a day's pane: fills in the day and goes to the title. */
+  const startTaskOn = (day: string) => {
+    setSelectedDay(day);
+    titleInputRef.current?.focus();
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1 xs:gap-2 min-w-0">
-          <button
-            onClick={() => goToWeek(subWeeks(currentWeek, 1))}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-500 dark:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer flex-shrink-0"
-            aria-label="Previous week"
-          >
-            <ChevronLeft className="h-5 w-5" />
+    <div className="space-y-4">
+      {/* Which week, and what to show of it */}
+      <div className="flex items-center justify-between gap-x-6 gap-y-3 flex-wrap">
+        <div className="flex items-center gap-1 min-w-0 -ml-2.5">
+          <button onClick={() => goToWeek(subWeeks(currentWeek, 1))} className="icon-btn" aria-label="Previous week">
+            <ChevronLeft className="h-6 w-6" aria-hidden="true" />
           </button>
-          <div className="min-w-0">
-            <h2 className="text-base xs:text-lg font-bold text-slate-900 dark:text-white truncate">
-              {format(currentWeek, 'MMM d')}
-              <span className="hidden xs:inline">{format(currentWeek, ', yyyy')}</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {tasksLoading ? 'Loading…' : `${currentWeekKey} · ${weekTaskCount} task${weekTaskCount !== 1 ? 's' : ''}`}
-            </p>
-          </div>
           <button
             onClick={() => goToWeek(addWeeks(currentWeek, 1))}
             // Weekly tasks move on from week to week, so don't skip one mid-copy.
             disabled={tasksLoading}
-            className="disabled:opacity-40 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors text-slate-500 dark:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer flex-shrink-0"
+            className="icon-btn"
             aria-label="Next week"
           >
-            <ChevronRight className="h-5 w-5" />
+            <ChevronRight className="h-6 w-6" aria-hidden="true" />
           </button>
+          <div className="min-w-0 pl-1.5">
+            <h2 className="text-lg font-bold leading-tight">{weekLabel}</h2>
+            <p className="text-sm text-fg/80 tabular-nums" role="status">
+              {tasksLoading ? 'Loading…' : `${currentWeekKey} · ${weekTaskCount} task${weekTaskCount !== 1 ? 's' : ''}`}
+            </p>
+          </div>
+          {!isThisWeek && (
+            <button onClick={() => goToWeek(thisWeek)} className="btn btn-soft ml-2">
+              This week
+            </button>
+          )}
+        </div>
+
+        <div className="flex p-1 -mx-1 sm:mx-0 rounded-full bg-fg/10" role="group" aria-label="Show">
+          {(['all', 'completed', 'incomplete'] as const).map(filterOption => (
+            <button
+              key={filterOption}
+              onClick={() => setFilter(filterOption)}
+              aria-pressed={filter === filterOption}
+              className={`px-3.5 min-h-[40px] rounded-full text-sm font-semibold transition capitalize cursor-pointer ${
+                filter === filterOption ? 'bg-fg text-on-fg' : 'hover:bg-fg/10'
+              }`}
+            >
+              {filterOption}
+            </button>
+          ))}
         </div>
       </div>
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       {fromCache && <OfflineNotice what="tasks" empty={weekTaskCount === 0} onRetry={reload} />}
 
-      {/* Filter buttons: horizontal scroll on small screens */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide">
-        {(['all', 'completed', 'incomplete'] as const).map(filterOption => (
-          <button
-            key={filterOption}
-            onClick={() => setFilter(filterOption)}
-            aria-pressed={filter === filterOption}
-            className={`inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-lg text-xs font-medium transition-colors capitalize cursor-pointer whitespace-nowrap flex-shrink-0 ${
-              filter === filterOption
-                ? 'bg-indigo-600 text-on-accent'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700'
-            }`}
-          >
-            <Filter className="h-3 w-3" />
-            {filterOption}
-          </button>
-        ))}
-      </div>
+      {/* Add a task */}
+      <section aria-label="Add a task" className="pane p-3 grid grid-cols-2 md:grid-cols-[1fr_1fr_1fr_auto] xl:grid-cols-[minmax(0,1fr)_9rem_8rem_8.5rem_auto] gap-2">
+        <input
+          ref={titleInputRef}
+          type="text"
+          value={newTask}
+          onChange={e => setNewTask(e.target.value)}
+          placeholder="Add a task…"
+          aria-label="Task title"
+          className="field col-span-2 md:col-span-4 xl:col-span-1 scroll-mt-24"
+          onKeyDown={e => e.key === 'Enter' && addTask()}
+        />
+        <select value={selectedDay} onChange={e => setSelectedDay(e.target.value)} aria-label="Day" className="field">
+          <option value="">Pick a day</option>
+          {days.map(day => (
+            <option key={day} value={day}>{day}</option>
+          ))}
+        </select>
+        <input
+          type="time"
+          value={selectedTime}
+          onChange={e => setSelectedTime(e.target.value)}
+          aria-label="Time (optional)"
+          className="field"
+        />
+        <select
+          value={selectedRecurring}
+          onChange={e => setSelectedRecurring(e.target.value as 'none' | 'weekly')}
+          aria-label="Repeat"
+          className="field"
+        >
+          <option value="none">No repeat</option>
+          <option value="weekly">Weekly</option>
+        </select>
+        <button onClick={addTask} disabled={!newTask.trim() || !selectedDay || adding} className="btn btn-solid">
+          {adding ? (
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Plus className="h-5 w-5" aria-hidden="true" />
+          )}
+          Add task
+        </button>
+      </section>
 
-      {/* Add Task Form */}
-      <div className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card ${isCompact ? 'p-4' : 'p-5'}`}>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Add a task</h3>
-        {/* Mobile: stacked single column; md+: 5-column grid */}
-        <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-6 gap-3">
-          <input
-            type="text"
-            value={newTask}
-            onChange={e => setNewTask(e.target.value)}
-            placeholder="Task title…"
-            aria-label="Task title"
-            className={`${inputClass} xs:col-span-2 md:col-span-2`}
-            onKeyDown={e => e.key === 'Enter' && addTask()}
-          />
-          <select
-            value={selectedDay}
-            onChange={e => setSelectedDay(e.target.value)}
-            aria-label="Day"
-            className={inputClass}
-          >
-            <option value="">Pick a day</option>
-            {days.map(day => (
-              <option key={day} value={day}>{day}</option>
-            ))}
-          </select>
-          <input
-            type="time"
-            value={selectedTime}
-            onChange={e => setSelectedTime(e.target.value)}
-            aria-label="Time (optional)"
-            className={inputClass}
-          />
-          <div className="flex gap-2 xs:col-span-2 md:col-span-2">
-            <select
-              value={selectedRecurring}
-              onChange={e => setSelectedRecurring(e.target.value as 'none' | 'weekly')}
-              aria-label="Repeat"
-              className={`${inputClass} flex-1`}
-            >
-              <option value="none">No repeat</option>
-              <option value="weekly">Weekly</option>
-            </select>
-            <button
-              onClick={addTask}
-              disabled={!newTask.trim() || !selectedDay || adding}
-              aria-label="Add task"
-              className="inline-flex items-center justify-center w-[48px] flex-shrink-0 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-on-accent rounded-lg transition duration-200 cursor-pointer shadow-sm shadow-indigo-500/20"
-            >
-              {adding ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* The week */}
+      <div className="week-room" aria-busy={tasksLoading}>
+        <div className="week">
+          {days.map((day, index) => {
+            const dayTasks = tasksLoading ? [] : getTasksForDay(day);
+            const all = tasksLoading ? [] : tasks.filter(t => t.dayKey === day && t.weekKey === currentWeekKey);
+            const done = all.filter(t => t.completed).length;
+            const dayDate = getDayDate(index);
+            const isCurrentDay = isToday(dayDate);
 
-      {/* Weekly Grid */}
-      {tasksLoading ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-3">
-          <Loader2 className="h-8 w-8 text-indigo-500 animate-spin" />
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading tasks…</p>
-        </div>
-      ) : (
-      <div className={`grid gap-4 ${isCompact ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3' : 'grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'}`}>
-        {days.map((day, index) => {
-          const dayTasks = getTasksForDay(day);
-          const dayDate = getDayDate(index);
-          const isCurrentDay = isToday(dayDate);
-
-          return (
-            <div
-              key={day}
-              className={`bg-white dark:bg-slate-900 rounded-2xl border transition duration-200 ${
-                isCurrentDay
-                  ? 'border-indigo-300 dark:border-indigo-700 shadow-card'
-                  : 'border-slate-200 dark:border-slate-800'
-              } ${isCompact ? 'p-4' : 'p-5'}`}
-            >
-              <div className={`flex items-center justify-between ${isCompact ? 'mb-3' : 'mb-4'}`}>
-                <div>
-                  <h3 className={`font-semibold text-sm ${isCurrentDay ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-900 dark:text-white'}`}>
-                    {day}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {format(dayDate, 'MMM d')}
+            return (
+              <section
+                key={day}
+                aria-labelledby={`day-${day}`}
+                aria-current={isCurrentDay ? 'date' : undefined}
+                className={`day pane ${isCurrentDay ? 'pane-lit' : ''}`}
+                style={{ '--done': all.length ? done / all.length : 0 } as React.CSSProperties}
+              >
+                <div className="day-head">
+                  <p className="day-number">
+                    <span className="sr-only">{format(dayDate, 'MMMM')} </span>
+                    {format(dayDate, 'd')}
                   </p>
-                </div>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  isCurrentDay
-                    ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                }`}>
-                  {dayTasks.length}
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {dayTasks.map(task => (
-                  <div
-                    key={task.id}
-                    className={`p-3 rounded-xl border transition duration-150 ${
-                      task.completed
-                        ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50'
-                        : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/60 hover:border-indigo-200 dark:hover:border-indigo-800/50'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      {/* 36px hit area around a 20px circle; -m-2 keeps the card layout unchanged */}
-                      <button
-                        onClick={() => toggleTask(task)}
-                        aria-label={task.completed ? 'Mark as not completed' : 'Mark as completed'}
-                        className="group -m-2 h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-full cursor-pointer"
-                      >
-                        <span
-                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors duration-150 ${
-                            task.completed
-                              ? 'bg-emerald-500 border-emerald-500'
-                              : 'border-slate-400 dark:border-slate-500 group-hover:border-indigo-500 dark:group-hover:border-indigo-400'
-                          }`}
-                        >
-                          {task.completed && <Check className="h-3 w-3 text-white" aria-hidden="true" />}
-                        </span>
-                      </button>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className={`text-sm leading-snug break-words min-w-0 ${
-                            task.completed
-                              ? 'text-slate-500 dark:text-slate-400 line-through'
-                              : 'text-slate-800 dark:text-slate-200'
-                          }`}>
-                            {task.title}
-                          </p>
-                          {task.recurring === 'weekly' && (
-                            <span className="text-[10px] px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded font-medium">
-                              weekly
-                            </span>
-                          )}
-                        </div>
-                        {task.time && (
-                          <div className="flex items-center gap-1 mt-1">
-                            <Clock className="h-3 w-3 text-slate-400" />
-                            <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{task.time}</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex flex-shrink-0 -mr-1.5">
-                        <button
-                          onClick={() => setEditingTaskData(task)}
-                          className="inline-flex h-9 w-9 -my-2 [@media(pointer:fine)]:h-7 [@media(pointer:fine)]:w-7 [@media(pointer:fine)]:-my-1 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400"
-                          title="Edit"
-                          aria-label="Edit task"
-                        >
-                          <Pencil className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        <button
-                          onClick={() => duplicateTask(task)}
-                          className="inline-flex h-9 w-9 -my-2 [@media(pointer:fine)]:h-7 [@media(pointer:fine)]:w-7 [@media(pointer:fine)]:-my-1 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer hover:text-sky-600 dark:hover:text-sky-400"
-                          title="Duplicate"
-                          aria-label="Duplicate task"
-                        >
-                          <Copy className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        <button
-                          onClick={() => setDeletingTask(task)}
-                          className="inline-flex h-9 w-9 -my-2 [@media(pointer:fine)]:h-7 [@media(pointer:fine)]:w-7 [@media(pointer:fine)]:-my-1 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer hover:text-rose-600 dark:hover:text-rose-400"
-                          title="Delete"
-                          aria-label="Delete task"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
+                  <div className="day-name">
+                    <h3 id={`day-${day}`} className="text-[0.9375rem] font-bold leading-tight">{day}</h3>
+                    <p className="text-[0.8125rem] text-fg/80 tabular-nums">
+                      {tasksLoading ? '\u00a0' : all.length ? `${done} of ${all.length} done` : 'No tasks'}
+                    </p>
                   </div>
-                ))}
-                {dayTasks.length === 0 && (
-                  <p className="text-center text-slate-500 dark:text-slate-400 text-xs py-6">
-                    No tasks
-                  </p>
+                  <button
+                    onClick={() => startTaskOn(day)}
+                    className="day-add icon-btn icon-btn-sm -mr-1"
+                    aria-label={`Add a task on ${day}`}
+                    title={`Add a task on ${day}`}
+                  >
+                    <Plus className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {dayTasks.length > 0 && (
+                  <ul className="day-tasks">
+                    {dayTasks.map(task => (
+                      <li key={task.id} className="task">
+                        {/* 36px to press around a 20px bead */}
+                        <button
+                          onClick={() => toggleTask(task)}
+                          aria-label={task.completed ? 'Mark as not completed' : 'Mark as completed'}
+                          className="task-bead h-9 w-9 flex items-center justify-center rounded-full cursor-pointer"
+                        >
+                          <span className={`bead h-5 w-5 ${task.completed ? 'is-full' : ''}`}>
+                            {task.completed && <Check className="h-3 w-3" strokeWidth={3.5} aria-hidden="true" />}
+                          </span>
+                        </button>
+                        <p className={`task-title ${task.completed ? 'line-through decoration-1 text-fg/80' : ''}`}>
+                          {task.title}
+                        </p>
+                        {(task.time || task.recurring === 'weekly') && (
+                          <p className="task-meta">
+                            {task.time}
+                            {task.recurring === 'weekly' && (
+                              <span title="Repeats weekly">
+                                <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span className="sr-only">weekly</span>
+                              </span>
+                            )}
+                          </p>
+                        )}
+                        <div className="task-actions">
+                          <button onClick={() => setEditingTaskData(task)} className="icon-btn icon-btn-sm" title="Edit" aria-label="Edit task">
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                          <button onClick={() => duplicateTask(task)} className="icon-btn icon-btn-sm" title="Duplicate" aria-label="Duplicate task">
+                            <Copy className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                          <button onClick={() => setDeletingTask(task)} className="icon-btn icon-btn-sm" title="Delete" aria-label="Delete task">
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </div>
-            </div>
-          );
-        })}
+              </section>
+            );
+          })}
+        </div>
       </div>
-      )}
 
       {deletingTask && (
         <ConfirmDialog

@@ -17,7 +17,7 @@ const QuoteDisplay: React.FC<QuoteDisplayProps> = ({ compact = false }) => {
     setTimeout(() => {
       setQuote(getRandomQuote());
       setIsRefreshing(false);
-    }, 300);
+    }, 200);
   };
 
   useEffect(() => {
@@ -29,25 +29,21 @@ const QuoteDisplay: React.FC<QuoteDisplayProps> = ({ compact = false }) => {
     }
   }, []);
 
-  // Compact mode has no room for the quote, and on phones it's hidden too, so
-  // don't leave a refresh button for a quote nobody can see.
+  // The narrow sidebar has no room for it.
   if (compact) return null;
 
   return (
-    <div className="hidden sm:flex items-center gap-3 max-w-sm">
-      <div className="text-right min-w-0">
-        <p className="text-xs text-slate-500 dark:text-slate-400 italic line-clamp-1">"{quote.text}"</p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{quote.author}</p>
-      </div>
-      <button
-        onClick={refreshQuote}
-        className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex-shrink-0 cursor-pointer"
-        title="New quote"
-        aria-label="Show another quote"
-      >
-        <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-      </button>
-    </div>
+    <figure className="mt-auto pt-8 px-4 [@media(max-height:760px)]:hidden">
+      <blockquote className={`text-sm font-medium leading-relaxed transition-opacity duration-200 ${isRefreshing ? 'opacity-0' : ''}`}>
+        "{quote.text}"
+      </blockquote>
+      <figcaption className="flex items-center justify-between gap-2 mt-1 text-[0.8125rem] text-fg/80">
+        <span className="min-w-0">{quote.author !== 'Unknown' && quote.author}</span>
+        <button onClick={refreshQuote} className="icon-btn icon-btn-sm -mr-2" title="New quote" aria-label="Show another quote">
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </figcaption>
+    </figure>
   );
 };
 

@@ -66,7 +66,7 @@ const ExportButton: React.FC<ExportButtonProps> = ({ onPrint, onDownloadText, la
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
-        className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-lg transition-colors duration-150 cursor-pointer"
+        className="btn btn-soft"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
         {label}
@@ -83,7 +83,7 @@ const ExportButton: React.FC<ExportButtonProps> = ({ onPrint, onDownloadText, la
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          className="menu-enter absolute right-0 mt-1.5 w-60 p-1 bg-white dark:bg-slate-800 rounded-xl shadow-card-hover border border-slate-200 dark:border-slate-700 z-20"
+          className="menu-enter sheet absolute right-0 mt-2 w-64 p-1.5 rounded-[1.25rem] shadow-2xl z-20"
         >
           {items.map(item => (
             <button
@@ -93,9 +93,9 @@ const ExportButton: React.FC<ExportButtonProps> = ({ onPrint, onDownloadText, la
                 close();
                 item.onSelect();
               }}
-              className="w-full flex items-center gap-2.5 text-left px-3 min-h-[44px] text-sm text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus-visible:bg-slate-50 dark:focus-visible:bg-slate-700 transition-colors cursor-pointer"
+              className="w-full flex items-center gap-3 text-left px-3.5 min-h-[44px] text-[0.9375rem] font-semibold rounded-full hover:bg-fg/10 focus-visible:bg-fg/10 transition-colors cursor-pointer"
             >
-              <item.icon className="h-4 w-4 text-slate-500 dark:text-slate-400 flex-shrink-0" aria-hidden="true" />
+              <item.icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
               {item.label}
             </button>
           ))}

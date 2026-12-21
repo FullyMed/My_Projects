@@ -15,8 +15,8 @@ const GoalsPage: React.FC = () => {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl xs:text-3xl font-bold text-slate-900 dark:text-white">Goal tracker</h1>
+      <div className="flex items-center justify-between gap-4 mb-4 sm:mb-6">
+        <h1 className="app-title">Goal tracker</h1>
         <ExportButton onPrint={() => setPrintView(true)} label="Export" />
       </div>
       <GoalTracker />

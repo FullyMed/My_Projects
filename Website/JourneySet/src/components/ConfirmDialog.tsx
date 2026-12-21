@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { useBackdropClose } from '../hooks/useBackdropClose';
 
@@ -43,7 +43,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return createPortal(
     <div
-      className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-[60]"
+      className="backdrop-enter fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-[60]"
       role="presentation"
       {...backdrop}
     >
@@ -53,30 +53,27 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-message"
-        className="modal-pop bg-white dark:bg-slate-900 rounded-2xl p-6 w-full max-w-sm border border-slate-200 dark:border-slate-800 shadow-2xl shadow-black/20"
+        className="modal-pop sheet rounded-[1.75rem] p-6 w-full max-w-sm shadow-2xl"
       >
-        <div className="w-12 h-12 bg-rose-100 dark:bg-rose-950/50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <Trash2 className="h-5 w-5 text-rose-600 dark:text-rose-400" />
-        </div>
-        <h3 id="confirm-dialog-title" className="text-base font-bold text-center text-slate-900 dark:text-white mb-2">
+        <h3 id="confirm-dialog-title" className="font-display text-2xl leading-tight font-extrabold tracking-tight mb-2">
           {title}
         </h3>
-        <div id="confirm-dialog-message" className="text-sm text-center text-slate-500 dark:text-slate-400 mb-6 leading-relaxed break-words">
+        <div id="confirm-dialog-message" className="text-[0.9375rem] leading-relaxed mb-6 break-words">
           {message}
         </div>
-        <div className="flex gap-3">
+        <div className="flex gap-2">
           <button
             onClick={onCancel}
             disabled={busy}
             data-autofocus
-            className="flex-1 px-4 min-h-[44px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
+            className="btn btn-soft flex-1"
           >
             Cancel
           </button>
           <button
             onClick={handleConfirm}
             disabled={busy}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+            className="btn btn-danger flex-1"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {confirmLabel}

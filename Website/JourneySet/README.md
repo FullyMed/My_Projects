@@ -7,8 +7,8 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 ## What it does
 
 - A landing page with a 3D week: seven glass panes, one per day. As you scroll, they turn into a day's tasks, three goals and this month's calendar, and you can try an example of each. It gets simpler on weak devices, holds still for reduced motion, and has a flat version for browsers without 3D.
-- Weekly planner: add tasks to any day, with an optional time. Tasks marked "weekly" are copied into the new week when you open it, even if you were away for a few weeks. If you delete or rename a copy, it stays that way on all your devices.
-- Goal tracker: set a target in any unit and press +1 as you go. A goal can stop at its target or be allowed to go past it.
+- Weekly planner: seven glass panes, one per day. Today is lit, and the other days get lighter as you finish their tasks. Add tasks to any day, with an optional time. Tasks marked "weekly" are copied into the new week when you open it, even if you were away for a few weeks. If you delete or rename a copy, it stays that way on all your devices.
+- Goal tracker: set a target in any unit and press +1 as you go. Each goal is a set of beads that fills up. A goal can stop at its target or be allowed to go past it.
 - Event calendar: a monthly view with colour-coded categories. You can move an event by changing its date. It warns you when two events share a time.
 - Export menu: print the week you're looking at, your goals or the month you're looking at, or save them as a PDF. Only the report prints, not the app around it. On the planner the same menu also downloads the week as a text file.
 - Accessible on phones and keyboards: readable contrast in every theme, 16px text fields (so iPhones don't zoom), touch-sized buttons, visible keyboard focus, a skip link, and short animations that switch off when your system asks for reduced motion.
@@ -34,7 +34,7 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 |---|---|
 | Framework | React 18 + TypeScript |
 | Build | Vite 8 |
-| Styling | Tailwind CSS 3 (Plus Jakarta Sans, Funnel Display for public headlines; CSS-variable accent colours for 5 themes) |
+| Styling | Tailwind CSS 3 (Plus Jakarta Sans, Funnel Display for headlines; CSS-variable colours for 5 themes) |
 | Backend | Supabase (PostgreSQL + Auth + Row Level Security) |
 | Routing | react-router-dom v7 |
 | Icons | lucide-react |
@@ -112,6 +112,7 @@ src/
 │   ├── AppLayout.tsx         # Sidebar + header shell
 │   ├── WeeklyPlanner.tsx     # Planner feature
 │   ├── GoalTracker.tsx       # Goals feature
+│   ├── GoalBeads.tsx         # A goal's progress, as beads
 │   ├── EventCalendar.tsx     # Calendar feature
 │   ├── AuthModal.tsx         # Login / register (shows "check your email" when confirmation is required)
 │   ├── ErrorBanner.tsx       # Dismissible error shown when a save fails
@@ -146,22 +147,21 @@ supabase/
 
 Five fixed themes, chosen in **Settings** or from the sidebar swatch row:
 
-| Theme | Base | Accent |
+| Theme | Base | Page colour |
 |---|---|---|
-| Light | light | indigo / violet |
-| Dark | dark | indigo / violet |
-| Sky | light | sky / blue |
-| Gold | light | yellow-gold |
-| Forest | dark | emerald / green |
+| Light | light | pale lavender |
+| Dark | dark | midnight blue |
+| Sky | light | sky blue |
+| Gold | light | golden yellow |
+| Forest | dark | deep green |
 
-Each theme is a light or dark base plus an accent colour. The accent is a set of
-CSS variables (`--accent-*` / `--accent2-*`) that `tailwind.config.js` maps onto the
-`indigo` / `violet` class names, so every existing `indigo-*` class follows the theme
-with no per-component work. `ThemeContext` writes `data-theme` on `<html>` and stores
-the theme name in `localStorage`; a tiny script, `public/theme-init.js` (external
-because the Content Security Policy forbids inline scripts), applies it before first
-paint to avoid a flash. Definitions live in `src/constants/themes.ts`; the
-per-theme variable blocks are in `src/index.css`.
+The whole page takes the theme's colour, with glass panes on top. Each theme is one block
+of CSS variables (`--land-*`) in `src/index.css`, and `tailwind.config.js` gives them class
+names. Text and buttons use `fg` and `on-fg`, which change with the surface they sit on.
+`ThemeContext` writes `data-theme` on `<html>` and stores the theme name in `localStorage`;
+a tiny script, `public/theme-init.js` (external because the Content Security Policy forbids
+inline scripts), applies it before first paint to avoid a flash. The list of themes is in
+`src/constants/themes.ts`.
 
 ## Responsive design
 
@@ -176,7 +176,7 @@ The layout changes at these widths:
 | 1024px (`lg`) | iPad Pro / laptop |
 | 1280px+ | Desktop |
 
-On phones, pop-up windows slide up from the bottom of the screen as sheets. All interactive elements meet the 44 × 44 pt minimum touch target. `viewport-fit=cover` and `env(safe-area-inset-*)` utilities handle notch / Dynamic Island / home indicator on iOS and modern Android devices.
+On phones, pop-up windows slide up from the bottom of the screen as sheets. Main buttons are at least 44px tall and the small edit and delete icons are 36px. The week is a list on phones, rows on tablets and seven columns on wide screens. `viewport-fit=cover` and `env(safe-area-inset-*)` utilities handle notch / Dynamic Island / home indicator on iOS and modern Android devices.
 
 ## Database schema overview
 

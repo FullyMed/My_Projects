@@ -39,19 +39,16 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const { pathname } = useLocation();
   const [chosen, setChosen] = useState<ThemeName | null>(loadChosenTheme);
   const theme = chosen ?? defaultTheme(pathname);
-  const isPublic = !pathname.startsWith('/app');
   const isDark = (THEMES.find(t => t.id === theme) ?? THEMES[0]).dark;
 
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);
     root.setAttribute('data-theme', theme);
-    // The browser's own bar takes the page colour, and the brand's in the planner.
+    // The browser's own bar takes the page colour.
     const land = getComputedStyle(root).getPropertyValue('--land-bg').trim().split(/\s+/).join(', ');
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', isPublic && land ? `rgb(${land})` : '#4f46e5');
-  }, [theme, isDark, isPublic]);
+    if (land) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `rgb(${land})`);
+  }, [theme, isDark]);
 
   const setTheme = (next: ThemeName) => {
     setChosen(next);

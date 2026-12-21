@@ -2,131 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ──────────────────────────────────────────────────────────────
-   Theme accent ramps.
-
-   Five fixed themes: light · dark · sky · gold · forest.
-   `data-theme` on <html> selects the accent; the light/dark base
-   (page background, surfaces, text) is still the `.dark` class,
-   which ThemeContext toggles for the dark-based themes (dark, forest).
-
-   Values are space-separated R G B triplets so Tailwind's
-   `<alpha-value>` / `bg-indigo-950/60` opacity modifiers keep working.
-   ────────────────────────────────────────────────────────────── */
-:root {
-  /* Accent: indigo (Light + Dark) */
-  --accent-50: 238 242 255;
-  --accent-100: 224 231 255;
-  --accent-200: 199 210 254;
-  --accent-300: 165 180 252;
-  --accent-400: 129 140 248;
-  --accent-500: 99 102 241;
-  --accent-600: 79 70 229;
-  --accent-700: 67 56 202;
-  --accent-800: 55 48 163;
-  --accent-900: 49 46 129;
-  --accent-950: 30 27 75;
-  /* Accent 2: violet (gradient partner) */
-  --accent2-50: 245 243 255;
-  --accent2-100: 237 233 254;
-  --accent2-200: 221 214 254;
-  --accent2-300: 196 181 253;
-  --accent2-400: 167 139 250;
-  --accent2-500: 139 92 246;
-  --accent2-600: 124 58 237;
-  --accent2-700: 109 40 217;
-  --accent2-800: 91 33 182;
-  --accent2-900: 76 29 149;
-  --accent2-950: 46 16 101;
-  --accent-contrast: 255 255 255;
-}
-
-/* Sky: sky + blue, white text on accent */
-[data-theme='sky'] {
-  --accent-50: 240 249 255;
-  --accent-100: 224 242 254;
-  --accent-200: 186 230 253;
-  --accent-300: 125 211 252;
-  --accent-400: 56 189 248;
-  --accent-500: 14 165 233;
-  --accent-600: 2 132 199;
-  --accent-700: 3 105 161;
-  --accent-800: 7 89 133;
-  --accent-900: 12 74 110;
-  --accent-950: 8 47 73;
-  --accent2-50: 239 246 255;
-  --accent2-100: 219 234 254;
-  --accent2-200: 191 219 254;
-  --accent2-300: 147 197 253;
-  --accent2-400: 96 165 250;
-  --accent2-500: 59 130 246;
-  --accent2-600: 37 99 235;
-  --accent2-700: 29 78 216;
-  --accent2-800: 30 64 175;
-  --accent2-900: 30 58 138;
-  --accent2-950: 23 37 84;
-  --accent-contrast: 255 255 255;
-}
-
-/* Gold: a true yellow-gold (no orange), near-black text on filled accent.
-   accent2 mirrors accent so the gradient stays in gold territory. */
-[data-theme='gold'] {
-  --accent-50: 254 252 232;
-  --accent-100: 254 249 195;
-  --accent-200: 254 240 138;
-  --accent-300: 253 224 71;
-  --accent-400: 250 204 21;
-  --accent-500: 234 179 8;
-  --accent-600: 202 138 4;
-  --accent-700: 161 98 7;
-  --accent-800: 133 77 14;
-  --accent-900: 113 63 18;
-  --accent-950: 66 32 6;
-  --accent2-50: 254 252 232;
-  --accent2-100: 254 249 195;
-  --accent2-200: 254 240 138;
-  --accent2-300: 253 224 71;
-  --accent2-400: 250 204 21;
-  --accent2-500: 234 179 8;
-  --accent2-600: 202 138 4;
-  --accent2-700: 161 98 7;
-  --accent2-800: 133 77 14;
-  --accent2-900: 113 63 18;
-  --accent2-950: 66 32 6;
-  --accent-contrast: 41 26 5;
-}
-
-/* Forest: emerald + green, ramp shifted one stop darker from 600 up
-   so white text on a filled accent button still clears WCAG AA. */
-[data-theme='forest'] {
-  --accent-50: 236 253 245;
-  --accent-100: 209 250 229;
-  --accent-200: 167 243 208;
-  --accent-300: 110 231 183;
-  --accent-400: 52 211 153;
-  --accent-500: 16 185 129;
-  --accent-600: 4 120 87;
-  --accent-700: 6 95 70;
-  --accent-800: 6 78 59;
-  --accent-900: 2 44 34;
-  --accent-950: 1 30 22;
-  --accent2-50: 240 253 244;
-  --accent2-100: 220 252 231;
-  --accent2-200: 187 247 208;
-  --accent2-300: 134 239 172;
-  --accent2-400: 74 222 128;
-  --accent2-500: 34 197 94;
-  --accent2-600: 21 128 61;
-  --accent2-700: 22 101 52;
-  --accent2-800: 20 83 45;
-  --accent2-900: 5 46 22;
-  --accent2-950: 3 30 14;
-  --accent-contrast: 255 255 255;
-}
+/* Five fixed themes: light, dark, sky, gold, forest. `data-theme` on <html>
+   picks the colours below; `.dark` is also set for the dark ones (dark, forest).
+   Values are space-separated R G B triplets, so opacity modifiers such as
+   `bg-land-ink/10` and `text-fg/80` keep working. */
 
 /* ──────────────────────────────────────────────────────────────
-   Landing page colours, one set per theme. The 3D week reads the same
-   variables (src/three/weekScene.ts), so a theme changes both.
+   Theme colours, one set per theme, for the whole site. The 3D week reads the
+   same variables (src/three/weekScene.ts), so a theme changes both.
 
    bg    the whole page field        ink   text, and the main button
    sun   the disc behind the week    glass tint inside the panes
@@ -136,7 +19,8 @@
    panel the sign-in window          sky   where the disc hangs: x, y, size, and
                                            how much is in shadow (3D week only)
    ────────────────────────────────────────────────────────────── */
-:root {
+:root,
+[data-theme='light'] {
   --land-bg: 230 232 252;
   --land-ink: 24 20 74;
   --land-sun: 165 180 252;
@@ -207,6 +91,39 @@
   --land-sky: 0.2 -0.45 2.1 0;
 }
 
+/* ──────────────────────────────────────────────────────────────
+   Surfaces. Text, icons, beads and buttons take their colour from the
+   surface they sit on, so the same markup works on the page, on a pane,
+   on a lit pane and in a dialog.
+
+   fg      text and solid buttons      on-fg   text on a solid button
+   bead    a finished task or step     danger  delete, errors
+   cat-*   event categories
+   ────────────────────────────────────────────────────────────── */
+:root {
+  --fg: var(--land-ink);
+  --on-fg: var(--land-bg);
+  --bead: var(--land-goal);
+}
+:root,
+.pane-lit {
+  --danger: 159 18 57;
+  --cat-work: 29 78 216;
+  --cat-personal: 21 128 61;
+  --cat-health: 185 28 28;
+  --cat-social: 126 34 206;
+  --cat-other: 55 65 81;
+}
+.dark,
+.dark .sheet {
+  --danger: 254 205 211;
+  --cat-work: 147 197 253;
+  --cat-personal: 134 239 172;
+  --cat-health: 252 165 165;
+  --cat-social: 216 180 254;
+  --cat-other: 209 213 219;
+}
+
 /* Arial, drawn as wide as Funnel Display, for the moment before the fonts arrive.
    Without it the headline is about 13% wider and runs off the page. */
 @font-face {
@@ -247,11 +164,11 @@
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  /* Keyboard focus is always visible, in the theme's accent. Mouse clicks
+  /* Keyboard focus is always visible, in the text colour of its surface. Mouse clicks
      don't trigger :focus-visible on buttons, so this never shows on click.
      Text fields keep their own focus ring instead. */
   :focus-visible {
-    outline: 2px solid rgb(var(--accent-500));
+    outline: 2px solid rgb(var(--fg));
     outline-offset: 2px;
   }
   input:not([type='checkbox']):focus-visible,
@@ -283,11 +200,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: rgba(99, 102, 241, 0.25);
+    background-color: rgb(var(--fg) / 0.3);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(99, 102, 241, 0.45);
+    background-color: rgb(var(--fg) / 0.55);
   }
 }
 
@@ -603,6 +520,534 @@
   .land-link:hover {
     text-decoration-thickness: 2px;
   }
+
+  /* ── The planner (everything under /app) ── */
+  .app-shell {
+    background-color: rgb(var(--land-bg));
+    color: rgb(var(--fg));
+    accent-color: rgb(var(--land-goal));
+    transition: background-color 0.5s var(--ease-out), color 0.3s ease;
+  }
+  .app-shell ::selection {
+    background-color: rgb(var(--fg));
+    color: rgb(var(--on-fg));
+  }
+  .app-title {
+    font-family: 'Funnel Display', 'Plus Jakarta Sans', 'Headline Stand-in', sans-serif;
+    font-weight: 800;
+    font-size: 2.375rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  @media (min-width: 640px) {
+    .app-title {
+      font-size: 3.25rem;
+    }
+  }
+
+  /* A pane of glass. The lit one is today, or a goal that's full. */
+  .pane {
+    border-radius: 1.25rem;
+    background-color: rgb(var(--land-glow) / 0.42);
+    color: rgb(var(--fg));
+  }
+  .dark .pane {
+    background-color: rgb(var(--land-glow) / 0.1);
+  }
+  .pane-lit,
+  .dark .pane-lit {
+    --fg: var(--land-lit);
+    --on-fg: var(--land-glow);
+    --bead: var(--land-lit);
+    background-color: rgb(var(--land-glow));
+    box-shadow: 0 1.25rem 2.5rem -1.5rem rgb(var(--land-solid) / 0.55);
+  }
+  /* A solid sheet: dialogs, menus, notices. */
+  .sheet {
+    --fg: var(--land-ink);
+    --on-fg: var(--land-bg);
+    --bead: var(--land-goal);
+    background-color: rgb(var(--land-panel));
+    color: rgb(var(--fg));
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding-inline: 1.125rem;
+    border-radius: 999px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.16s var(--ease-out), background-color 0.15s ease, opacity 0.15s ease;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+  }
+  .btn-solid {
+    background-color: rgb(var(--fg));
+    color: rgb(var(--on-fg));
+  }
+  .btn-soft {
+    background-color: rgb(var(--fg) / 0.1);
+  }
+  .btn-danger {
+    background-color: rgb(190 18 60);
+    color: white;
+  }
+  @media (hover: hover) {
+    .btn-solid:not(:disabled):hover {
+      background-color: rgb(var(--fg) / 0.86);
+    }
+    .btn-soft:not(:disabled):hover {
+      background-color: rgb(var(--fg) / 0.18);
+    }
+    .btn-danger:not(:disabled):hover {
+      background-color: rgb(159 18 57);
+    }
+  }
+  /* 44px for a finger, 30px for a mouse, so a row of them stays small. */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.16s var(--ease-out), background-color 0.15s ease;
+  }
+  .icon-btn:disabled {
+    opacity: 0.4;
+  }
+  @media (hover: hover) {
+    .icon-btn:not(:disabled):hover {
+      background-color: rgb(var(--fg) / 0.12);
+    }
+  }
+  .icon-btn-sm {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  @media (pointer: fine) {
+    .icon-btn-sm {
+      width: 1.875rem;
+      height: 1.875rem;
+    }
+  }
+
+  .field {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0.5rem 0.875rem;
+    border: 1.5px solid rgb(var(--fg) / 0.55);
+    border-radius: 0.875rem;
+    background-color: transparent;
+    color: rgb(var(--fg));
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  @media (min-width: 640px) {
+    .field {
+      font-size: 0.9375rem;
+    }
+  }
+  .field::placeholder {
+    color: rgb(var(--fg) / 0.78);
+  }
+  .field:focus,
+  .field:focus-within {
+    outline: none;
+    border-color: rgb(var(--fg));
+    box-shadow: 0 0 0 1.5px rgb(var(--fg));
+  }
+  .field option {
+    background-color: rgb(var(--land-panel));
+    color: rgb(var(--land-ink));
+  }
+  .field-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .check {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1.75px solid rgb(var(--fg) / 0.6);
+    border-radius: 0.375rem;
+    background-color: transparent;
+    cursor: pointer;
+  }
+  .check:checked {
+    border-color: rgb(var(--fg));
+    background-color: rgb(var(--fg));
+  }
+  .check:checked::before {
+    content: '';
+    width: 0.75rem;
+    height: 0.75rem;
+    background-color: rgb(var(--on-fg));
+    clip-path: polygon(12% 48%, 0 60%, 36% 94%, 100% 24%, 88% 12%, 36% 68%);
+  }
+
+  /* Beads: a ring while something is open, solid once it's done. */
+  .bead {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.75px rgb(var(--fg) / 0.6);
+    color: rgb(var(--on-fg));
+  }
+  .bead::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: rgb(var(--bead));
+    opacity: 0;
+    transform: translateY(-60%) scale(0.7);
+    transition: transform 0.28s var(--ease-out), opacity 0.16s ease;
+  }
+  .bead.is-full::before {
+    opacity: 1;
+    transform: none;
+  }
+  .bead > svg {
+    position: relative;
+  }
+
+  .goal-beads {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+  .goal-beads > .bead {
+    aspect-ratio: 1;
+  }
+  .goal-beads:not(:has(> :nth-child(6))) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  /* ── The week: seven panes ──
+     A list on phones, wide rows on tablets, and seven panes side by side once
+     each has about 120px. It goes by the room next to the sidebar, not the window. */
+  .week-room {
+    container-type: inline-size;
+  }
+  .week {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+  .day {
+    position: relative;
+    isolation: isolate;
+    padding: 1rem;
+  }
+  /* A day gets lighter as its tasks get done. Today is already lit. */
+  .day::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: rgb(var(--land-glow) / 0.55);
+    opacity: var(--done, 0);
+    transition: opacity 0.28s ease;
+  }
+  .dark .day::before {
+    background-color: rgb(var(--land-glow) / 0.16);
+  }
+  .day.pane-lit::before {
+    display: none;
+  }
+  .day-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .day-number {
+    font-family: 'Funnel Display', 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 2.25rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .day-name {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .day-tasks {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+  }
+  .task {
+    position: relative;
+    display: grid;
+    grid-template: 'bead title actions' auto '. meta actions' auto / auto minmax(0, 1fr) auto;
+    column-gap: 0.375rem;
+    align-items: start;
+    padding-block: 0.25rem;
+  }
+  .task-bead {
+    grid-area: bead;
+    margin: -0.375rem 0 -0.375rem -0.5rem;
+  }
+  .task > .task-title {
+    grid-area: title;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    font-weight: 600;
+    overflow-wrap: break-word;
+  }
+  .task-meta {
+    grid-area: meta;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .task-actions {
+    grid-area: actions;
+    display: flex;
+    margin: -0.375rem -0.5rem -0.375rem 0;
+  }
+  @container (min-width: 600px) {
+    .day {
+      display: grid;
+      grid-template-columns: 12.5rem minmax(0, 1fr);
+      column-gap: 1rem;
+      padding: 1rem 1.25rem;
+    }
+    .day-tasks {
+      margin-top: 0;
+      align-content: center;
+    }
+    .day-tasks:has(> :nth-child(2)) {
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      column-gap: 1.5rem;
+    }
+  }
+  @container (min-width: 940px) {
+    .week {
+      flex-direction: row;
+      gap: 0.5rem;
+      min-height: max(24rem, calc(100dvh - 21rem));
+    }
+    .day {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 0.875rem 0.75rem;
+    }
+    .day.pane-lit {
+      flex-grow: 1.4;
+    }
+    .day-head {
+      flex-wrap: wrap;
+      gap: 0.25rem 0;
+    }
+    /* The name takes the whole first row, so "Wednesday" fits. */
+    .day-name {
+      flex-basis: 100%;
+    }
+    .day-number {
+      order: 1;
+      flex: 1;
+      font-size: 2.75rem;
+    }
+    .day-add {
+      order: 2;
+    }
+    .day-tasks,
+    .day-tasks:has(> :nth-child(2)) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.625rem;
+      margin-top: 1rem;
+    }
+    .task {
+      grid-template: 'bead meta' auto 'title title' auto 'actions actions' auto / auto minmax(0, 1fr);
+      padding-block: 0;
+    }
+    .task-meta {
+      min-height: 1.5rem;
+    }
+    .task > .task-title {
+      margin-top: 0.125rem;
+      font-size: 0.875rem;
+    }
+    /* With a mouse the task's buttons float above it on hover, so seven
+       columns aren't seven columns of icons. Keyboard focus shows them too. */
+    @media (hover: hover) and (pointer: fine) {
+      .task-actions {
+        grid-area: auto;
+        position: absolute;
+        z-index: 1;
+        top: -0.375rem;
+        right: -0.375rem;
+        margin: 0;
+        border-radius: 999px;
+        box-shadow: 0 6px 18px -6px rgb(var(--land-solid) / 0.6);
+        opacity: 0;
+        transition: opacity 0.12s ease;
+      }
+      .task:hover .task-actions,
+      .task:has(:focus-visible) .task-actions {
+        opacity: 1;
+      }
+    }
+  }
+  @container (min-width: 1300px) {
+    .week {
+      gap: 0.75rem;
+    }
+    .day {
+      padding: 1.125rem;
+    }
+    .day-head {
+      align-items: flex-start;
+    }
+    .day-name {
+      flex-basis: 0;
+    }
+    .day-add {
+      order: 1;
+    }
+    .day-number {
+      order: 2;
+      flex: 1 0 100%;
+      font-size: 3.5rem;
+    }
+    /* Beside the time, so they don't cover the title. */
+    @media (hover: hover) and (pointer: fine) {
+      .task-actions {
+        top: auto;
+        bottom: -0.375rem;
+      }
+    }
+    .task {
+      grid-template: 'bead title' auto '. meta' auto '. actions' auto / auto minmax(0, 1fr);
+    }
+    .task-meta {
+      min-height: 0;
+    }
+    .task > .task-title {
+      margin-top: 0;
+      font-size: 0.9375rem;
+    }
+  }
+
+  /* ── Settings: a pane per theme, in that theme's own colours ── */
+  .theme-pane {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    height: 8.5rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 1.25rem;
+    background-color: rgb(var(--land-bg));
+    color: rgb(var(--land-ink));
+    font-size: 1.0625rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1.5px rgb(var(--land-ink) / 0.3);
+    transition: transform 0.16s var(--ease-out), box-shadow 0.15s ease;
+  }
+  .theme-pane.is-chosen {
+    box-shadow: inset 0 0 0 3px rgb(var(--land-ink));
+  }
+  .theme-pane-sun {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 999px;
+    background-color: rgb(var(--land-sun));
+  }
+
+  /* ── The month: small panes ── */
+  .month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  @media (min-width: 640px) {
+    .month {
+      gap: 0.5rem;
+    }
+  }
+  .month-day {
+    min-height: 4rem;
+    border-radius: 0.875rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .month-day.is-outside {
+    background-color: transparent;
+  }
+  .month-day.is-chosen {
+    box-shadow: inset 0 0 0 2px rgb(var(--fg));
+  }
+  @media (hover: hover) {
+    .month-day:not(.pane-lit):hover {
+      background-color: rgb(var(--land-glow) / 0.7);
+    }
+    .dark .month-day:not(.pane-lit):hover {
+      background-color: rgb(var(--land-glow) / 0.2);
+    }
+  }
+  @media (min-width: 640px) {
+    .month-day {
+      min-height: 6.5rem;
+      border-radius: 1rem;
+    }
+  }
+  /* The month fills a tall window. */
+  @media (min-width: 1024px) {
+    .month-day {
+      min-height: max(6.5rem, calc((100dvh - 15.5rem) / var(--weeks, 5) - 0.5rem));
+    }
+  }
+  /* Event labels, a step away from the cell they're in. */
+  :root:not(.dark) .month-day.pane-lit .sheet {
+    background-color: rgb(var(--fg) / 0.08);
+  }
+  .dark .month-day:not(.pane-lit) .sheet {
+    background-color: rgb(var(--land-glow) / 0.16);
+  }
+  .cat-dot {
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+  }
+  .cat-work { background-color: rgb(var(--cat-work)); }
+  .cat-personal { background-color: rgb(var(--cat-personal)); }
+  .cat-health { background-color: rgb(var(--cat-health)); }
+  .cat-social { background-color: rgb(var(--cat-social)); }
+  .cat-other { background-color: rgb(var(--cat-other)); }
 }
 
 @layer utilities {
@@ -663,6 +1108,9 @@
     transition-property: color, background-color, border-color, opacity, box-shadow !important;
     scroll-behavior: auto !important;
   }
+  .bead::before {
+    transform: none;
+  }
   .sheet-enter,
   .modal-pop,
   .menu-enter {
@@ -712,295 +1160,297 @@
     font-size: 13px;
     line-height: 1.5;
   }
+}
 
-  /* ── Document header ── */
-  .print-content {
-    max-width: 100%;
-  }
+/* ── The report: the same on screen (Export's preview) and on paper ── */
+.print-content {
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+}
 
-  .print-header {
-    border-bottom: 2px solid #4f46e5;
-    padding-bottom: 12px;
-    margin-bottom: 24px;
-    page-break-after: avoid;
-  }
+.print-header {
+  border-bottom: 2px solid #4f46e5;
+  padding-bottom: 12px;
+  margin-bottom: 24px;
+  page-break-after: avoid;
+}
 
-  .print-title {
-    font-size: 24px;
-    font-weight: 800;
-    margin: 0 0 4px 0;
-    color: #111;
-    letter-spacing: -0.5px;
-  }
+.print-title {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 0 0 4px 0;
+  color: #111;
+  letter-spacing: -0.5px;
+}
 
-  .print-subtitle {
-    font-size: 12px;
-    color: #666;
-    margin: 0;
-  }
+.print-subtitle {
+  font-size: 12px;
+  color: #666;
+  margin: 0;
+}
 
-  .print-summary {
-    margin-top: 16px;
-    font-size: 12px;
-    color: #666;
-    border-top: 1px solid #e5e5e5;
-    padding-top: 12px;
-  }
+.print-summary {
+  margin-top: 16px;
+  font-size: 12px;
+  color: #666;
+  border-top: 1px solid #e5e5e5;
+  padding-top: 12px;
+}
 
-  .no-content {
-    color: #999;
-    font-style: italic;
-  }
+.no-content {
+  color: #6b7280;
+  font-style: italic;
+}
 
-  /* ── Planner table ── */
-  .print-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 8px;
-  }
+/* ── Planner table ── */
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
 
-  .print-table th {
-    background-color: #f3f4ff;
-    font-weight: 700;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #4f46e5;
-    padding: 10px 12px;
-    text-align: left;
-    border: 1px solid #e0e0f0;
-    page-break-after: avoid;
-  }
+.print-table th {
+  background-color: #f3f4ff;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #4f46e5;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid #e0e0f0;
+  page-break-after: avoid;
+}
 
-  .print-table td {
-    border: 1px solid #e5e5e5;
-    padding: 10px 12px;
-    text-align: left;
-    vertical-align: top;
-  }
+.print-table td {
+  border: 1px solid #e5e5e5;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
 
-  .print-table tr {
-    page-break-inside: avoid;
-  }
+.print-table tr {
+  page-break-inside: avoid;
+}
 
-  .day-cell {
-    width: 90px;
-    font-weight: 700;
-    background-color: #fafafa;
-    font-size: 12px;
-    white-space: nowrap;
-  }
+.day-cell {
+  width: 90px;
+  font-weight: 700;
+  background-color: #fafafa;
+  font-size: 12px;
+  white-space: nowrap;
+}
 
-  .day-cell div {
-    font-weight: 400;
-    color: #666;
-    font-size: 11px;
-    margin-top: 2px;
-  }
+.day-cell div {
+  font-weight: 400;
+  color: #666;
+  font-size: 11px;
+  margin-top: 2px;
+}
 
-  /* ── Task list ── */
-  .task-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
+/* ── Task list ── */
+.task-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
 
-  .task-list li {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 0;
-    border-bottom: 1px dotted #eee;
-    font-size: 12px;
-  }
+.task-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px dotted #eee;
+  font-size: 12px;
+}
 
-  .task-list li:last-child {
-    border-bottom: none;
-  }
+.task-list li:last-child {
+  border-bottom: none;
+}
 
-  .task-list li.completed .task-title {
-    text-decoration: line-through;
-    color: #aaa;
-  }
+.task-list li.completed .task-title {
+  text-decoration: line-through;
+  color: #6b7280;
+}
 
-  .task-check {
-    flex-shrink: 0;
-    color: #4f46e5;
-    font-size: 11px;
-  }
+.task-check {
+  flex-shrink: 0;
+  color: #4f46e5;
+  font-size: 11px;
+}
 
-  .task-list li.completed .task-check {
-    color: #10b981;
-  }
+.task-list li.completed .task-check {
+  color: #047857;
+}
 
-  .task-time {
-    font-weight: 600;
-    color: #4f46e5;
-    font-size: 11px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
+.task-time {
+  font-weight: 600;
+  color: #4f46e5;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
-  .task-title {
-    flex: 1;
-  }
+.task-title {
+  flex: 1;
+}
 
-  .task-badge {
-    font-size: 10px;
-    color: #7c3aed;
-    background: #f3e8ff;
-    padding: 1px 5px;
-    border-radius: 3px;
-    flex-shrink: 0;
-  }
+.task-badge {
+  font-size: 10px;
+  color: #7c3aed;
+  background: #f3e8ff;
+  padding: 1px 5px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
 
-  /* ── Goals ── */
-  .goals-list {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
+/* ── Goals ── */
+.goals-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 
-  .goal-item {
-    page-break-inside: avoid;
-    padding: 14px 16px;
-    border: 1px solid #c7c9ee;
-    border-radius: 6px;
-  }
+.goal-item {
+  page-break-inside: avoid;
+  padding: 14px 16px;
+  border: 1px solid #c7c9ee;
+  border-radius: 6px;
+}
 
-  .goal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-    page-break-after: avoid;
-  }
+.goal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  page-break-after: avoid;
+}
 
-  .goal-header h3 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 700;
-  }
+.goal-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
 
-  .goal-status {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    background-color: #f0f0f0;
-    border-radius: 20px;
-    color: #555;
-    white-space: nowrap;
-  }
+.goal-status {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  background-color: #f0f0f0;
+  border-radius: 20px;
+  color: #555;
+  white-space: nowrap;
+}
 
-  .goal-status.status-complete {
-    background-color: #d1fae5;
-    color: #065f46;
-  }
+.goal-status.status-complete {
+  background-color: #d1fae5;
+  color: #065f46;
+}
 
-  .goal-description {
-    margin: 0 0 10px 0;
-    font-size: 12px;
-    color: #666;
-  }
+.goal-description {
+  margin: 0 0 10px 0;
+  font-size: 12px;
+  color: #666;
+}
 
-  .progress-section {
-    page-break-inside: avoid;
-  }
+.progress-section {
+  page-break-inside: avoid;
+}
 
-  .progress-info {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    margin-bottom: 5px;
-    color: #555;
-  }
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 5px;
+  color: #555;
+}
 
-  .progress-percent {
-    font-weight: 700;
-    color: #4f46e5;
-  }
+.progress-percent {
+  font-weight: 700;
+  color: #4f46e5;
+}
 
-  .progress-bar-container {
-    width: 100%;
-    height: 8px;
-    background-color: #e5e5e5;
-    border-radius: 4px;
-    overflow: hidden;
-  }
+.progress-bar-container {
+  width: 100%;
+  height: 8px;
+  background-color: #e5e5e5;
+  border-radius: 4px;
+  overflow: hidden;
+}
 
-  .progress-bar {
-    height: 100%;
-    background-color: #4f46e5;
-    border-radius: 4px;
-  }
+.progress-bar {
+  height: 100%;
+  background-color: #4f46e5;
+  border-radius: 4px;
+}
 
-  /* ── Calendar events ── */
-  .events-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
+/* ── Calendar events ── */
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
 
-  .event-item {
-    page-break-inside: avoid;
-    display: flex;
-    gap: 16px;
-    padding: 11px 0;
-    border-bottom: 1px solid #eee;
-    align-items: flex-start;
-  }
+.event-item {
+  page-break-inside: avoid;
+  display: flex;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid #eee;
+  align-items: flex-start;
+}
 
-  .event-item:last-child {
-    border-bottom: none;
-  }
+.event-item:last-child {
+  border-bottom: none;
+}
 
-  .event-date {
-    min-width: 100px;
-    page-break-after: avoid;
-    flex-shrink: 0;
-  }
+.event-date {
+  min-width: 100px;
+  page-break-after: avoid;
+  flex-shrink: 0;
+}
 
-  .event-date strong {
-    display: block;
-    font-size: 12px;
-    font-weight: 700;
-  }
+.event-date strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
 
-  .event-time {
-    display: block;
-    font-size: 11px;
-    color: #4f46e5;
-    font-weight: 600;
-    margin-top: 2px;
-  }
+.event-time {
+  display: block;
+  font-size: 11px;
+  color: #4f46e5;
+  font-weight: 600;
+  margin-top: 2px;
+}
 
-  .event-details {
-    flex: 1;
-    min-width: 0;
-  }
+.event-details {
+  flex: 1;
+  min-width: 0;
+}
 
-  .event-details h4 {
-    margin: 0 0 3px 0;
-    font-size: 13px;
-    font-weight: 700;
-  }
+.event-details h4 {
+  margin: 0 0 3px 0;
+  font-size: 13px;
+  font-weight: 700;
+}
 
-  .event-category {
-    display: inline-block;
-    font-size: 10px;
-    font-weight: 600;
-    padding: 1px 6px;
-    background-color: #f0f0f0;
-    border-radius: 3px;
-    margin-bottom: 3px;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-    color: #555;
-  }
+.event-category {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  background-color: #f0f0f0;
+  border-radius: 3px;
+  margin-bottom: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: #555;
+}
 
-  .event-details p {
-    margin: 3px 0 0 0;
-    font-size: 12px;
-    color: #666;
-  }
+.event-details p {
+  margin: 3px 0 0 0;
+  font-size: 12px;
+  color: #666;
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, LogOut, Palette, Check, Clock, Maximize2, Minimize2, User, Wifi, UserX, MonitorSmartphone, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useCompactMode } from '../hooks/useCompactMode';
@@ -11,6 +11,32 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { useBackdropClose } from '../hooks/useBackdropClose';
 import DeleteAccountDialog from '../components/DeleteAccountDialog';
+
+/** Heading on the left, settings on the right; stacked on small screens. */
+const SettingsSection: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="grid lg:grid-cols-[13rem_minmax(0,1fr)] gap-x-8 gap-y-4">
+    <h2 className="font-display text-2xl leading-tight font-extrabold tracking-tight">{title}</h2>
+    <div className="space-y-6">{children}</div>
+  </section>
+);
+
+interface SettingsRowProps {
+  label: string;
+  hint: string;
+  hintId?: string;
+  /** The button. */
+  children: React.ReactNode;
+}
+
+const SettingsRow: React.FC<SettingsRowProps> = ({ label, hint, hintId, children }) => (
+  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <div className="flex-1 min-w-[15rem] max-w-prose">
+      <p className="text-base font-bold">{label}</p>
+      <p id={hintId} className="text-[0.9375rem] text-fg/80 leading-snug">{hint}</p>
+    </div>
+    {children}
+  </div>
+);
 
 const SettingsPage: React.FC = () => {
   usePageMeta(
@@ -55,187 +81,95 @@ const SettingsPage: React.FC = () => {
 
   return (
     <>
-      <div className="max-w-2xl space-y-6">
-        <div>
-          <h1 className="text-xl xs:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Settings</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage your account and preferences.</p>
-        </div>
+      <h1 className="app-title mb-8 lg:mb-12">Settings</h1>
 
-        {/* Account */}
-        <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
-            <User className="h-4 w-4 text-indigo-500" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Account</h2>
-          </div>
-          <div className="px-6 py-5 space-y-4">
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Email</p>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">{user?.email}</p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Name</p>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">{user?.name}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Sync Status */}
-        <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
-            <Wifi className="h-4 w-4 text-indigo-500" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Sync</h2>
-          </div>
-          <div className="px-6 py-5">
-            <div className="flex items-center gap-3">
-              {lastSync ? (
-                <>
-                  <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center flex-shrink-0">
-                    <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">Last saved</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatDistanceToNow(new Date(lastSync), { addSuffix: true })}
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0">
-                    <Clock className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">Nothing saved yet</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Your changes save as you make them.</p>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Appearance */}
-        <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Appearance</h2>
-          </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {/* Theme */}
-            <div className="px-6 py-4">
-              <div className="flex items-center gap-3 mb-3">
-                <Palette className="h-4 w-4 text-indigo-500" />
-                <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-white">Theme</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Pick a colour theme</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-5 gap-2.5">
-                {themes.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setTheme(t.id)}
-                    aria-pressed={theme === t.id}
-                    className={`flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors cursor-pointer ${
-                      theme === t.id
-                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700'
-                    }`}
-                  >
-                    <span
-                      className={`w-full h-10 rounded-lg border ${t.dark ? 'border-slate-700' : 'border-slate-200'}`}
-                      style={{
-                        background: `linear-gradient(135deg, ${t.base} 0 55%, ${t.swatch} 55% 100%)`,
-                      }}
-                    />
-                    <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-                      {theme === t.id && <Check className="h-3 w-3 text-indigo-500" />}
-                      {t.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Compact */}
-            <div className="px-6 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {isCompact ? (
-                  <Maximize2 className="h-4 w-4 text-indigo-500" />
-                ) : (
-                  <Minimize2 className="h-4 w-4 text-slate-500" />
-                )}
-                <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-white">Compact mode</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">A narrower sidebar and tighter spacing</p>
-                </div>
-              </div>
+      <div className="max-w-5xl space-y-12 lg:space-y-16">
+        <SettingsSection title="Theme">
+          <div className="grid grid-cols-6 sm:grid-cols-5 gap-2.5" role="group" aria-label="Colour theme">
+            {themes.map((t) => (
               <button
-                onClick={toggleCompact}
-                className="px-4 min-h-[44px] text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
+                key={t.id}
+                onClick={() => setTheme(t.id)}
+                aria-pressed={theme === t.id}
+                // data-theme gives each button its own theme's colours
+                data-theme={t.id}
+                className={`theme-pane col-span-2 [&:nth-child(n+4)]:col-span-3 sm:!col-span-1 ${theme === t.id ? 'is-chosen' : ''}`}
               >
-                {isCompact ? 'Turn off' : 'Turn on'}
+                <span className="theme-pane-sun" aria-hidden="true" />
+                <span className="relative flex items-center gap-1.5">
+                  {t.label}
+                  {theme === t.id && <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />}
+                </span>
               </button>
-            </div>
+            ))}
           </div>
-        </section>
+        </SettingsSection>
 
-        {/* Danger Zone */}
-        <section className="bg-white dark:bg-slate-900 rounded-2xl border border-rose-200 dark:border-rose-900/50 shadow-card overflow-hidden">
-          <div className="px-6 py-4 border-b border-rose-100 dark:border-rose-900/40">
-            <h2 className="text-sm font-semibold text-rose-600 dark:text-rose-400">Danger zone</h2>
-          </div>
-          <div className="px-6 py-5 space-y-3">
-            <button
-              onClick={() => setShowResetModal(true)}
-              className="w-full flex items-center gap-3 px-4 py-3 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors border border-rose-200 dark:border-rose-900/50 cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-              <span className="text-sm font-medium">Clear offline copy</span>
+        <SettingsSection title="Layout">
+          <SettingsRow label="Compact mode" hint="A narrower sidebar and tighter spacing">
+            <button onClick={toggleCompact} className="btn btn-soft" aria-label={`${isCompact ? 'Turn off' : 'Turn on'} compact mode`}>
+              {isCompact ? 'Turn off' : 'Turn on'}
             </button>
-            <button
-              onClick={logout}
-              className="w-full flex items-center gap-3 px-4 py-3 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors border border-rose-200 dark:border-rose-900/50 cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="text-sm font-medium">Sign out</span>
-            </button>
+          </SettingsRow>
+        </SettingsSection>
+
+        <SettingsSection title="Account">
+          <dl className="grid sm:grid-cols-3 gap-x-6 gap-y-4">
+            {[
+              { label: 'Name', value: user?.name },
+              { label: 'Email', value: user?.email },
+              {
+                label: lastSync ? 'Last saved' : 'Nothing saved yet',
+                value: lastSync
+                  ? formatDistanceToNow(new Date(lastSync), { addSuffix: true })
+                  : 'Your changes save as you make them.',
+              },
+            ].map(({ label, value }) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-sm text-fg/80">{label}</dt>
+                <dd className="text-base font-bold break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </SettingsSection>
+
+        <SettingsSection title="Signing out">
+          <SettingsRow label="This browser" hint="Your other devices stay signed in.">
+            <button onClick={logout} className="btn btn-soft">Sign out</button>
+          </SettingsRow>
+          <SettingsRow
+            label="Every device"
+            hintId="sign-out-everywhere-hint"
+            hint="Use this if you lost a device or left yourself signed in somewhere. Your other devices can take up to an hour to sign out."
+          >
             <button
               onClick={handleSignOutEverywhere}
               disabled={signingOut}
               aria-describedby="sign-out-everywhere-hint"
-              className="w-full flex items-center gap-3 px-4 py-3 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-60 rounded-xl transition-colors border border-rose-200 dark:border-rose-900/50 cursor-pointer"
+              className="btn btn-soft"
             >
-              {signingOut ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span className="text-sm font-medium">Sign out on all devices</span>
+              {signingOut && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              Sign out on all devices
             </button>
-            {signOutError && (
-              <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{signOutError}</p>
-            )}
-            <p id="sign-out-everywhere-hint" className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Use this if you lost a device or left yourself signed in somewhere. Your other devices can take up to an hour to sign out.
-            </p>
-            <button
-              onClick={() => setShowDeleteAccount(true)}
-              className="w-full flex items-center gap-3 px-4 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition-colors cursor-pointer"
-            >
-              <UserX className="h-4 w-4" />
-              <span className="text-sm font-semibold">Delete account</span>
-            </button>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Deletes your account and all your tasks, goals and events for good.
-            </p>
-          </div>
-        </section>
+          </SettingsRow>
+          {signOutError && (
+            <p role="alert" className="text-[0.9375rem] font-semibold text-danger">{signOutError}</p>
+          )}
+        </SettingsSection>
 
-        {/* Legal */}
-        <div className="flex items-center gap-4 px-1 text-xs text-slate-500 dark:text-slate-400">
-          <Link to="/terms" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Terms of Use</Link>
-          <Link to="/privacy" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Privacy Policy</Link>
-        </div>
+        <SettingsSection title="Your data">
+          <SettingsRow label="Offline copy" hint="The copy of your tasks, goals and events kept in this browser.">
+            <button onClick={() => setShowResetModal(true)} className="btn btn-soft">Clear offline copy</button>
+          </SettingsRow>
+          <SettingsRow label="Your account" hint="Deletes your account and all your tasks, goals and events for good.">
+            <button onClick={() => setShowDeleteAccount(true)} className="btn btn-danger">Delete account</button>
+          </SettingsRow>
+        </SettingsSection>
+
+        <p className="flex flex-wrap gap-x-6 text-[0.9375rem]">
+          <Link to="/terms" className="land-link min-h-[44px] inline-flex items-center">Terms of Use</Link>
+          <Link to="/privacy" className="land-link min-h-[44px] inline-flex items-center">Privacy Policy</Link>
+        </p>
       </div>
 
       {showDeleteAccount && <DeleteAccountDialog onClose={() => setShowDeleteAccount(false)} />}
@@ -243,7 +177,7 @@ const SettingsPage: React.FC = () => {
       {/* Reset Confirmation Modal */}
       {showResetModal && (
         <div
-          className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+          className="backdrop-enter fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
           role="presentation"
           {...resetBackdrop}
         >
@@ -252,27 +186,24 @@ const SettingsPage: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-modal-title"
-            className="modal-pop bg-white dark:bg-slate-900 rounded-2xl p-6 w-full max-w-sm border border-slate-200 dark:border-slate-800 shadow-2xl shadow-black/20"
+            className="modal-pop sheet rounded-[1.75rem] p-6 w-full max-w-sm shadow-2xl"
           >
-            <div className="w-12 h-12 bg-rose-100 dark:bg-rose-950/50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <Trash2 className="h-5 w-5 text-rose-600 dark:text-rose-400" />
-            </div>
-            <h3 id="reset-modal-title" className="text-base font-bold text-center text-slate-900 dark:text-white mb-2">
+            <h3 id="reset-modal-title" className="font-display text-2xl leading-tight font-extrabold tracking-tight mb-2">
               Clear the offline copy?
             </h3>
-            <p className="text-sm text-center text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+            <p className="text-[0.9375rem] leading-relaxed mb-6">
               This removes the copy of your tasks, goals and events kept in this browser. Everything in your account stays as it is.
             </p>
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <button
                 onClick={() => setShowResetModal(false)}
-                className="flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                className="btn btn-soft flex-1"
               >
                 Cancel
               </button>
               <button
                 onClick={handleResetData}
-                className="flex-1 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                className="btn btn-danger flex-1"
               >
                 Clear
               </button>

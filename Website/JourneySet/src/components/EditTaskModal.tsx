@@ -51,40 +51,36 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, days, onSave, onClo
     }
   };
 
-  const inputClass =
-    'w-full px-3.5 py-2.5 text-base sm:text-sm border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 transition-colors';
-
   return (
-    <div className="!mt-0 backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe" role="presentation">
+    <div className="!mt-0 backdrop-enter fixed inset-0 bg-black/50 flex items-end xs:items-center justify-center xs:p-4 z-50 pb-safe" role="presentation">
       <div
         ref={modalRef}
-        className="bg-white dark:bg-slate-900 rounded-t-2xl xs:rounded-2xl w-full xs:max-w-sm border border-slate-200 dark:border-slate-800 shadow-2xl shadow-black/20 sheet-enter max-h-[92dvh] overflow-y-auto"
+        className="sheet rounded-t-[1.75rem] xs:rounded-[1.75rem] w-full xs:max-w-sm shadow-2xl sheet-enter max-h-[92dvh] overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-task-title"
       >
         {/* Mobile handle */}
         <div className="flex justify-center pt-3 pb-1 xs:hidden">
-          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600" />
+          <div className="w-10 h-1 rounded-full bg-fg/30" />
         </div>
-        <div className="hidden xs:block h-1 w-full bg-gradient-to-r from-indigo-500 to-violet-600 rounded-t-2xl" />
 
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white" id="edit-task-title">
+        <div className="flex items-center justify-between px-5 xs:px-6 pt-3 xs:pt-5">
+          <h3 className="font-display text-2xl font-extrabold tracking-tight" id="edit-task-title">
             Edit task
           </h3>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+            className="icon-btn -mr-2"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-5 py-5 space-y-4">
+        <form onSubmit={handleSubmit} className="px-5 xs:px-6 pt-3 pb-6 space-y-4">
           <div>
-            <label htmlFor="task-title" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="task-title" className="field-label">
               Title
             </label>
             <input
@@ -92,20 +88,20 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, days, onSave, onClo
               type="text"
               value={formData.title}
               onChange={e => handleChange('title', e.target.value)}
-              className={inputClass}
+              className="field"
               required
             />
           </div>
 
           <div>
-            <label htmlFor="task-day" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="task-day" className="field-label">
               Day
             </label>
             <select
               id="task-day"
               value={formData.dayKey}
               onChange={e => handleChange('dayKey', e.target.value)}
-              className={inputClass}
+              className="field"
             >
               {days.map(day => (
                 <option key={day} value={day}>{day}</option>
@@ -114,60 +110,60 @@ const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, days, onSave, onClo
           </div>
 
           <div>
-            <label htmlFor="task-time" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
-              Time <span className="font-normal text-slate-500 dark:text-slate-400 normal-case">(optional)</span>
+            <label htmlFor="task-time" className="field-label">
+              Time <span className="font-medium text-fg/80">(optional)</span>
             </label>
             <input
               id="task-time"
               type="time"
               value={formData.time}
               onChange={e => handleChange('time', e.target.value)}
-              className={inputClass}
+              className="field"
             />
           </div>
 
           <div>
-            <label htmlFor="task-recurring" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="task-recurring" className="field-label">
               Repeat
             </label>
             <select
               id="task-recurring"
               value={formData.recurring}
               onChange={e => handleChange('recurring', e.target.value)}
-              className={inputClass}
+              className="field"
             >
               <option value="none">No repeat</option>
               <option value="weekly">Weekly</option>
             </select>
           </div>
 
-          <label className="flex items-center gap-3 cursor-pointer py-1">
+          <label className="flex items-center gap-3 cursor-pointer min-h-[44px] text-[0.9375rem] font-semibold">
             <input
               type="checkbox"
               id="completed"
               checked={formData.completed}
               onChange={e => handleChange('completed', e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="check"
             />
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Mark as completed</span>
+            Mark as completed
           </label>
 
           {error && (
-            <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
+            <p role="alert" className="text-sm font-semibold text-danger">{error}</p>
           )}
 
-          <div className="flex gap-3 pt-2">
+          <div className="flex gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              className="btn btn-soft flex-1"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 inline-flex items-center justify-center gap-2 disabled:opacity-60 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-on-accent rounded-xl text-sm font-semibold transition duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 cursor-pointer shadow-sm shadow-indigo-500/20"
+              className="btn btn-solid flex-1"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Save changes

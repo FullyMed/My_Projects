@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { useBackdropClose } from '../hooks/useBackdropClose';
@@ -43,7 +43,7 @@ const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ onClose }) =>
 
   return (
     <div
-      className="backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+      className="backdrop-enter fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
       role="presentation"
       {...backdrop}
     >
@@ -53,21 +53,18 @@ const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ onClose }) =>
         aria-modal="true"
         aria-labelledby="delete-account-title"
         aria-describedby="delete-account-desc"
-        className="modal-pop bg-white dark:bg-slate-900 rounded-2xl p-6 w-full max-w-sm border border-slate-200 dark:border-slate-800 shadow-2xl shadow-black/20"
+        className="modal-pop sheet rounded-[1.75rem] p-6 w-full max-w-sm shadow-2xl"
       >
-        <div className="w-12 h-12 bg-rose-100 dark:bg-rose-950/50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <AlertTriangle className="h-5 w-5 text-rose-600 dark:text-rose-400" />
-        </div>
-        <h3 id="delete-account-title" className="text-base font-bold text-center text-slate-900 dark:text-white mb-2">
+        <h3 id="delete-account-title" className="font-display text-2xl leading-tight font-extrabold tracking-tight mb-2">
           Delete your account?
         </h3>
-        <p id="delete-account-desc" className="text-sm text-center text-slate-500 dark:text-slate-400 mb-5 leading-relaxed">
-          This deletes your account and <strong className="text-slate-700 dark:text-slate-300">all</strong> your tasks,
+        <p id="delete-account-desc" className="text-[0.9375rem] leading-relaxed mb-5">
+          This deletes your account and <strong>all</strong> your tasks,
           goals and events for good. You can't undo it, so print or save anything you want to keep first.
         </p>
 
-        <label htmlFor="delete-confirm-email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-          Type <span className="font-mono break-all">{email}</span> to confirm
+        <label htmlFor="delete-confirm-email" className="field-label">
+          Type <span className="font-bold break-all">{email}</span> to confirm
         </label>
         <input
           id="delete-confirm-email"
@@ -78,25 +75,25 @@ const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ onClose }) =>
           autoComplete="off"
           data-autofocus
           disabled={deleting}
-          className="w-full px-3.5 py-2.5 mb-4 text-base sm:text-sm border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 transition-colors min-h-[44px]"
+          className="field mb-4"
         />
 
         {error && (
-          <p role="alert" className="mb-4 text-sm text-rose-600 dark:text-rose-400">{error}</p>
+          <p role="alert" className="mb-4 text-sm font-semibold text-danger">{error}</p>
         )}
 
-        <div className="flex gap-3">
+        <div className="flex gap-2">
           <button
             onClick={onClose}
             disabled={deleting}
-            className="flex-1 px-4 min-h-[44px] bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
+            className="btn btn-soft flex-1"
           >
             Cancel
           </button>
           <button
             onClick={handleDelete}
             disabled={!matches || deleting}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+            className="btn btn-danger flex-1"
           >
             {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
             Delete account

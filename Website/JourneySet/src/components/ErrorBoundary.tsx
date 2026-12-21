@@ -30,14 +30,14 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, { failed: boolea
     if (isReloading()) return <LoadingScreen />;
 
     return (
-      <div role="alert" className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 py-16">
-        <h1 className="text-xl xs:text-2xl font-bold text-slate-900 dark:text-white mb-2">We couldn't open this page</h1>
-        <p className="text-balance text-sm text-slate-600 dark:text-slate-400 max-w-md mb-6">
+      <div role="alert" className="bg-land-bg text-land-ink min-h-[70vh] flex flex-col items-center justify-center text-center px-4 py-16">
+        <h1 className="font-display text-2xl xs:text-3xl font-extrabold tracking-tight mb-2">We couldn't open this page</h1>
+        <p className="text-balance text-base max-w-md mb-6">
           Everything you've saved is safe. Check your connection, then reload the page.
         </p>
         <button
           onClick={() => window.location.reload()}
-          className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-on-accent rounded-xl font-semibold text-sm transition duration-200 cursor-pointer"
+          className="btn btn-solid px-6"
         >
           <RotateCw className="h-4 w-4" aria-hidden="true" />
           Reload the page
