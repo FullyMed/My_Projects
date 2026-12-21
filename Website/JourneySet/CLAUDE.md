@@ -33,6 +33,14 @@ VITE_SUPABASE_ANON_KEY=...
 
 **Paused again in December 2026, despite the ping.** The daily runs succeeded up to 2026-12-04, then every run from 2026-12-05 to 2026-12-10 failed with `HTTP 000` (the step took about 30s each time: three instant failures 10s apart, which is a hostname that doesn't resolve). The project logs are empty until 2026-12-11 01:00 UTC, and then every service boots at once: Supabase's management API restored the project at 01:16 UTC (a dashboard or MCP restore from before the 2026-12-11 check; Postgres start time `2026-12-11 01:15:26+00`). So the project was paused for about six days while the ping was running daily. Why is not known: the pings were answering 200 until 12-04, so the 7-day idle rule alone doesn't explain it. Supabase emails the owner when it pauses a project, so that email should give the reason. Also note GitHub runs this cron hours late (03:17 UTC scheduled, 12:00 to 18:22 UTC actual in December). If the next runs are green the ping still works; if the project pauses again with green runs, the ping isn't counted as activity any more and needs a different approach.
 
+**Public site redesign (2026-12-21)**: finished, **not committed yet**. The owner asked for a futuristic landing page, picked "seven panes" combined with "fill the glass", and approved the hero before the rest was built. No migration, no new env var, no CSP change. It adds one dependency (`three`).
+- **Landing page**: hero, weekly planner, goals, calendar, theme picker, good to know, last call to action and footer. One 3D scene runs behind all of it (see "Landing page and the 3D week" under Architecture).
+- **Restyled to match**: the sign-in window, Terms, Privacy, the public 404, the reset-password page, the cookie banner, the loading screen on public pages, and the link-preview image. Their words and behaviour didn't change.
+- **The signed-in app stays as it was**, its own 404 included. The one difference there: printed goal cards lost the coloured bar down their side.
+- Bugs found and fixed on the way: the headline grew about 110px while its letters shuffled; Chrome sometimes drew the panes' words with a piece of a letter missing; words on a turned pane ran off its lit panel.
+
+Checked in Chrome: 20 page checks (contrast in all five themes on every public page and the sign-in window, keyboard, the examples, reduced motion, no WebGL, six window sizes from 320 to 1920px), the hero checks, the analytics and cookie checks, the production build under the real CSP, and the sign-out, weekly task, event and stale-file checks. tsc, lint, the build and `npm audit` (0) pass. The full scene ran at 102 to 145 fps on the owner's laptop. **Not tried on a real phone yet.**
+
 **Analytics and search tools (2026-12-18)**: Google Analytics with a cookie banner, plus the Google Search Console and Bing Webmaster tags. Committed, pushed and live (`1bd7b75`). Checked on the live site on 2026-12-19: Search Console and Bing both verified it, the sitemap is submitted in both (Google found its 3 pages, Bing was still processing), and a test visit showed up under Realtime in Google Analytics while opening the planner sent nothing to Google (see "Analytics and cookies" under Architecture).
 
 **Improvements (2026-12-18)**: four things the owner asked for. Committed, pushed and live (`4b1e70c`). Migration `20261218090000_add_carry_weekly_tasks.sql` **was applied to the live project the same day** with the owner's OK, so pushing is safe. (Without the migration the planner still loads, but shows "We couldn't copy your weekly tasks into this week" and copies nothing.)
@@ -77,7 +85,8 @@ Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fully
 | Routing | react-router-dom v7 |
 | Backend / auth | Supabase (`@supabase/supabase-js`) |
 | Date utilities | date-fns |
-| Font | Plus Jakarta Sans (loaded from Google Fonts in `index.html`) |
+| 3D (landing page only) | Three.js 0.187, lazy-loaded; keep `three` and `@types/three` on the same version |
+| Font | Plus Jakarta Sans; Funnel Display 800 for big headlines on public pages only (`font-display`). Both load from Google Fonts in `index.html` |
 
 ## Routing
 
@@ -133,7 +142,7 @@ Each API file (`plannerApi`, `goalsApi`, `eventsApi`) follows the same pattern:
 
 ### Loading states
 
-- **`LoadingScreen`** (`src/components/LoadingScreen.tsx`): the single full-viewport loading UI (logo + `Loader2` spinner) shown while auth is resolving. Used by both `App.tsx` (top-level `isLoading` from `useAuth`) and `ProtectedRoute`. Don't reintroduce a bespoke spinner in either place. Route any new "waiting on auth" case through this component so the loading UI stays visually consistent and on-theme.
+- **`LoadingScreen`** (`src/components/LoadingScreen.tsx`; it uses the public page's colours outside `/app`): the single full-viewport loading UI (logo + `Loader2` spinner) shown while auth is resolving. Used by both `App.tsx` (top-level `isLoading` from `useAuth`) and `ProtectedRoute`. Don't reintroduce a bespoke spinner in either place. Route any new "waiting on auth" case through this component so the loading UI stays visually consistent and on-theme.
 - **Per-feature data fetches**: `WeeklyPlanner`, `GoalTracker`, and `EventCalendar` each track their own `[tasks|goals|events]Loading` boolean around their initial Supabase fetch (and, for `WeeklyPlanner`, each week change) and render a centered `Loader2` block (`h-8 w-8 text-indigo-500 animate-spin` + a muted caption) in place of the grid while `true`. This matters because these lists start empty: without a loading flag, the "no data yet" empty state flashes before the real data arrives. `PrintView` already had this pattern (`isLoading` + `Loader2`); the other three follow the same convention. When adding a new data-fetching feature component, follow this pattern rather than leaving the empty state to double as a loading state.
 - **`AuthModal`** shows a `Loader2` spin icon next to "Please wait…" on its submit button while `loading` is true, matching the same icon+text convention. The event modal, `EditTaskModal` and the add buttons follow the same icon convention while saving.
 
@@ -160,11 +169,11 @@ Each page has one **Export** menu (`ExportButton`): "Print or save as PDF" opens
 
 ### Link previews / Open Graph (`index.html`, `public/og-image.png`)
 
-`index.html` has static `og:*` and `twitter:*` tags with **absolute** `https://journeyset.vercel.app/...` URLs. They're the same for every route: link-preview crawlers don't run JS, so `usePageMeta` can't change them. `og-image.png` (1200×630: logo badge, wordmark, the hero tagline, a feature line, the URL) is drawn from an inline SVG in `scripts/generate-icons.mjs` (`npm run icons -- og`). Its text uses system sans-serif fonts because librsvg can't load Google Fonts, so check it visually after regenerating. If the production domain changes, update the URLs in `index.html` and the URL text in the script.
+`index.html` has static `og:*` and `twitter:*` tags with **absolute** `https://journeyset.vercel.app/...` URLs. They're the same for every route: link-preview crawlers don't run JS, so `usePageMeta` can't change them. `og-image.png` (1200×630: the landing page's hero in Gold, as a flat drawing) is drawn from an inline SVG in `scripts/generate-icons.mjs` (`npm run icons -- og`). Its text uses system sans-serif fonts because librsvg can't load Google Fonts, so check it visually after regenerating. If the production domain changes, update the URLs in `index.html` and the URL text in the script.
 
 ### Legal pages (`src/pages/TermsPage.tsx`, `src/pages/PrivacyPage.tsx`)
 
-Both are thin content components wrapped in `LegalPageLayout` (`src/components/LegalPageLayout.tsx`), which owns the shared nav/footer chrome and the prose styling (descendant-selector classes for `h2`/`p`/`ul`/`a`/`strong`/`code`; write page content as plain semantic HTML inside a `<section>` per clause, don't add per-element classes). `LegalPageLayout` reads `useAuth()` itself to point its back link at `/app/planner` or `/`, same pattern as `NotFoundPage`. Routed at `/terms` and `/privacy`: public, top-level routes outside `/app/*`, so they render for both signed-in and signed-out users. Linked from the `LandingPage` footer, the register form in `AuthModal` (consent line, register mode only), `SettingsPage` (small legal-links row), and cross-linked in `LegalPageLayout`'s own footer. When editing the copy, keep the "Last updated" date in sync with actual content changes.
+Both are thin content components wrapped in `LegalPageLayout` (`src/components/LegalPageLayout.tsx`), which owns the shared nav (`PublicNav`, also used by the 404 and reset-password pages), the footer and the prose styling (descendant-selector classes for `h2`/`p`/`ul`/`a`/`strong`/`code`; write page content as plain semantic HTML inside a `<section>` per clause, don't add per-element classes). `LegalPageLayout` reads `useAuth()` itself to point its back link at `/app/planner` or `/`, same pattern as `NotFoundPage`. Routed at `/terms` and `/privacy`: public, top-level routes outside `/app/*`, so they render for both signed-in and signed-out users. Linked from the `LandingPage` footer, the register form in `AuthModal` (consent line, register mode only), `SettingsPage` (small legal-links row), and cross-linked in `LegalPageLayout`'s own footer. When editing the copy, keep the "Last updated" date in sync with actual content changes.
 
 ### Per-page meta (`src/hooks/usePageMeta.ts`)
 
@@ -188,6 +197,20 @@ Google Analytics 4 property "JourneySet" (`570878061`, measurement ID `G-9WHNTP4
 To test it, serve `dist` under the live address in Playwright (`context.route('https://journeyset.vercel.app/**')` with the headers from `vercel.json`), let the real `gtag/js` load, and answer `*.google-analytics.com` yourself so no test visits are counted.
 
 The `google-site-verification` and `msvalidate.01` tags in `index.html` prove ownership to Search Console and Bing. Removing them loses access to the reports.
+
+### Landing page and the 3D week (`src/components/landing/`, `src/three/`)
+
+- **One scene for the whole page.** `WeekScene` (`weekScene.ts`, helpers in `weekParts.ts`) is plain Three.js with no React. Its canvas is fixed behind the page (`.land-canvas`). Don't add a second canvas.
+- **Chapters**: `week, day, goals, month, themes, end` (`CHAPTERS`), one per `<section data-chapter>` and in the same order. Each has a pose: where the panes stand and where the camera is. `WeekCanvas` turns the scroll position into `setView`, which blends two poses. A new 3D section needs both a `data-chapter` section and a pose in `buildPoses`.
+- **Layout lives in CSS.** Every chapter keeps an empty `data-stage` box and the scene fits its picture into it. `.land-pin` holds a section still while you scroll, but only in windows at least 700px tall. `GoodToKnow` has a solid background and `data-cover`, which pauses the scene while it covers the window.
+- **The examples are shared**: `LandingPage` holds the goals, weekly toggles and event times, and passes them to both the sections and the scene. They're made up (`exampleGoals.ts`), and so are the beads in the other panes and the dots in the month, so keep the word "example" next to them. The month uses today's real date.
+- **Colours** are the `--land-*` variables in `index.css`, one set per theme, with matching `land-*` Tailwind classes. The scene reads the same variables; `--land-sky` places the disc (a moon in Dark). Tone mapping is off so the canvas matches the page exactly. On public pages use `land-*`, not `indigo-*`. `ThemeContext` also gives the browser's own bar the page colour.
+- **Speed**: Three.js is its own chunk (about 144 kB gzip), loaded after the text and buttons. Touch devices, 4 GB / 4 cores or less, and data saver start with the `lite` scene; `watchSpeed` steps a slow device down further (pixel ratio, then no real glass).
+- **Fallbacks**: reduced motion draws still frames; no WebGL shows `FlatWeek`, `FlatPanes` or `FlatMonth` in the same boxes.
+- **CSP**: everything in the scene is drawn in code. No model, texture or HDR files, so nothing needs adding to the CSP.
+- **Words on the glass** are small canvas pictures. Keep `willReadFrequently: true` (`drawOnCpu`): without it Chrome sometimes left out a piece of a letter.
+- **`ScrambleText`** keeps the real headline underneath in one piece and lays the shuffled letters over it. Don't wrap the headline's own letters: that drops the kerning and the line runs off the page. `Headline Stand-in` in `index.css` is Arial at Funnel Display's width, for the moment before the fonts arrive. `Magnetic` moves a wrapper, for mice only.
+- In the dev server `window.week.detail` shows which version is running. Headless Chrome needs `--use-angle=d3d11 --enable-gpu` to test the full one.
 
 ### Storage (`src/utils/storage.ts`)
 
@@ -234,6 +257,7 @@ The UI uses an **indigo/violet Enterprise SaaS** palette by default.
 Five **fixed** themes: `light`, `dark`, `sky`, `gold`, `forest` (defined in `src/constants/themes.ts`).
 
 - Each theme = a base (light or dark) **+** an accent hue. The base is still the `.dark` class (`dark` and `forest` set it); the accent is a set of CSS variables.
+- **Until someone picks a theme** (since 2026-12-21) the public pages are Gold and `/app/*` follows the system's light or dark mode. The rule is in `defaultTheme` (`ThemeContext`) and again in `public/theme-init.js`; change both. Only a real choice is saved.
 - `ThemeContext` writes `data-theme="<name>"` on `<html>` and persists the theme **name** to `localStorage` (`journeyset:v1:theme`; the old `'light'`/`'dark'` values are still valid). A pre-paint script, **`public/theme-init.js`** (loaded by a `<script src>` in `index.html`'s `<head>`; it's external because the CSP's `script-src 'self'` forbids inline scripts), applies the saved theme before React mounts to avoid a flash.
 - `tailwind.config.js` remaps the `indigo` scale → `--accent-*` and `violet` → `--accent2-*` (space-separated R G B triplets, so `/60` opacity modifiers still work). `src/index.css` holds one `[data-theme=…]` block per non-default theme. **Never hardcode a hex accent**. Use `indigo-*` / `violet-*` classes and they follow the theme.
 - Text/icons that sit on an accent-filled surface use **`text-on-accent`** (not `text-white`). It is white for every theme except Gold, where it is near-black for contrast.
@@ -312,6 +336,8 @@ Testing note: the error text only appears on a real page load. Changing just the
 
 ## Design rules
 
+**Public pages (since 2026-12-21)** have their own look: `land-*` colours, Funnel Display headlines of two lines at most at every width, frosted panels (`.land-glass`), and full pill buttons at least 44px tall. No labels above headings, numbered steps, thin dividing lines or rows of icon cards. Everything below still applies to them, except the indigo/violet palette.
+
 On 2026-10-19 the owner had the UI reviewed and polished with the UI/UX Pro Max, taste (redesign-existing-projects), Frontend Design and Emil Kowalski design-engineering skills. It was a fix-up pass, not a redesign: the indigo/violet palette, themes, layout and fonts stayed. Keep new UI to these rules.
 
 - **Contrast (WCAG AA)**: body-size text needs 4.5:1. On light surfaces use `text-slate-500` or darker for secondary text, never `text-slate-400` (2.6:1); in dark mode the matching muted colour is `dark:text-slate-400`. Calendar dates outside the current month are `text-slate-500 dark:text-slate-400`, still dimmer than this month's `slate-700` / `slate-300`. The 2026-10-19 audit measured every visible text node on all four app screens in Light and Dark; only the visually hidden skip link is below 4.5:1.
@@ -337,7 +363,7 @@ On 2026-10-16 the owner had all user-facing text, the legal pages and both docs 
 - No em dashes anywhere: UI text, code comments, CSS, SQL or docs. Use a comma, a colon, parentheses or a new sentence.
 - Don't claim things that aren't true. No user counts or invented stats (the landing page once said "Join thousands" and showed "10K+ / 95% / 5K+"). Feature text has to match what the app does: Export opens a print view you can print or save as a PDF, and weekly tasks are copied when you move to next week.
 - The legal pages are plain English, but their promises are binding. Change the code and the pages together, and bump the "Last updated" date when the wording changes. Button names quoted in them (Settings → Clear offline copy, Settings → Delete account, the Export button) must match the real labels.
-- The link-preview image's headline lives in `scripts/generate-icons.mjs`. Keep it in step with the landing page hero ("Plan your week / and keep your goals in sight"), then run `npm run icons -- og`.
+- The link-preview image's headline lives in `scripts/generate-icons.mjs`. Keep it in step with the landing page hero ("See your whole week"), then run `npm run icons -- og`.
 
 ## Known gaps / possible next steps
 
@@ -346,7 +372,7 @@ Not broken, not asked for yet. Flagged here so a future session (or a fresh chat
 **Start here: the owner's open to-do list (as of 2026-12-19).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-18 was green). Offer these steps, don't do them unasked, most important first.
 
 1. **One password reset on the live site.** The reset flow is proven on `localhost:5173`, but the production redirect (`https://journeyset.vercel.app/reset-password`) hasn't been used yet. Needs the owner's inbox and a throwaway account (about 2 minutes).
-2. **A real-phone check.** All phone testing so far was in an emulated 375px viewport. Tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
+2. **A real-phone check.** All phone testing so far was in emulated phone windows. Scroll the new landing page (does the 3D week stay smooth?), then tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
 3. **Longer term:** a human legal review of Terms/Privacy before real or paying users; move email off Gmail SMTP (to Resend or similar) if sign-ups grow; RLS `(select auth.uid())` rewrite if tables grow.
 
 The bullets below have the detail and history for each.
@@ -368,7 +394,6 @@ The bullets below have the detail and history for each.
 - **Email delivery**: the owner set up custom SMTP (Gmail) on 2026-10-06. Confirmation and reset emails both reached a non-team Gmail address that day. Gmail SMTP has its own daily sending limits, so a dedicated provider (Resend, etc.) is worth it if the user base grows. Supabase's built-in sender only reaches the Supabase team and is not an option for real users.
 - **Per-route link previews**: the OG tags are site-wide (see Link previews above). Per-route cards would need prerendering/SSR; not worth it for this app.
 - **Legal pages content review**: `TermsPage`/`PrivacyPage` (see above) were drafted by Claude, grounded in what the app actually does (Supabase, RLS, localStorage caching, Google Analytics after consent), but are not a substitute for actual legal review. Worth a human pass before treating them as binding, especially if the app ever gets real paying users or handles data from EU/UK users (GDPR) or California users (CCPA); neither is addressed explicitly.
-- **Landing-page stats are product facts** (`3-in-1` / `5` themes / `$0`), replacing the fake "10K+ / 95% / 5K+" on 2026-10-06. Keep them true; there's a comment on the array.
 - **Advisories**: `npm audit` finds 0 problems since the Vite 8 upgrade (2026-12-18). New ones can appear at any time, so run `npm audit --omit=dev` now and then; a plain `npm audit fix` (no `--force`) is the safe first step.
 - **Supabase advisors (as of 2026-09-30)**: Security: *Leaked password protection disabled* (Auth → Password settings; may need a paid plan). Performance: all 15 RLS policies call `auth.uid()` directly instead of `(select auth.uid())`, so it's re-evaluated per row. Harmless at this data size; fix by recreating the policies with the `select` wrapper if tables grow. The remaining "unused index" infos just mean there's barely any traffic yet.
 - **Auth URL configuration**: the owner set it on 2026-10-06 (Site URL `https://journeyset.vercel.app`; Redirect URLs `https://journeyset.vercel.app/**` and `http://localhost:5173/**`). The localhost redirect is proven, since the reset test landed on `localhost:5173/reset-password`. The production redirect will be proven by the first real reset after deploy. The Supabase MCP can't read these settings, so changes there must be checked by hand.

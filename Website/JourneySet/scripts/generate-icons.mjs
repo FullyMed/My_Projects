@@ -35,48 +35,63 @@ async function favicons() {
   console.log('✓ favicons: favicon.ico, apple-touch-icon.png, icon-192.png, icon-512.png');
 }
 
-// Brand values mirror tailwind/index.css defaults: indigo-500 #6366f1,
-// indigo-600 #4f46e5, violet-600 #7c3aed, slate-950 #020617, slate-400 #94a3b8.
+// The landing page's hero in Gold (the `--land-*` values in src/index.css), as a
+// flat drawing. The numbers of beads are the ones in src/three/weekScene.ts.
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const BEADS = [30, 25, 12, 31, 21, 9, 14];
+const FONT = 'font-family="Segoe UI Black, Segoe UI, Helvetica Neue, Arial, sans-serif" font-weight="900"';
+
+const pane = (day, i) => {
+  const [w, h, r] = [84, 316, 9.2];
+  const [x, y] = [540 + i * 91, 262];
+  const today = i === 0;
+  const beads = Array.from({ length: BEADS[i] }, (_, n) => {
+    // Rows of four and three, like beads settling in a narrow glass.
+    const row = Math.floor(n / 7) * 2 + (n % 7 > 3 ? 1 : 0);
+    const place = n % 7 > 3 ? n % 7 - 3.5 : n % 7;
+    const [cx, cy] = [x + 6 + r + place * 2 * (r - 0.2), y + h - 6 - r - row * r * 1.76];
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${today ? 'goal' : 'task'})"/>`;
+  }).join('');
+  return `
+  <path d="M${x} ${y + h}h${w}l-64 52h-${w + 18}z" fill="#fffadc" fill-opacity="${today ? 0.75 : 0.3}"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#fffadc" fill-opacity="${today ? 0.92 : 0.34}" stroke="#fffadc" stroke-opacity="0.8" stroke-width="2"/>
+  <text x="${x + w / 2}" y="${y + 40}" text-anchor="middle" ${FONT} font-size="23" fill="#291a05">${day}</text>
+  ${beads}`;
+};
+
 const ogSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#020617"/>
-      <stop offset="1" stop-color="#1e1b4b"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="900" cy="80" r="520" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#7c3aed" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+    <radialGradient id="goal" cx="0.36" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#8a5a32"/>
+      <stop offset="1" stop-color="#3a1c05"/>
     </radialGradient>
-    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6366f1"/>
-      <stop offset="1" stop-color="#7c3aed"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#818cf8"/>
-      <stop offset="1" stop-color="#c4b5fd"/>
-    </linearGradient>
+    <radialGradient id="task" cx="0.36" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#eebb4a"/>
+      <stop offset="1" stop-color="#bd7f04"/>
+    </radialGradient>
   </defs>
 
-  <rect width="1200" height="630" fill="url(#bg)"/>
-  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect width="1200" height="630" fill="#ffcd29"/>
+  <circle cx="905" cy="372" r="196" fill="#fff4be"/>
 
-  <!-- Logo badge: same geometry as public/favicon.svg, scaled ×4 -->
-  <g transform="translate(96,96)">
-    <rect width="128" height="128" rx="32" fill="url(#badge)"/>
-    <g transform="translate(32,32) scale(2.6667)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10"/>
-      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
-    </g>
+  <!-- Logo: the lucide compass from the page's nav -->
+  <g transform="translate(64,54) scale(1.9)" fill="none" stroke="#291a05" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10"/>
+    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
   </g>
-  <text x="252" y="182" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="64" font-weight="800" fill="#ffffff" letter-spacing="-1">JourneySet</text>
+  <text x="124" y="88" ${FONT} font-size="34" fill="#291a05" letter-spacing="-1">JourneySet</text>
 
-  <text x="96" y="340" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="64" font-weight="800" fill="#ffffff" letter-spacing="-1.5">Plan your week</text>
-  <text x="96" y="424" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="64" font-weight="800" fill="url(#accent)" letter-spacing="-1.5">and keep your goals in sight.</text>
+  <text x="58" y="212" ${FONT} font-size="118" fill="#291a05" letter-spacing="-6">See your whole week</text>
 
-  <text x="96" y="510" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="30" fill="#94a3b8">Weekly planner  ·  Goal tracker  ·  Event calendar</text>
-
-  <text x="1104" y="566" text-anchor="end" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="24" font-weight="600" fill="#a5b4fc">journeyset.vercel.app</text>
+  <g font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="32" font-weight="600" fill="#291a05">
+    <text x="64" y="322">Plan your tasks, count</text>
+    <text x="64" y="366">towards your goals and</text>
+    <text x="64" y="410">keep your events in one</text>
+    <text x="64" y="454">free planner.</text>
+    <text x="64" y="566" font-size="25">journeyset.vercel.app</text>
+  </g>
+  ${DAYS.map(pane).join('')}
 </svg>`;
 
 async function ogImage() {

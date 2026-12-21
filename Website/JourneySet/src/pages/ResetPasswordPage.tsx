@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Compass, Eye, EyeOff, KeyRound, Loader2, Home } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Home } from 'lucide-react';
+import PublicNav from '../components/PublicNav';
 import { useAuth } from '../hooks/useAuth';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { initialUrlHash } from '../utils/supabaseClient';
@@ -47,43 +48,25 @@ const ResetPasswordPage: React.FC = () => {
     navigate('/app/planner', { replace: true });
   };
 
-  const inputClass =
-    'w-full px-4 py-3 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 transition-colors text-base sm:text-sm min-h-[48px]';
+  const inputClass = 'land-field text-base sm:text-sm focus:outline-none transition-colors';
 
   return (
-    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 transition-colors duration-300 flex flex-col">
-      <nav className="border-b border-slate-200/70 dark:border-slate-800/70 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md pt-safe">
-        <div className="max-w-7xl mx-auto pl-safe pr-safe">
-          <div className="flex items-center px-4 xs:px-6 py-3.5">
-            <Link to="/" className="flex items-center space-x-2 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-sm flex-shrink-0">
-                <Compass className="h-4 w-4 text-on-accent" />
-              </div>
-              <span className="text-lg xs:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
-                JourneySet
-              </span>
-            </Link>
-          </div>
-        </div>
-      </nav>
+    <div className="landing min-h-dvh bg-land-bg text-land-ink flex flex-col">
+      <PublicNav />
 
       <main className="flex-1 flex items-center justify-center px-4 xs:px-6 py-12">
-        <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-card p-6 xs:p-8">
-          <div className="w-12 h-12 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md">
-            <KeyRound className="h-5 w-5 text-on-accent" />
-          </div>
-
+        <div className="w-full max-w-md land-panel rounded-3xl p-6 xs:p-9">
           {user ? (
             <>
-              <h1 className="text-xl xs:text-2xl font-bold text-center text-slate-900 dark:text-white mb-1">
+              <h1 className="font-display text-2xl xs:text-[1.75rem] leading-tight font-extrabold tracking-tight text-center mb-1.5">
                 Choose a new password
               </h1>
-              <p className="text-center text-sm text-slate-500 dark:text-slate-400 mb-6 break-all">
+              <p className="text-center text-base mb-6 break-all">
                 for {user.email}
               </p>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="new-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label htmlFor="new-password" className="block text-sm font-semibold mb-1.5">
                     New password
                   </label>
                   <div className="relative">
@@ -102,14 +85,14 @@ const ResetPasswordPage: React.FC = () => {
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-0 top-0 bottom-0 min-w-[48px] flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 focus:outline-none cursor-pointer"
+                      className="absolute right-0 top-0 bottom-0 min-w-[48px] flex items-center justify-center rounded-xl cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="confirm-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label htmlFor="confirm-password" className="block text-sm font-semibold mb-1.5">
                     Confirm new password
                   </label>
                   <input
@@ -132,7 +115,7 @@ const ResetPasswordPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-full min-h-[52px] inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60 text-on-accent rounded-lg font-semibold text-sm transition duration-200 shadow-sm shadow-indigo-500/25 cursor-pointer"
+                  className="w-full min-h-[52px] inline-flex items-center justify-center gap-2 bg-land-ink text-land-bg hover:opacity-90 disabled:opacity-60 rounded-full font-bold text-base transition duration-200 cursor-pointer"
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                   {saving ? 'Saving…' : 'Update password'}
@@ -141,16 +124,16 @@ const ResetPasswordPage: React.FC = () => {
             </>
           ) : (
             <div className="text-center">
-              <h1 className="text-xl xs:text-2xl font-bold text-slate-900 dark:text-white mb-2">
+              <h1 className="font-display text-2xl xs:text-[1.75rem] leading-tight font-extrabold tracking-tight mb-2">
                 This reset link isn't valid
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+              <p className="text-base mb-6 leading-relaxed">
                 {linkError ? `${linkError}. ` : 'It may have expired or already been used. '}
-                Request a new one from <strong className="text-slate-700 dark:text-slate-300">Sign in → Forgot password?</strong>
+                Request a new one from <strong>Sign in → Forgot password?</strong>
               </p>
               <Link
                 to="/"
-                className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-on-accent rounded-xl font-semibold text-sm transition duration-200 shadow-sm shadow-indigo-500/25"
+                className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] bg-land-ink text-land-bg hover:opacity-90 rounded-full font-bold text-base transition duration-200"
               >
                 <Home className="h-4 w-4" />
                 Back to home

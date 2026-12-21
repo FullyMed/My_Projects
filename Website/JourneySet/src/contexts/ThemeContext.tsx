@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { storage } from '../utils/storage';
 import { THEMES, isThemeName, type ThemeName, type ThemeMeta } from '../constants/themes';
 
@@ -18,39 +19,45 @@ interface ThemeProviderProps {
   children: ReactNode;
 }
 
-/**
- * Resolve the initial theme synchronously so the first render already matches
- * the value the pre-paint script (public/theme-init.js) applied, so the page
- * neither flashes nor overwrites it.
- */
-const resolveInitialTheme = (): ThemeName => {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.getAttribute('data-theme') ?? '';
-    if (isThemeName(attr)) return attr;
-  }
+/** The theme someone picked, on this visit or an earlier one. */
+const loadChosenTheme = (): ThemeName | null => {
   const stored = storage.load<string>('journeyset:v1:theme', '');
-  if (stored && isThemeName(stored)) return stored;
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
-  }
-  return 'light';
+  return isThemeName(stored) ? stored : null;
+};
+
+/**
+ * Until someone picks a theme, the public pages are Gold and the planner
+ * follows the system's light or dark mode. public/theme-init.js applies the
+ * same rule before the first paint, so the page doesn't flash.
+ */
+const defaultTheme = (pathname: string): ThemeName => {
+  if (!pathname.startsWith('/app')) return 'gold';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 };
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-  const [theme, setThemeState] = useState<ThemeName>(resolveInitialTheme);
-
-  useEffect(() => {
-    const meta = THEMES.find(t => t.id === theme) ?? THEMES[0];
-    const root = document.documentElement;
-    root.setAttribute('data-theme', theme);
-    root.classList.toggle('dark', meta.dark);
-    storage.save('journeyset:v1:theme', theme);
-  }, [theme]);
-
+  const { pathname } = useLocation();
+  const [chosen, setChosen] = useState<ThemeName | null>(loadChosenTheme);
+  const theme = chosen ?? defaultTheme(pathname);
+  const isPublic = !pathname.startsWith('/app');
   const isDark = (THEMES.find(t => t.id === theme) ?? THEMES[0]).dark;
 
-  const setTheme = (next: ThemeName) => setThemeState(next);
-  const toggleTheme = () => setThemeState(isDark ? 'light' : 'dark');
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDark);
+    root.setAttribute('data-theme', theme);
+    // The browser's own bar takes the page colour, and the brand's in the planner.
+    const land = getComputedStyle(root).getPropertyValue('--land-bg').trim().split(/\s+/).join(', ');
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', isPublic && land ? `rgb(${land})` : '#4f46e5');
+  }, [theme, isDark, isPublic]);
+
+  const setTheme = (next: ThemeName) => {
+    setChosen(next);
+    storage.save('journeyset:v1:theme', next);
+  };
+  const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, isDark, themes: THEMES }}>

@@ -124,6 +124,98 @@
   --accent-contrast: 255 255 255;
 }
 
+/* ──────────────────────────────────────────────────────────────
+   Landing page colours, one set per theme. The 3D week reads the same
+   variables (src/three/weekScene.ts), so a theme changes both.
+
+   bg    the whole page field        ink   text, and the main button
+   sun   the disc behind the week    glass tint inside the panes
+   glow  light in today's pane, and the drifting dots
+   lit   text on that light          goal  beads of the example goal
+   task  beads in the other days     solid a plain, dark block of the page
+   panel the sign-in window          sky   where the disc hangs: x, y, size, and
+                                           how much is in shadow (3D week only)
+   ────────────────────────────────────────────────────────────── */
+:root {
+  --land-bg: 230 232 252;
+  --land-ink: 24 20 74;
+  --land-sun: 165 180 252;
+  --land-glass: 199 206 255;
+  --land-glow: 255 255 255;
+  --land-lit: 24 20 74;
+  --land-goal: 79 70 229;
+  --land-task: 129 140 248;
+  --land-solid: 24 20 74;
+  --land-onsolid: 230 232 252;
+  --land-panel: 255 255 255;
+  --land-sky: 0 0 1.95 0;
+}
+[data-theme='dark'] {
+  --land-bg: 13 14 38;
+  --land-ink: 233 235 255;
+  --land-sun: 79 70 229;
+  --land-glass: 129 140 248;
+  --land-glow: 165 180 252;
+  --land-lit: 13 14 38;
+  --land-goal: 238 240 255;
+  --land-task: 99 102 241;
+  --land-solid: 30 32 78;
+  --land-onsolid: 233 235 255;
+  --land-panel: 27 29 68;
+  --land-sky: 0.3 0.75 1.35 0.92;
+}
+[data-theme='sky'] {
+  --land-bg: 141 212 255;
+  --land-ink: 5 32 58;
+  --land-sun: 255 255 255;
+  --land-glass: 186 230 253;
+  --land-glow: 240 249 255;
+  --land-lit: 5 32 58;
+  --land-goal: 3 80 150;
+  --land-task: 14 140 220;
+  --land-solid: 5 32 58;
+  --land-onsolid: 214 240 255;
+  --land-panel: 244 251 255;
+  --land-sky: 0.1 0.55 1.7 0;
+}
+[data-theme='gold'] {
+  --land-bg: 255 205 41;
+  --land-ink: 41 26 5;
+  --land-sun: 255 244 190;
+  --land-glass: 255 226 120;
+  --land-glow: 255 250 220;
+  --land-lit: 41 26 5;
+  --land-goal: 66 32 6;
+  --land-task: 202 138 4;
+  --land-solid: 41 26 5;
+  --land-onsolid: 255 226 120;
+  --land-panel: 255 252 236;
+  --land-sky: 0 0 1.95 0;
+}
+[data-theme='forest'] {
+  --land-bg: 3 54 41;
+  --land-ink: 220 252 235;
+  --land-sun: 16 185 129;
+  --land-glass: 110 231 183;
+  --land-glow: 167 243 208;
+  --land-lit: 3 54 41;
+  --land-goal: 236 253 245;
+  --land-task: 52 211 153;
+  --land-solid: 2 34 26;
+  --land-onsolid: 220 252 235;
+  --land-panel: 5 68 52;
+  --land-sky: 0.2 -0.45 2.1 0;
+}
+
+/* Arial, drawn as wide as Funnel Display, for the moment before the fonts arrive.
+   Without it the headline is about 13% wider and runs off the page. */
+@font-face {
+  font-family: 'Headline Stand-in';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Arial');
+  font-weight: 800;
+  size-adjust: 88%;
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', sans-serif;
@@ -131,6 +223,11 @@
     -moz-osx-font-smoothing: grayscale;
     /* Prevent content width jump from scrollbar */
     overflow-x: hidden;
+  }
+
+  /* Links to a section glide there (not with reduced motion, see below). */
+  html:has(.land-hero) {
+    scroll-behavior: smooth;
   }
 
   /* Remove tap highlight on mobile */
@@ -191,6 +288,320 @@
   }
   ::-webkit-scrollbar-thumb:hover {
     background-color: rgba(99, 102, 241, 0.45);
+  }
+}
+
+@layer components {
+  /* ── Landing page ── */
+  .landing :focus-visible {
+    outline-color: rgb(var(--land-ink));
+  }
+  .land-gutter {
+    padding-inline: clamp(1.25rem, 3.4vw, 3.5rem);
+  }
+  .landing,
+  .land-nav,
+  .land-solid {
+    transition: background-color 0.7s var(--ease-out), color 0.4s ease;
+  }
+  /* The tallest the window gets, so a phone's address bar can't resize the 3D. */
+  .land-canvas {
+    height: 100vh;
+    height: 100lvh;
+  }
+  .land-nav {
+    background-color: rgb(var(--land-bg) / 0.86);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  /* Frosted glass: the 3D week shows through, blurred. */
+  .land-glass {
+    background-color: rgb(var(--land-glow) / 0.42);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: inset 0 1px 0 rgb(var(--land-glow) / 0.7);
+  }
+  .dark .land-glass {
+    background-color: rgb(var(--land-glow) / 0.14);
+    box-shadow: inset 0 1px 0 rgb(var(--land-glow) / 0.35);
+  }
+  .magnetic {
+    transition: transform 0.35s var(--ease-out);
+  }
+
+  .land-headline,
+  .land-title,
+  .land-wordmark {
+    font-family: 'Funnel Display', 'Plus Jakarta Sans', 'Headline Stand-in', sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+  }
+  .land-headline {
+    font-size: min(15.4vw, 7rem, 25svh);
+    line-height: 0.98;
+    margin-left: -0.04em;
+  }
+  /* The hero starts behind the nav, so the nav's glass has something behind it. */
+  .land-hero {
+    margin-top: calc(-1 * (4rem + env(safe-area-inset-top, 0px)));
+    padding-top: calc(4rem + env(safe-area-inset-top, 0px));
+  }
+  .land-hero-grid {
+    min-height: calc(100svh - 4rem);
+    padding: 1.25rem clamp(1.25rem, 3.4vw, 3.5rem) 1.25rem;
+    display: grid;
+    grid-template-rows: auto auto minmax(15rem, 1fr) auto;
+    row-gap: 1.25rem;
+  }
+  .land-stage {
+    margin-inline: -0.75rem;
+  }
+  /* A phone held sideways: one line, so the buttons stay on screen. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .land-headline {
+      font-size: min(9.7vw, 21svh);
+      white-space: nowrap;
+    }
+  }
+  @media (min-width: 1024px) {
+    /* One line across the whole page, the week standing underneath it. */
+    .land-headline {
+      font-size: min(9.7vw, 21svh);
+      white-space: nowrap;
+    }
+    .land-hero {
+      margin-top: -72px;
+      padding-top: 72px;
+    }
+    .land-hero-grid {
+      min-height: max(calc(100svh - 72px), 36rem);
+      padding-block: 0.5rem 2.5rem;
+      grid-template-columns: minmax(20rem, 27rem) 1fr;
+      grid-template-rows: auto auto 1fr;
+      column-gap: 3vw;
+      row-gap: 2.25rem;
+    }
+    .land-headline {
+      grid-column: 1 / -1;
+    }
+    .land-hero-text {
+      grid-area: 2 / 1;
+    }
+    .land-hero-goal {
+      grid-area: 3 / 1;
+      align-self: end;
+    }
+    .land-hero .land-stage {
+      grid-area: 2 / 2 / 4 / 3;
+      margin: 0 -1.5vw -1rem 0;
+    }
+  }
+
+  /* ── Landing sections ── */
+  .land-solid {
+    background-color: rgb(var(--land-solid));
+    color: rgb(var(--land-onsolid));
+  }
+  .land-solid :focus-visible {
+    outline-color: rgb(var(--land-onsolid));
+  }
+  .land-title {
+    font-size: clamp(2rem, 11.6vw, 5rem);
+    line-height: 0.98;
+    margin-left: -0.03em;
+    text-wrap: balance;
+  }
+  .land-text {
+    margin-top: 0.9rem;
+    max-width: 30rem;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    font-weight: 500;
+    text-wrap: pretty;
+  }
+  .land-pin {
+    min-height: 100vh;
+    min-height: 100svh;
+    display: grid;
+    grid-template-rows: auto minmax(15rem, 1fr) auto;
+    gap: 1rem;
+    padding: calc(4.75rem + env(safe-area-inset-top, 0px)) clamp(1.25rem, 3.4vw, 3.5rem) 1.25rem;
+  }
+  /* Pinned only where a whole section fits. Elsewhere it just scrolls. */
+  @media (min-height: 700px) {
+    .land-chapter {
+      min-height: 160vh;
+      min-height: 160svh;
+    }
+    .land-chapter > .land-pin {
+      position: sticky;
+      top: 0;
+    }
+  }
+  .land-goals .land-stage {
+    margin-inline: 0;
+  }
+  .land-theme-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-inline: -0.5rem;
+  }
+  .land-theme-name {
+    min-height: 3rem;
+    padding: 0.1em 0.55em 0.16em;
+    border-radius: 999px;
+    font-size: 1.625rem;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+    text-align: left;
+  }
+  .land-wordmark {
+    margin-top: 2rem;
+    font-size: 18.2vw;
+    line-height: 0.9;
+    text-align: center;
+    white-space: nowrap;
+    padding-bottom: 0.14em;
+  }
+  @media (min-width: 1024px) {
+    .land-title {
+      font-size: clamp(4rem, min(7.2vw, 13svh), 7.5rem);
+    }
+    .land-text {
+      font-size: 1.25rem;
+    }
+    .land-pin {
+      column-gap: 4vw;
+      row-gap: 2rem;
+      padding-top: 6.5rem;
+      padding-bottom: 3rem;
+    }
+    /* The day stands on the left, the words and the list on the right. */
+    .land-planner {
+      grid-template-columns: minmax(0, 1fr) minmax(26rem, 38vw);
+      grid-template-rows: 1fr auto auto 1fr;
+    }
+    .land-planner .land-stage {
+      grid-area: 1 / 1 / -1 / 2;
+    }
+    .land-planner .land-words {
+      grid-area: 2 / 2;
+    }
+    .land-planner .land-example {
+      grid-area: 3 / 2;
+      max-width: 30rem;
+    }
+    /* One centred line, three panes, and each goal under its own pane. */
+    .land-goals .land-words,
+    .land-finale .land-words {
+      text-align: center;
+    }
+    .land-goals .land-text,
+    .land-finale .land-text {
+      margin-inline: auto;
+      max-width: 40rem;
+    }
+    .land-goals .land-stage,
+    .land-goals .land-example {
+      width: min(100%, 58rem);
+      margin-inline: auto;
+    }
+    .land-goals {
+      row-gap: 1rem;
+    }
+    /* The headline runs across the page, with the month under it. */
+    .land-calendar {
+      grid-template-columns: minmax(22rem, 27rem) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+    }
+    .land-calendar .land-words {
+      display: contents;
+    }
+    .land-calendar .land-title {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    .land-calendar .land-text {
+      grid-area: 2 / 1;
+      margin-top: 0;
+    }
+    .land-calendar .land-example {
+      grid-area: 3 / 1;
+      align-self: end;
+    }
+    .land-calendar .land-stage {
+      grid-area: 2 / 2 / 4 / 3;
+      margin: 0 0 -1.5rem;
+    }
+    /* Big theme names down the left, the week filling the rest. */
+    .land-themes {
+      grid-template-columns: minmax(20rem, 27rem) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .land-themes .land-words {
+      grid-area: 1 / 1 / 2 / -1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 3vw;
+    }
+    .land-themes .land-text {
+      margin: 0 0 0.6em;
+      max-width: 21rem;
+    }
+    .land-themes .land-stage {
+      grid-area: 2 / 2;
+      margin: 0 0 -1rem;
+    }
+    .land-themes .land-example {
+      grid-area: 2 / 1;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-end;
+      margin-left: -1rem;
+      gap: 0;
+    }
+    .land-theme-name {
+      font-size: clamp(2.5rem, min(4.4vw, 8.4svh), 4.5rem);
+    }
+    .land-finale {
+      grid-template-rows: auto minmax(18rem, 1fr);
+      padding-bottom: 1rem;
+    }
+    .land-finale .land-stage {
+      margin-inline: 0;
+    }
+  }
+
+  /* ── Sign-in window, legal pages and the other public pages ── */
+  .land-panel {
+    background-color: rgb(var(--land-panel));
+    color: rgb(var(--land-ink));
+  }
+  .land-field {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+    border-radius: 0.875rem;
+    border: 1.5px solid rgb(var(--land-ink) / 0.55);
+    background-color: transparent;
+    color: rgb(var(--land-ink));
+  }
+  .land-field::placeholder {
+    color: rgb(var(--land-ink) / 0.72);
+  }
+  .land-field:focus {
+    border-color: rgb(var(--land-ink));
+    box-shadow: 0 0 0 1.5px rgb(var(--land-ink));
+  }
+  .land-link {
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .land-link:hover {
+    text-decoration-thickness: 2px;
   }
 }
 
@@ -453,9 +864,8 @@
   .goal-item {
     page-break-inside: avoid;
     padding: 14px 16px;
-    border: 1px solid #e5e5e5;
+    border: 1px solid #c7c9ee;
     border-radius: 6px;
-    border-left: 4px solid #4f46e5;
   }
 
   .goal-header {

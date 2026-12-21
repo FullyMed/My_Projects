@@ -6,12 +6,13 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 
 ## What it does
 
+- A landing page with a 3D week: seven glass panes, one per day. As you scroll, they turn into a day's tasks, three goals and this month's calendar, and you can try an example of each. It gets simpler on weak devices, holds still for reduced motion, and has a flat version for browsers without 3D.
 - Weekly planner: add tasks to any day, with an optional time. Tasks marked "weekly" are copied into the new week when you open it, even if you were away for a few weeks. If you delete or rename a copy, it stays that way on all your devices.
 - Goal tracker: set a target in any unit and press +1 as you go. A goal can stop at its target or be allowed to go past it.
 - Event calendar: a monthly view with colour-coded categories. You can move an event by changing its date. It warns you when two events share a time.
 - Export menu: print the week you're looking at, your goals or the month you're looking at, or save them as a PDF. Only the report prints, not the app around it. On the planner the same menu also downloads the week as a text file.
 - Accessible on phones and keyboards: readable contrast in every theme, 16px text fields (so iPhones don't zoom), touch-sized buttons, visible keyboard focus, a skip link, and short animations that switch off when your system asks for reduced motion.
-- Five themes (Light, Dark, Sky, Gold, Forest). The browser remembers your choice and follows your system's dark mode on the first visit.
+- Five themes (Light, Dark, Sky, Gold, Forest). The browser remembers the one you pick. Until then the public pages are Gold and the planner follows your system's light or dark mode.
 - A compact mode that shrinks the sidebar to icons.
 - Offline copy: if Supabase can't be reached, the app shows your last-loaded data from the browser (the planner keeps each week separately), says that it's the saved copy, and offers to try again. Failed saves show an error you can dismiss.
 - Signing out removes your offline copy and your saved sign-in, even without a connection, so the next person on a shared computer can't see your data. It signs you out of that browser only; Settings also has "Sign out on all devices".
@@ -33,11 +34,12 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 |---|---|
 | Framework | React 18 + TypeScript |
 | Build | Vite 8 |
-| Styling | Tailwind CSS 3 (Plus Jakarta Sans; CSS-variable accent colours for 5 themes) |
+| Styling | Tailwind CSS 3 (Plus Jakarta Sans, Funnel Display for public headlines; CSS-variable accent colours for 5 themes) |
 | Backend | Supabase (PostgreSQL + Auth + Row Level Security) |
 | Routing | react-router-dom v7 |
 | Icons | lucide-react |
 | Dates | date-fns |
+| 3D (landing page) | Three.js, loaded after the page |
 
 ## Getting started
 
@@ -117,13 +119,16 @@ src/
 │   ├── OfflineNotice.tsx     # "This is the saved copy" notice with Try again
 │   ├── ConfirmDialog.tsx     # "Delete …?" confirmation for tasks, goals, events
 │   ├── DeleteAccountDialog.tsx # Type-your-email confirmation for account deletion
-│   ├── LandingPage.tsx       # Marketing page
+│   ├── LandingPage.tsx       # Public home page
+│   ├── landing/              # Its sections, and the canvas that follows the scroll
+│   ├── PublicNav.tsx         # Top bar of the legal, 404 and reset-password pages
 │   ├── NotFoundPage.tsx      # Custom 404 (standalone or embedded in AppLayout)
 │   ├── LoadingScreen.tsx     # Full-page loading state (auth resolving)
 │   ├── CookieBanner.tsx      # Asks before Google Analytics loads
 │   ├── LegalLinks.tsx        # Footer links: Terms, Privacy, Cookie settings
 │   ├── LegalPageLayout.tsx   # Shared nav/footer + prose chrome for Terms/Privacy
 │   └── PrintView.tsx         # Print view (portalled to <body>)
+├── three/            # The 3D week (plain Three.js, no React)
 ├── contexts/         # React contexts (Auth, Theme, CompactMode)
 ├── pages/            # Route-level wrappers (thin, delegate to components), incl. ResetPasswordPage
 ├── hooks/            # useModalFocus (trap + Escape), useBackdropClose, useReload, usePageMeta (title, description, canonical)

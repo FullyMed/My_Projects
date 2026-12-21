@@ -34,6 +34,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Plus Jakarta Sans', 'sans-serif'],
+        /* Headlines on the public pages only. */
+        display: ['Funnel Display', 'Plus Jakarta Sans', 'sans-serif'],
       },
       boxShadow: {
         card: '0 2px 12px rgb(var(--accent-600) / 0.07)',
@@ -45,6 +47,10 @@ export default {
         /* Text / icon colour that sits on top of an accent-filled surface.
            White for every theme except Gold, where it is near-black. */
         'on-accent': 'rgb(var(--accent-contrast) / <alpha-value>)',
+        /* The landing page's own colours, one set per theme (see src/index.css). */
+        land: Object.fromEntries(
+          ['bg', 'ink', 'glow', 'lit', 'goal', 'task', 'panel'].map((n) => [n, `rgb(var(--land-${n}) / <alpha-value>)`])
+        ),
         primary: {
           50: '#eef2ff',
           100: '#e0e7ff',

@@ -2,11 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { analyticsAvailable, openCookieSettings } from '../utils/analytics';
 
-const linkClass = 'hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors';
+const linkClass = 'inline-flex items-center min-h-[32px] hover:underline underline-offset-4';
 
 /** The small links in the footer of the public pages. */
 const LegalLinks: React.FC = () => (
-  <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs xs:text-sm text-slate-500 dark:text-slate-400">
+  <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm">
     <Link to="/terms" className={linkClass}>Terms of Use</Link>
     <Link to="/privacy" className={linkClass}>Privacy Policy</Link>
     {analyticsAvailable && (
