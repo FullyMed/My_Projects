@@ -133,15 +133,11 @@ $admins = $stmt->fetchAll();
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
     <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
     <style>
         .admin-card {
-            background: #fff;
-            border: 1px solid #ecddd0;
-            border-radius: 0.75rem;
+            background: var(--admin-surface);
+            border: 1px solid var(--admin-border);
             padding: 1.25rem 1.5rem;
             margin-bottom: 0.75rem;
             display: flex;
@@ -151,25 +147,25 @@ $admins = $stmt->fetchAll();
             flex-wrap: wrap;
         }
         .admin-card.is-self {
-            border-color: #c4872c;
-            background: #fffbf5;
+            border-color: var(--admin-primary);
+            box-shadow: inset 3px 0 0 var(--admin-accent);
         }
         .admin-info { display: flex; align-items: center; gap: 0.75rem; }
         .admin-avatar {
             width: 2.5rem; height: 2.5rem;
-            background: #c4872c;
-            color: #2a1a0e;
+            background: var(--admin-sidebar-bg);
+            color: var(--admin-bg);
             border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
             font-weight: 700; font-size: 1rem;
             flex-shrink: 0;
         }
-        .admin-email { font-weight: 600; color: #2a1a0e; font-size: 0.9375rem; }
-        .admin-meta  { font-size: 0.8125rem; color: #6b5742; margin-top: 0.1rem; }
+        .admin-email { font-weight: 600; color: var(--admin-primary); font-size: 0.9375rem; overflow-wrap: anywhere; }
+        .admin-meta  { font-size: 0.8125rem; color: var(--admin-muted); margin-top: 0.1rem; }
         .self-badge {
-            font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em;
-            text-transform: uppercase; background: #c4872c; color: #2a1a0e;
-            padding: 0.15rem 0.5rem; border-radius: 9999px; margin-left: 0.4rem;
+            font-size: 0.8125rem; font-weight: 600;
+            background: #f1dfb6; color: var(--admin-primary);
+            padding: 0.1rem 0.5rem; margin-left: 0.4rem;
         }
         .admin-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
@@ -178,13 +174,13 @@ $admins = $stmt->fetchAll();
             display: none;
             margin-top: 1rem;
             padding-top: 1rem;
-            border-top: 1px solid #ecddd0;
+            border-top: 1px solid var(--admin-border);
             width: 100%;
         }
         .pw-form.open { display: block; }
         .pw-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
         .pw-row .form-group { flex: 1; min-width: 160px; margin-bottom: 0; }
-        .pw-row .form-group label { font-size: 0.8rem; }
+        .pw-row .form-group label { font-size: 0.875rem; }
         .pw-row .form-group input { margin-bottom: 0; }
     </style>
 </head>
@@ -249,7 +245,7 @@ $admins = $stmt->fetchAll();
 
                             <div class="admin-actions">
                                 <button type="button" class="btn" onclick="togglePwForm(<?php echo (int)$a['id']; ?>)">
-                                    Change Password
+                                    Change password
                                 </button>
                                 <?php if (!$isSelf): ?>
                                 <form method="POST" style="display:inline;">

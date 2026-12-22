@@ -304,9 +304,6 @@ $categories = $stmt->fetchAll();
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
     <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
 </head>
 <body>
@@ -374,7 +371,7 @@ $categories = $stmt->fetchAll();
 
                         <?php if (count($report['errors']) > 0): ?>
                             <div>
-                                <h4 style="margin-bottom: 1rem; color: #c53030;">Skipped rows</h4>
+                                <h4 style="margin-bottom: 1rem; color: var(--admin-danger);">Skipped rows</h4>
                                 <ul class="errors-list">
                                     <?php foreach ($report['errors'] as $rowError): ?>
                                         <li><?php echo htmlspecialchars($rowError); ?></li>

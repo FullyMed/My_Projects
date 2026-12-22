@@ -51,123 +51,81 @@ if (isLoginRateLimited($pdo, $ip)) {
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
     <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
     <style>
-        body {
-            font-family: 'Inter', -apple-system, sans-serif;
-            -webkit-font-smoothing: antialiased;
-        }
+        /* The login page: one cotton sheet on deep indigo. Uses admin.css's variables and font. */
         .login-container {
             display: flex;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
-            background: linear-gradient(160deg, #1e0f05 0%, #3a1e0a 55%, #1e0f05 100%);
+            background: var(--admin-sidebar-bg);
             padding: 1rem;
         }
         .login-box {
-            background: #fffcf8;
-            border-radius: 1rem;
-            border: 1px solid #ecddd0;
-            box-shadow: 0 28px 56px rgba(42,26,14,0.28);
+            background: var(--admin-bg);
             padding: 2.5rem;
             width: 100%;
             max-width: 400px;
         }
         .login-brand {
-            text-align: center;
             margin-bottom: 2rem;
         }
         .login-brand h1 {
-            font-family: 'Cormorant Garamond', Georgia, serif;
-            font-size: 1.875rem;
-            font-weight: 500;
-            color: #2a1a0e;
-            margin: 0 0 0.25rem;
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.035em;
+            line-height: 1.05;
+            color: var(--admin-primary);
+            margin: 0 0 0.375rem;
         }
         .login-brand p {
-            font-size: 0.75rem;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            color: #9a6418;
-            font-weight: 600;
+            font-size: 0.9375rem;
+            color: var(--admin-muted);
             margin: 0;
         }
         .form-group {
             margin-bottom: 1.25rem;
         }
-        .form-group label {
-            display: block;
-            margin-bottom: 0.375rem;
-            font-size: 0.8125rem;
-            font-weight: 600;
-            color: #4a3a2a;
-        }
         .form-group input {
-            width: 100%;
-            padding: 0.65rem 0.875rem;
-            border: 1.5px solid #ecddd0;
-            border-radius: 0.5rem;
             font-size: 1rem;
-            font-family: inherit;
-            background: #fff;
-            color: #2a1a0e;
-            transition: border-color 200ms, box-shadow 200ms;
-        }
-        .form-group input:focus {
-            outline: none;
-            border-color: #7a5230;
-            box-shadow: 0 0 0 3px rgba(196,135,44,0.4);
         }
         .btn-login {
             width: 100%;
             padding: 0.75rem;
-            min-height: 2.75rem;
-            background: #c4872c;
-            color: #2a1a0e;
+            min-height: 3rem;
+            background: var(--admin-primary);
+            color: var(--admin-bg);
             border: none;
-            border-radius: 9999px;
+            border-radius: 0;
             font-family: inherit;
-            font-weight: 700;
-            font-size: 0.8125rem;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
+            font-weight: 600;
+            font-size: 1rem;
             cursor: pointer;
             transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
             margin-top: 0.5rem;
         }
-        .btn-login:hover {
-            background: #b37a24;
+        @media (hover: hover) and (pointer: fine) {
+            .btn-login:hover { background: var(--admin-secondary); }
         }
-        .btn-login:active { transform: scale(0.98); }
-        .btn-login:focus-visible { outline: 2px solid #7a5230; outline-offset: 2px; }
+        .btn-login:active { transform: scale(0.97); }
+        .btn-login:focus-visible { outline: 2px solid var(--admin-primary); outline-offset: 2px; }
         @media (prefers-reduced-motion: reduce) {
             .btn-login:active { transform: none; }
         }
-        .error-message {
-            background: #fdf0ee;
-            color: #7a2016;
-            padding: 0.75rem 1rem;
-            border-radius: 0.5rem;
-            margin-bottom: 1.25rem;
-            border-left: 3px solid #b03626;
-            font-size: 0.875rem;
-        }
+        .error-message,
         .success-message {
-            background: #f0faf3;
-            color: #2d5a3d;
             padding: 0.75rem 1rem;
-            border-radius: 0.5rem;
             margin-bottom: 1.25rem;
-            border-left: 3px solid #3a6b49;
-            font-size: 0.875rem;
+            border-left: 3px solid;
+            font-size: 0.9375rem;
         }
+        .error-message { background: #f6e4df; color: #6e1d12; border-color: var(--admin-danger); }
+        .success-message { background: #e6efe5; color: #22462f; border-color: #3a6b49; }
         @media (max-width: 480px) {
             .login-box { padding: 1.75rem 1.25rem; }
         }
+        /* Loading state: also in admin.css and assets/css/styles.css; change all three together. */
         .btn-login.is-loading {
             color: transparent;
             pointer-events: none;
@@ -181,8 +139,8 @@ if (isLoginRateLimited($pdo, $ip)) {
             width: 1em;
             height: 1em;
             margin: -0.5em 0 0 -0.5em;
-            border: 2px solid rgba(42,26,14,0.25);
-            border-top-color: #2a1a0e;
+            border: 2px solid rgba(239, 236, 228, 0.35);
+            border-top-color: var(--admin-bg);
             border-radius: 50%;
             animation: btn-spinner 0.6s linear infinite;
         }

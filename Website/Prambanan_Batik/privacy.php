@@ -13,7 +13,7 @@ $canonical_url = BASE_URL . '/privacy.php';
     <section class="legal-page">
         <div class="container legal-content">
             <h1>Privacy Policy</h1>
-            <p class="legal-updated">Last updated: October 2026</p>
+            <p class="legal-updated">Last updated: December 2026</p>
 
             <p>This page explains what <?php echo escape(SITE_NAME); ?> collects, what we do with it, and what you can ask us to change. We only collect what we need to run a catalog with reviews, and we don't sell your data.</p>
 
@@ -21,7 +21,7 @@ $canonical_url = BASE_URL . '/privacy.php';
             <p><strong>Customer reviews.</strong> Our staff add the reviews you see on product pages, using feedback customers send us (by message or email, for example) or reviews from marketplaces. You can't post a review on the site yourself. For each review we store the reviewer's name, an email address if we have one, the rating, a title if there is one, and the review text. We never show the email address, and we only use it if we need to ask about that review.</p>
             <p><strong>Buy-button clicks.</strong> When you click a button that takes you to Shopee, Tokopedia or another marketplace, we record which product and marketplace you picked, your IP address, your browser's user agent and the page you came from. We look at these records in bulk to see which products and marketplaces people use. The public site has no customer accounts, so we can't link a click to an account.</p>
             <p><strong>Cookies.</strong> We set one session cookie that the site needs to work, for example to keep a staff member signed in to the admin panel. It's <code>HttpOnly</code> and <code>SameSite=Lax</code>. We don't use advertising or third-party tracking cookies.</p>
-            <p><strong>Other services our pages use.</strong> Our pages load fonts from Google Fonts, and some product photos come from outside image hosts. When your browser fetches those files, those services see your IP address and browser details, as they would for any website.</p>
+            <p><strong>Other services our pages use.</strong> Our pages use our own copy of their font, so they don't contact Google Fonts or any other font service. Some product photos come from outside image hosts, and the motif notes link to the pages we checked them against. When your browser fetches a photo, or you follow one of those links, that service sees your IP address and browser details, as it would for any website.</p>
             <p><strong>Staff accounts.</strong> The people who manage this catalog sign in with an email address and a password, which we store only as a secure hash. We keep these accounts separate from anything we record about visitors.</p>
 
             <h2>2. How we use it</h2>

@@ -35,8 +35,8 @@ function config_env($key, $default = '') {
 
 // Site Configuration
 define('SITE_NAME', 'Prambanan Batik');
-define('SITE_TAGLINE', 'Handmade Indonesian batik');
-define('DEFAULT_META_DESCRIPTION', 'Browse handmade Indonesian batik at Prambanan Batik, with photos, prices in rupiah and reviews from our customers. You buy through Shopee or Tokopedia.');
+define('SITE_TAGLINE', 'Indonesian batik, wax and dye');
+define('DEFAULT_META_DESCRIPTION', 'Browse Indonesian batik at Prambanan Batik, with photos, prices in rupiah and reviews from our customers. You buy through Shopee or Tokopedia.');
 define('CONTACT_EMAIL', config_env('CONTACT_EMAIL', 'hello@prambananbatik.com'));
 define('BASE_URL', rtrim(config_env('BASE_URL', 'http://localhost/Prambanan_Batik'), '/'));
 define('SITE_PATH', rtrim(parse_url(BASE_URL, PHP_URL_PATH) ?: '', '/'));
@@ -98,8 +98,8 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header(
         "Content-Security-Policy: default-src 'self'; " .
         "script-src 'self' 'unsafe-inline'; " .
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " .
-        "font-src https://fonts.gstatic.com; " .
+        "style-src 'self' 'unsafe-inline'; " .
+        "font-src 'self'; " .
         "img-src 'self' https: data:; " .
         "connect-src 'self'; " .
         "frame-ancestors 'self'; " .

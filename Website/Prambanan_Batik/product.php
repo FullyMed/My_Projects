@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/motifs.php';
 
 $db = null;
 $preview_mode = false;
@@ -135,6 +136,22 @@ if (!empty($product['image_url'])) {
 
 $_ENV['PREVIEW_MODE'] = $preview_mode;
 
+// When the name or description names one of our four motifs, the page takes that motif's
+// colours and says what it means (with its source).
+$product_motif = null;
+$product_text = mb_strtolower($product['name'] . ' ' . ($product['description'] ?? ''), 'UTF-8');
+foreach (get_batik_motifs() as $slug => $m) {
+    foreach ($m['terms'] as $term) {
+        if (mb_strpos($product_text, $term) !== false) {
+            $product_motif = $slug;
+            break 2;
+        }
+    }
+}
+if ($product_motif !== null) {
+    $page_motif = $product_motif;
+}
+
 // Structured data for search engines. Never for sample items: their prices and ratings aren't real.
 $product_schema = null;
 if (!$preview_mode) {
@@ -165,6 +182,7 @@ if (!$preview_mode) {
 
 ?>
 <?php include __DIR__ . '/header.php'; ?>
+    <?php if ($product_motif !== null) echo render_motif_defs(1.1); ?>
 
     <?php if ($product_schema): ?>
         <script type="application/ld+json"><?php echo json_encode($product_schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); ?></script>
@@ -186,8 +204,14 @@ if (!$preview_mode) {
 
             <div class="product-layout">
                 <div class="product-media">
-                <div class="product-image-section">
+                <div class="product-image-section" data-magnifier>
                     <img src="<?php echo escape(product_image_url($product['image_url'] ?? '')); ?>" data-fallback="<?php echo SITE_PATH; ?>/assets/images/product-placeholder.svg" alt="<?php echo escape(!empty($product['image_alt']) ? $product['image_alt'] : $product['name']); ?>" class="product-main-image">
+                </div>
+                <?php // The magnifier (initMagnifier in main.js). The button is for keyboards; it appears once the script runs. ?>
+                <div class="zoom-bar" hidden>
+                    <p class="zoom-hint"><span class="hint-pointer">Point at the photo to look closer.</span><span class="hint-touch">Tap the photo to zoom in, then drag to look around.</span></p>
+                    <button type="button" class="btn btn-small btn-secondary zoom-toggle" aria-pressed="false" aria-describedby="zoom-keys">Zoom in</button>
+                    <span class="visually-hidden" id="zoom-keys">When zoomed in, use the arrow keys to look around and Escape to zoom out.</span>
                 </div>
                 <?php if (count($images) > 1): ?>
                     <?php // Plain links to the photos, so they work without JavaScript; main.js swaps the main photo instead. ?>
@@ -215,6 +239,18 @@ if (!$preview_mode) {
                     <div class="price-section">
                         <span class="price"><?php echo format_currency($product['price_display'] ?? $product['price'] ?? 0); ?></span>
                     </div>
+
+                    <?php if ($product_motif !== null): ?>
+                        <?php $pm = get_batik_motifs()[$product_motif]; ?>
+                        <div class="product-motif on-dark">
+                            <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect width="120" height="120" fill="<?php echo escape($pm['dye']); ?>"/><rect width="120" height="120" fill="url(#mp-<?php echo escape($product_motif); ?>-cloth)"/></svg>
+                            <div>
+                                <strong>The motif: <?php echo escape($pm['name']); ?></strong>
+                                <p><?php echo escape($pm['meaning']); ?> Source: <a href="<?php echo escape($pm['source_url']); ?>" target="_blank" rel="noopener noreferrer"><?php echo escape($pm['source_name']); ?><span class="visually-hidden"> (opens in a new tab)</span></a>.</p>
+                                <p><a href="<?php echo SITE_PATH; ?>/products.php?motif=<?php echo urlencode($product_motif); ?>">More <?php echo escape($pm['name']); ?> pieces</a></p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
 
                     <?php if (!empty($product['description'])): ?>
                         <div class="product-description">

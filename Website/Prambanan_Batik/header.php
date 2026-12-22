@@ -12,9 +12,14 @@ $current_page = basename($_SERVER['PHP_SELF']);
 $full_title = isset($page_title) ? $page_title . ' - ' . SITE_NAME : SITE_NAME;
 $page_description = $meta_description ?? DEFAULT_META_DESCRIPTION;
 $og_image_url = absolute_url($og_image ?? SITE_PATH . '/assets/images/og-image.png');
+
+// Pages may set $body_class (the home page uses it to lay the header over the cloth) and
+// $page_motif, a slug from motifs.php that picks the page's dye colours.
+$body_class = $body_class ?? '';
+$page_motif = $page_motif ?? 'parang';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-motif="<?php echo escape($page_motif); ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -39,17 +44,17 @@ $og_image_url = absolute_url($og_image ?? SITE_PATH . '/assets/images/og-image.p
     <link rel="icon" type="image/png" sizes="32x32" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon-16x16.png">
     <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="mask-icon" href="<?php echo SITE_PATH; ?>/assets/favicon/safari-pinned-tab.svg" color="#c4872c">
+    <link rel="mask-icon" href="<?php echo SITE_PATH; ?>/assets/favicon/safari-pinned-tab.svg" color="#141414">
     <link rel="manifest" href="<?php echo SITE_PATH; ?>/assets/favicon/site.webmanifest">
-    <meta name="theme-color" content="#2a1a0e">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#efece4">
+    <?php // The font is our own copy (assets/fonts), so pages don't contact Google Fonts. ?>
+    <link rel="preload" href="<?php echo SITE_PATH; ?>/assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="<?php echo asset_url('assets/css/styles.css'); ?>">
+    <script>document.documentElement.classList.add('js');</script>
     <?php // Without JS, main.js never adds .is-visible, so show the scroll-reveal content anyway. ?>
     <noscript><style>.reveal, .product-card { opacity: 1 !important; transform: none !important; }</style></noscript>
 </head>
-<body>
+<body<?php echo $body_class !== '' ? ' class="' . escape($body_class) . '"' : ''; ?>>
     <a class="skip-link" href="#main">Skip to content</a>
 
     <?php if (is_preview_mode()): ?>
@@ -60,15 +65,13 @@ $og_image_url = absolute_url($og_image ?? SITE_PATH . '/assets/images/og-image.p
 
     <header class="header">
         <div class="header-content">
-            <div class="header-left">
-                <div class="logo-section">
-                    <?php // Each page has its own <h1>, so the site name is a plain paragraph. ?>
-                    <p class="logo">
-                        <a href="<?php echo SITE_PATH; ?>/"><?php echo SITE_NAME; ?></a>
-                    </p>
-                    <p class="tagline"><?php echo SITE_TAGLINE; ?></p>
-                </div>
-            </div>
+            <?php // Each page has its own <h1>, so the site name is a plain paragraph. The mark is the favicon's kawung flower. ?>
+            <p class="logo">
+                <a href="<?php echo SITE_PATH; ?>/">
+                    <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" fill="#141414"/><g fill="#d9a441"><ellipse cx="16" cy="9" rx="3.6" ry="6.2"/><ellipse cx="16" cy="23" rx="3.6" ry="6.2"/><ellipse cx="9" cy="16" rx="6.2" ry="3.6"/><ellipse cx="23" cy="16" rx="6.2" ry="3.6"/></g><circle cx="16" cy="16" r="1.8" fill="#efece4"/></svg>
+                    <?php echo SITE_NAME; ?>
+                </a>
+            </p>
             <nav class="nav" aria-label="Main">
                 <ul>
                     <li><a href="<?php echo SITE_PATH; ?>/"<?php echo $current_page === 'index.php' ? ' class="active" aria-current="page"' : ''; ?>>Home</a></li>

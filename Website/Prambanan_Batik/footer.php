@@ -30,5 +30,9 @@
         </div>
     </footer>
     <script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>
+    <?php if (!empty($load_cloth)): ?>
+        <?php // The 3D cloth: home page only. It's a module, so old browsers skip it and keep the still picture. ?>
+        <script type="module" src="<?php echo asset_url('assets/js/cloth.js'); ?>"></script>
+    <?php endif; ?>
 </body>
 </html>

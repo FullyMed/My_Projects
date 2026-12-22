@@ -57,9 +57,6 @@ if ($pdo !== null) {
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
     <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
     <style>
         .stats-grid {
@@ -69,33 +66,32 @@ if ($pdo !== null) {
             margin-bottom: 2rem;
         }
         .stat-card {
-            background: #fff;
-            border: 1px solid #ecddd0;
-            border-radius: 0.75rem;
+            background: var(--admin-surface);
+            border: 1px solid var(--admin-border);
             padding: 1.25rem 1.5rem;
-            text-align: center;
         }
         .stat-number {
-            font-size: 2rem;
+            font-size: 2.25rem;
             font-weight: 700;
-            color: #2a1a0e;
+            letter-spacing: -0.03em;
+            color: var(--admin-primary);
             font-variant-numeric: tabular-nums;
             line-height: 1;
             margin-bottom: 0.25rem;
         }
         .stat-label {
-            font-size: 0.8125rem;
-            color: #6b5742;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--admin-muted);
         }
         .recent-table td, .recent-table th {
             padding: 0.6rem 0.75rem;
             font-size: 0.875rem;
         }
         .star-badge {
-            color: #7a5230;
+            color: var(--admin-primary);
             font-weight: 700;
+            font-variant-numeric: tabular-nums;
         }
     </style>
 </head>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prambanan Batik regression checks (90 checks). Lived outside the repo until 2026-12-07;
+# Prambanan Batik regression checks (104 checks). Lived outside the repo until 2026-12-07;
 # it now sits in the project folder (it holds no secrets: it reads them from .env).
 #
 # How to run (Git Bash):
@@ -7,8 +7,9 @@
 #   2. In two other terminals, from the project folder, start two PHP servers:
 #        BASE_URL=http://localhost:8092 /c/XAMPP/php/php.exe -d error_reporting=-1 -d display_errors=0 -d log_errors=1 -d error_log="$TMP/strict.log" -S localhost:8092
 #        BASE_URL=http://localhost:8093 DB_PORT=1 /c/XAMPP/php/php.exe -S localhost:8093     # DB-down server for preview mode
-#   3. bash prambanan_batik_checks.sh   (from the project folder)   → expect "RESULT: 90 passed, 0 failed"
-#      Then check that $TMP/strict.log has no PHP warnings.
+#   3. bash prambanan_batik_checks.sh   (from the project folder)   → expect "RESULT: 104 passed, 0 failed"
+#      Then check that $TMP/strict.log has no PHP warnings. One line is expected: "Failed to create
+#      category: ... Duplicate entry 'Accessories'", the app's own log of the duplicate-name check.
 # It reads the DB password and the local test admin from the project's .env, creates test
 # rows named TST-*, and deletes them again at the end. Some checks match exact page wording,
 # so update them if the copy changes.
@@ -40,10 +41,10 @@ for u in / /products.php "/products.php?category=accessories" "/products.php?cat
 done
 check "404 unknown product" $(has "$(code "$B/product.php?id=999")" 404)
 H=$(get "$B/")
-check "home hero" $(has "$H" "Indonesian batik, made by hand")
-check "home button" $(has "$H" "Browse the collection")
+check "home hero" $(has "$H" "One line of wax")
+check "home button" $(has "$H" "See the collection")
 check "home section" $(has "$H" "Top-rated batik")
-check "tagline" $(has "$H" "Handmade Indonesian batik")
+check "no handmade claim" $(hasnt "$H" "made by hand")
 check "footer copy" $(has "$H" "check out on Shopee or Tokopedia")
 check "nav sentence case" $(has "$H" ">Batik collection</a>")
 check "no preview banner when DB up" $(hasnt "$H" "Preview mode")
@@ -70,10 +71,34 @@ check "404 button" $(has "$N4" "Go to the home page")
 T=$(get "$B/terms.php"); PV=$(get "$B/privacy.php")
 check "terms updated date" $(has "$T" "Last updated: October 2026")
 check "terms plain" $(has "$T" "We don't take orders or payments on this site")
-check "privacy updated date" $(has "$PV" "Last updated: October 2026")
+check "privacy updated date" $(has "$PV" "Last updated: December 2026")
 check "privacy retention" $(has "$PV" "more than a day old")
 check "privacy no public form" $(has "$PV" "You can't post a review on the site yourself")
 check "no em dash on public pages" $(hasnt "$H$C$PR$N4$T$PV" "—")
+# v3.0.0 redesign (2026-12-22): motif picker, cloth, motif filter, motif notes, own font.
+check "motif picker" $(has "$H" ">Four motifs<")
+check "motif data for the cloth" $(has "$H" 'id="motif-data"')
+check "cloth script on home" $(has "$H" "assets/js/cloth.js")
+check "no cloth script on collection" $(hasnt "$C" "assets/js/cloth.js")
+check "unesco source on home" $(has "$H" "ich.unesco.org")
+MK=$(get "$B/products.php?motif=kawung")
+check "motif filter title" $(has "$MK" "<title>Kawung batik - Prambanan Batik</title>")
+check "motif filter heading" $(has "$MK" "<h1>Kawung batik</h1>")
+check "unknown motif ignored" $(has "$(get "$B/products.php?motif=nope")" "<title>Batik collection - Prambanan Batik</title>")
+check "motif note on product" $(has "$PR" "The motif: Parang")
+check "motif source on product" $(has "$PR" "kratonjogja.id/kagungan-dalem/12-motif-batik-larangan-keraton-yogyakarta/")
+check "magnifier toggle on product" $(has "$PR" ' zoom-toggle" aria-pressed="false"')
+check "fonts are self-hosted (CSP)" $(curl -sI "$B/" | grep -i "content-security-policy" | grep -qF "font-src 'self'" && echo 1 || echo 0)
+check "no Google Fonts on public pages" $(hasnt "$H$C$PR$N4$T$PV" "fonts.googleapis.com")
+check "no Google Fonts on admin login" $(hasnt "$(get "$B/admin/login.php")" "fonts.googleapis.com")
+# Finishing pass (2026-12-22): category and motif pages in the sitemap, icons in the new colours.
+SM=$(get "$B/sitemap.php")
+check "sitemap lists category pages" $(has "$SM" "/products.php?category=accessories</loc>")
+check "sitemap lists motif pages with products" $(has "$SM" "/products.php?motif=parang</loc>")
+check "sitemap skips motif pages with no products" $(hasnt "$SM" "/products.php?motif=kawung</loc>")
+check "favicon in the new colours" $(has "$(get "$B/assets/favicon/favicon.svg")" 'fill="#141414"')
+check "placeholder in the new colours" $(hasnt "$(get "$B/assets/images/product-placeholder.svg")" "#2a1a0e")
+check "favicon builder refuses the web" $(has "$(code "$B/assets/favicon/favicon-build.php")" 404)
 
 echo "== Preview mode (DB down)"
 D=$(curl -s "$N/")

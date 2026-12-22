@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T03:36:36+00:00",
+  "title": "Design System: Prambanan Batik",
+  "extensions": {
+    "colorMeta": {
+      "cotton": {
+        "role": "neutral",
+        "displayName": "Unbleached Cotton",
+        "canonical": "oklch(94.3% 0.011 90)",
+        "purpose": "The page and the cloth.",
+        "tonalRamp": [
+          "oklch(15% 0.003 90)",
+          "oklch(26% 0.005 90)",
+          "oklch(38% 0.008 90)",
+          "oklch(49% 0.010 90)",
+          "oklch(61% 0.010 90)",
+          "oklch(72% 0.008 90)",
+          "oklch(84% 0.005 90)",
+          "oklch(95% 0.003 90)"
+        ]
+      },
+      "cotton-deep": {
+        "role": "neutral",
+        "displayName": "Cotton Deep",
+        "canonical": "oklch(90.0% 0.017 92)",
+        "purpose": "Scrollbar track, quiet fills.",
+        "tonalRamp": [
+          "oklch(15% 0.005 92)",
+          "oklch(26% 0.008 92)",
+          "oklch(38% 0.011 92)",
+          "oklch(49% 0.015 92)",
+          "oklch(61% 0.015 92)",
+          "oklch(72% 0.011 92)",
+          "oklch(84% 0.008 92)",
+          "oklch(95% 0.005 92)"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Lamp Ink",
+        "canonical": "oklch(19.1% 0.000 90)",
+        "purpose": "Text on cotton, primary buttons, focus rings on light grounds.",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink Soft",
+        "canonical": "oklch(41.4% 0.013 82)",
+        "purpose": "Secondary text on cotton (7.4:1).",
+        "tonalRamp": [
+          "oklch(15% 0.003 82)",
+          "oklch(26% 0.006 82)",
+          "oklch(38% 0.009 82)",
+          "oklch(49% 0.011 82)",
+          "oklch(61% 0.011 82)",
+          "oklch(72% 0.009 82)",
+          "oklch(84% 0.006 82)",
+          "oklch(95% 0.003 82)"
+        ]
+      },
+      "wax": {
+        "role": "secondary",
+        "displayName": "Hot Wax",
+        "canonical": "oklch(75.1% 0.130 80)",
+        "purpose": "The canting line, progress bar, selection, admin current page. Never text on cotton.",
+        "tonalRamp": [
+          "oklch(15% 0.035 80)",
+          "oklch(26% 0.062 80)",
+          "oklch(38% 0.089 80)",
+          "oklch(49% 0.116 80)",
+          "oklch(61% 0.116 80)",
+          "oklch(72% 0.089 80)",
+          "oklch(84% 0.062 80)",
+          "oklch(95% 0.035 80)"
+        ]
+      },
+      "glow": {
+        "role": "secondary",
+        "displayName": "Tip Glow",
+        "canonical": "oklch(88.5% 0.118 83)",
+        "purpose": "Fresh wax at the canting tip; focus rings and hover fills on dark grounds.",
+        "tonalRamp": [
+          "oklch(15% 0.032 83)",
+          "oklch(26% 0.057 83)",
+          "oklch(38% 0.081 83)",
+          "oklch(49% 0.106 83)",
+          "oklch(61% 0.106 83)",
+          "oklch(72% 0.081 83)",
+          "oklch(84% 0.057 83)",
+          "oklch(95% 0.032 83)"
+        ]
+      },
+      "star": {
+        "role": "neutral",
+        "displayName": "Star Brown",
+        "canonical": "oklch(49.3% 0.104 63)",
+        "purpose": "Filled rating stars on cotton (4.9:1).",
+        "tonalRamp": [
+          "oklch(15% 0.028 63)",
+          "oklch(26% 0.050 63)",
+          "oklch(38% 0.072 63)",
+          "oklch(49% 0.094 63)",
+          "oklch(61% 0.094 63)",
+          "oklch(72% 0.072 63)",
+          "oklch(84% 0.050 63)",
+          "oklch(95% 0.028 63)"
+        ]
+      },
+      "parang-indigo": {
+        "role": "tertiary",
+        "displayName": "Parang Indigo",
+        "canonical": "oklch(32.9% 0.091 265)",
+        "purpose": "Default dye (--dye).",
+        "tonalRamp": [
+          "oklch(15% 0.025 265)",
+          "oklch(26% 0.044 265)",
+          "oklch(38% 0.062 265)",
+          "oklch(49% 0.081 265)",
+          "oklch(61% 0.081 265)",
+          "oklch(72% 0.062 265)",
+          "oklch(84% 0.044 265)",
+          "oklch(95% 0.025 265)"
+        ]
+      },
+      "parang-deep": {
+        "role": "tertiary",
+        "displayName": "Night Indigo",
+        "canonical": "oklch(22.2% 0.052 263)",
+        "purpose": "Default deep dye (--deep): collection head, 404, picker.",
+        "tonalRamp": [
+          "oklch(15% 0.014 263)",
+          "oklch(26% 0.025 263)",
+          "oklch(38% 0.036 263)",
+          "oklch(49% 0.047 263)",
+          "oklch(61% 0.047 263)",
+          "oklch(72% 0.036 263)",
+          "oklch(84% 0.025 263)",
+          "oklch(95% 0.014 263)"
+        ]
+      },
+      "kawung-soga": {
+        "role": "tertiary",
+        "displayName": "Kawung Soga",
+        "canonical": "oklch(40.5% 0.081 52)",
+        "purpose": "Dye when Kawung is on show.",
+        "tonalRamp": [
+          "oklch(15% 0.022 52)",
+          "oklch(26% 0.039 52)",
+          "oklch(38% 0.056 52)",
+          "oklch(49% 0.073 52)",
+          "oklch(61% 0.073 52)",
+          "oklch(72% 0.056 52)",
+          "oklch(84% 0.039 52)",
+          "oklch(95% 0.022 52)"
+        ]
+      },
+      "kawung-deep": {
+        "role": "tertiary",
+        "displayName": "Kawung Deep",
+        "canonical": "oklch(22.9% 0.039 51)",
+        "purpose": "Deep dye when Kawung is on show.",
+        "tonalRamp": [
+          "oklch(15% 0.011 51)",
+          "oklch(26% 0.019 51)",
+          "oklch(38% 0.027 51)",
+          "oklch(49% 0.035 51)",
+          "oklch(61% 0.035 51)",
+          "oklch(72% 0.027 51)",
+          "oklch(84% 0.019 51)",
+          "oklch(95% 0.011 51)"
+        ]
+      },
+      "truntum-red": {
+        "role": "tertiary",
+        "displayName": "Truntum Mengkudu Red",
+        "canonical": "oklch(39.9% 0.125 30)",
+        "purpose": "Dye when Truntum is on show.",
+        "tonalRamp": [
+          "oklch(15% 0.034 30)",
+          "oklch(26% 0.060 30)",
+          "oklch(38% 0.086 30)",
+          "oklch(49% 0.112 30)",
+          "oklch(61% 0.112 30)",
+          "oklch(72% 0.086 30)",
+          "oklch(84% 0.060 30)",
+          "oklch(95% 0.034 30)"
+        ]
+      },
+      "truntum-deep": {
+        "role": "tertiary",
+        "displayName": "Truntum Deep",
+        "canonical": "oklch(21.7% 0.056 31)",
+        "purpose": "Deep dye when Truntum is on show.",
+        "tonalRamp": [
+          "oklch(15% 0.015 31)",
+          "oklch(26% 0.027 31)",
+          "oklch(38% 0.038 31)",
+          "oklch(49% 0.050 31)",
+          "oklch(61% 0.050 31)",
+          "oklch(72% 0.038 31)",
+          "oklch(84% 0.027 31)",
+          "oklch(95% 0.015 31)"
+        ]
+      },
+      "mega-mendung-blue": {
+        "role": "tertiary",
+        "displayName": "Mega Mendung Cirebon Blue",
+        "canonical": "oklch(44.7% 0.115 254)",
+        "purpose": "Dye when Mega Mendung is on show.",
+        "tonalRamp": [
+          "oklch(15% 0.031 254)",
+          "oklch(26% 0.055 254)",
+          "oklch(38% 0.079 254)",
+          "oklch(49% 0.103 254)",
+          "oklch(61% 0.103 254)",
+          "oklch(72% 0.079 254)",
+          "oklch(84% 0.055 254)",
+          "oklch(95% 0.031 254)"
+        ]
+      },
+      "mega-mendung-deep": {
+        "role": "tertiary",
+        "displayName": "Mega Mendung Deep",
+        "canonical": "oklch(25.2% 0.064 256)",
+        "purpose": "Deep dye when Mega Mendung is on show.",
+        "tonalRamp": [
+          "oklch(15% 0.017 256)",
+          "oklch(26% 0.031 256)",
+          "oklch(38% 0.044 256)",
+          "oklch(49% 0.057 256)",
+          "oklch(61% 0.057 256)",
+          "oklch(72% 0.044 256)",
+          "oklch(84% 0.031 256)",
+          "oklch(95% 0.017 256)"
+        ]
+      },
+      "admin-surface": {
+        "role": "neutral",
+        "displayName": "Admin Sheet",
+        "canonical": "oklch(98.2% 0.005 95)",
+        "purpose": "Admin cards and tables.",
+        "tonalRamp": [
+          "oklch(15% 0.001 95)",
+          "oklch(26% 0.003 95)",
+          "oklch(38% 0.004 95)",
+          "oklch(49% 0.005 95)",
+          "oklch(61% 0.005 95)",
+          "oklch(72% 0.004 95)",
+          "oklch(84% 0.003 95)",
+          "oklch(95% 0.001 95)"
+        ]
+      },
+      "admin-border": {
+        "role": "neutral",
+        "displayName": "Admin Rule",
+        "canonical": "oklch(86.1% 0.018 89)",
+        "purpose": "Admin borders and field outlines.",
+        "tonalRamp": [
+          "oklch(15% 0.005 89)",
+          "oklch(26% 0.009 89)",
+          "oklch(38% 0.013 89)",
+          "oklch(49% 0.017 89)",
+          "oklch(61% 0.017 89)",
+          "oklch(72% 0.013 89)",
+          "oklch(84% 0.009 89)",
+          "oklch(95% 0.005 89)"
+        ]
+      },
+      "danger": {
+        "role": "error",
+        "displayName": "Brick",
+        "canonical": "oklch(49.3% 0.157 32)",
+        "purpose": "Delete buttons and error borders.",
+        "tonalRamp": [
+          "oklch(15% 0.043 32)",
+          "oklch(26% 0.076 32)",
+          "oklch(38% 0.108 32)",
+          "oklch(49% 0.141 32)",
+          "oklch(61% 0.141 32)",
+          "oklch(72% 0.108 32)",
+          "oklch(84% 0.076 32)",
+          "oklch(95% 0.043 32)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home headline, collection and 404 titles. At most 6rem, never tighter than -0.04em."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles, legal page titles, the reviews heading."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "The line under a display title, ink-soft on cotton."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text, 65 to 75 characters a line."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels, category tags, captions. Sentence case, never above a heading."
+      }
+    },
+    "shadows": [
+      {
+        "name": "magnifier-lens",
+        "value": "0 0 0 1px rgba(20,20,20,0.35), 0 12px 32px rgba(20,20,20,0.25)",
+        "purpose": "The only shadow: the product magnifier lens floating over a photo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Default for every UI transition (--ease-out)."
+      },
+      {
+        "name": "ease-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Longer one-time reveals (--ease-expo)."
+      },
+      {
+        "name": "fast",
+        "value": "160ms",
+        "purpose": "Press feedback, scale(0.97) (--fast)."
+      },
+      {
+        "name": "base",
+        "value": "200ms",
+        "purpose": "Hover fills, colour and border changes (--base)."
+      },
+      {
+        "name": "dye-change",
+        "value": "600ms",
+        "purpose": "Large surfaces changing dye when a motif is picked."
+      },
+      {
+        "name": "cloth-spring",
+        "value": "JS spring in cloth.js",
+        "purpose": "The finished cloth follows the mouse with a spring; off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "max-width: 599px",
+        "purpose": "One-column grid, edge-to-edge picker."
+      },
+      {
+        "name": "tablet",
+        "value": "max-width: 899px",
+        "purpose": "Cloth lifts to the top; picker starts at 40svh."
+      },
+      {
+        "name": "desktop",
+        "value": "min-width: 900px",
+        "purpose": "Cloth pulls back right, picker left; sticky product photo."
+      },
+      {
+        "name": "admin-phone",
+        "value": "max-width: 768px",
+        "purpose": "Admin sidebar becomes a sideways-scrolling bar."
+      },
+      {
+        "name": "fine-pointer",
+        "value": "(hover: hover) and (pointer: fine)",
+        "purpose": "All hover effects live here."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action (\"See the collection\", \"Save product\"). Ink on cotton; fills with the current dye on hover.",
+      "html": "<button class=\"ds-btn-primary\">See the collection</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 48px; padding: 0.75rem 1.5rem; border: 2px solid transparent; border-radius: 0; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; font-size: 1rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-decoration: none; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), color 200ms cubic-bezier(0.23, 1, 0.32, 1), border-color 200ms cubic-bezier(0.23, 1, 0.32, 1); background: #141414; color: #efece4; } .ds-btn-primary:hover { background: #1d3263; } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
+    },
+    {
+      "name": "Primary button on dye",
+      "kind": "button",
+      "refersTo": "button-primary-on-dark",
+      "description": "The same action inside an .on-dark block: cotton on the deep dye, glow on hover and focus.",
+      "html": "<div class=\"ds-on-dark\"><button class=\"ds-btn-on-dark\">Show me Parang batik</button></div>",
+      "css": ".ds-on-dark { background: #0e1a33; padding: 2rem; } .ds-btn-on-dark { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 48px; padding: 0.75rem 1.5rem; border: 2px solid transparent; border-radius: 0; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; font-size: 1rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-decoration: none; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), color 200ms cubic-bezier(0.23, 1, 0.32, 1), border-color 200ms cubic-bezier(0.23, 1, 0.32, 1); background: #efece4; color: #141414; } .ds-btn-on-dark:hover { background: #ffd27a; } .ds-btn-on-dark:active { transform: scale(0.97); } .ds-btn-on-dark:focus-visible { outline: 2px solid #ffd27a; outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A second action beside a primary one. Outlined in currentColor; fills ink on hover.",
+      "html": "<button class=\"ds-btn-secondary\">All batik</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 48px; padding: 0.75rem 1.5rem; border: 2px solid transparent; border-radius: 0; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; font-size: 1rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-decoration: none; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), color 200ms cubic-bezier(0.23, 1, 0.32, 1), border-color 200ms cubic-bezier(0.23, 1, 0.32, 1); background: transparent; color: #141414; border-color: currentColor; } .ds-btn-secondary:hover { background: #141414; color: #efece4; border-color: #141414; } .ds-btn-secondary:active { transform: scale(0.97); } .ds-btn-secondary:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
+    },
+    {
+      "name": "Story label",
+      "kind": "card",
+      "refersTo": "story-label",
+      "description": "A cotton wall card that holds one stage of the home story over the cloth, so text never sits on the pattern.",
+      "html": "<div class=\"ds-stage\"><div class=\"ds-story-label\"><h2>Then the dye</h2><p>The cloth goes into the dye. Where there is wax, the dye can't reach, so those lines stay the colour of the cotton.</p></div></div>",
+      "css": ".ds-stage { background: #1d3263; padding: 2rem; } .ds-story-label { width: min(100%, 30rem); padding: clamp(1.5rem, 3vw, 2.25rem); background: #efece4; color: #141414; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; } .ds-story-label h2 { margin: 0 0 1.25rem; font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.035em; } .ds-story-label p { margin: 0; font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.5rem); line-height: 1.4; letter-spacing: -0.01em; }"
+    },
+    {
+      "name": "Motif option",
+      "kind": "chip",
+      "refersTo": "motif-chip",
+      "description": "One choice in the home motif picker: a swatch from motifs.php beside the name, on the deep dye. Checked has a cotton border.",
+      "html": "<div class=\"ds-picker\"><label class=\"ds-motif-option\"><input type=\"radio\" name=\"ds-motif\" checked><span class=\"ds-motif-face\"><svg viewBox=\"0 0 48 48\" width=\"40\" height=\"40\" aria-hidden=\"true\"><rect width=\"48\" height=\"48\" fill=\"#6b3b1b\"/><g fill=\"#efece4\"><ellipse cx=\"24\" cy=\"12\" rx=\"6\" ry=\"10\"/><ellipse cx=\"24\" cy=\"36\" rx=\"6\" ry=\"10\"/><ellipse cx=\"12\" cy=\"24\" rx=\"10\" ry=\"6\"/><ellipse cx=\"36\" cy=\"24\" rx=\"10\" ry=\"6\"/></g></svg>Kawung</span></label></div>",
+      "css": ".ds-picker { background: #2b170b; padding: 1.5rem; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; color: #efece4; } .ds-motif-option { position: relative; display: block; max-width: 16rem; } .ds-motif-option input { position: absolute; opacity: 0; width: 1px; height: 1px; } .ds-motif-face { display: flex; align-items: center; gap: 0.75rem; min-height: 64px; padding: 0.5rem 0.75rem 0.5rem 0.5rem; border: 2px solid rgba(239,236,228,0.28); font-weight: 600; cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), border-color 200ms cubic-bezier(0.23, 1, 0.32, 1), background-color 200ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-motif-option:hover .ds-motif-face { border-color: rgba(239,236,228,0.6); } .ds-motif-option input:checked + .ds-motif-face { border-color: #efece4; background: rgba(239,236,228,0.1); } .ds-motif-option input:focus-visible + .ds-motif-face { outline: 2px solid #ffd27a; outline-offset: 3px; } .ds-motif-option input:active + .ds-motif-face { transform: scale(0.97); }"
+    },
+    {
+      "name": "Motif filter chip",
+      "kind": "chip",
+      "refersTo": "motif-chip",
+      "description": "The collection filter (products.php?motif=slug). Rule border on cotton; the current motif is filled ink with aria-current.",
+      "html": "<nav class=\"ds-filter\"><a href=\"#\" class=\"ds-chip\">All</a><a href=\"#\" class=\"ds-chip\" aria-current=\"page\">Kawung</a></nav>",
+      "css": ".ds-filter { display: flex; gap: 0.5rem; background: #efece4; padding: 1rem; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; } .ds-chip { display: inline-flex; align-items: center; min-height: 48px; padding: 0 0.9rem; border: 2px solid rgba(20,20,20,0.12); color: #141414; text-decoration: none; font-weight: 600; transition: border-color 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-chip:hover { border-color: #141414; } .ds-chip:active { transform: scale(0.97); } .ds-chip[aria-current=\"page\"] { background: #141414; border-color: #141414; color: #efece4; } .ds-chip:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
+    },
+    {
+      "name": "Select field",
+      "kind": "input",
+      "refersTo": "admin-input",
+      "description": "Public form field (the category select): 2px ink border on cotton, square, 16px text on phones.",
+      "html": "<label class=\"ds-field\">Category<select><option>All batik</option><option>Clothing</option></select></label>",
+      "css": ".ds-field { display: grid; gap: 0.35rem; max-width: 18rem; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; font-size: 0.875rem; font-weight: 600; color: #4f4b44; background: #efece4; padding: 1rem; } .ds-field select { min-height: 48px; padding: 0 1rem; border: 2px solid #141414; border-radius: 0; background: #efece4; color: #141414; font: inherit; font-size: 1rem; font-weight: 400; } .ds-field select:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
+    },
+    {
+      "name": "Header navigation",
+      "kind": "nav",
+      "description": "Two text links on the right; the current page is underlined with aria-current. The underline grows in on hover.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Home</a><a href=\"#\">Collection</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 1.5rem; background: #efece4; padding: 1rem; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; } .ds-nav a { display: inline-flex; align-items: center; min-height: 44px; color: #141414; font-weight: 500; text-decoration: none; background: linear-gradient(currentColor, currentColor) left 75% / 0 2px no-repeat; transition: background-size 200ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-nav a:hover, .ds-nav a[aria-current=\"page\"] { background-size: 100% 2px; } .ds-nav a:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
+    },
+    {
+      "name": "Admin button",
+      "kind": "button",
+      "refersTo": "admin-button",
+      "description": "The calmer admin panel: same ink button at 40px; row actions in tables are outlined, deletes in brick.",
+      "html": "<div class=\"ds-admin\"><button class=\"ds-admin-btn\">Save product</button><button class=\"ds-admin-row\">Edit</button><button class=\"ds-admin-row ds-admin-danger\">Delete</button></div>",
+      "css": ".ds-admin { display: flex; gap: 0.5rem; background: #faf9f5; padding: 1rem; font-family: 'Bricolage Grotesque', 'Segoe UI', Roboto, Arial, sans-serif; } .ds-admin-btn, .ds-admin-row { min-height: 40px; padding: 0.5rem 1.1rem; border: 1.5px solid #141414; border-radius: 0; font: inherit; font-weight: 600; cursor: pointer; transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), color 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-admin-btn { background: #141414; color: #efece4; } .ds-admin-btn:hover { background: #1d3263; border-color: #1d3263; } .ds-admin-row { background: transparent; color: #141414; } .ds-admin-row:hover { background: #141414; color: #efece4; } .ds-admin-danger { color: #a8321f; border-color: #a8321f; } .ds-admin-danger:hover { background: #a8321f; color: #fff; } .ds-admin-btn:active, .ds-admin-row:active { transform: scale(0.97); } .ds-admin-btn:focus-visible, .ds-admin-row:focus-visible { outline: 2px solid #141414; outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Canting Table",
+    "overview": "**Creative North Star: \"The Canting Table\"**\n\nBatik gets its pattern by keeping dye out: hot wax goes on with a canting, the cloth goes into the dye, and the waxed lines stay the colour of the cotton. The site is built on that one fact. The home page is a single large cloth, drawn in WebGL, that a canting waxes row by row as you scroll; then the dye rises from the bottom, the wax lifts off, and the finished batik pulls back so you can pick a motif. Every other page borrows a piece of the same cloth: the collection head, the 404 page, the product's motif note and the social card all show the motif in cotton lines on its own dye.\n\nThe mood is a quiet cloth museum at night: plain unbleached cotton, amber wax, deep dye, ink type, a lot of space, nothing that glitters. Colour fills whole surfaces rather than sitting in thin lines. There is one typeface, set very large and tight for display and calm for reading. The admin panel is the same material, turned down: cotton page, ink text, an indigo sidebar, wax only for the current page.\n\nMotif shapes come from one place (`motifs.php`), and each motif carries a cited source for its name and meaning. Sacred images (temple reliefs, deities, garuda wings, meru, naga) are never used as decoration.",
+    "keyCharacteristics": [
+      "One cloth, one story: plain cotton, wax, dye, finished batik.",
+      "Each motif brings its own dye, and the page colour follows the motif on show.",
+      "One self-hosted typeface, Bricolage Grotesque, from 6rem display down to 0.875rem labels.",
+      "Square corners everywhere; borders and filled blocks instead of shadows.",
+      "Motion only where it explains the process; still pictures stand in for it."
+    ],
+    "rules": [
+      {
+        "name": "The Dye Follows the Cloth Rule",
+        "body": "A dark surface takes `--deep`, never a fixed indigo, so it changes when the motif changes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Wax Is Not Ink Rule",
+        "body": "Wax and glow are for lines, fills, rings and marks. Text on cotton is ink or ink-soft; text on a dye is cotton.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Eyebrow Rule",
+        "body": "Nothing small sits above a heading: no kickers, no section numbers. Context goes after the heading or in the lede.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "If something needs to stand out, give it a solid ground or a 1.5px ink border, not a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every motif shape from `motifs.php` and show its source next to its meaning.",
+      "Do set dark surfaces with `--deep` and `--dye` so they follow the motif on show.",
+      "Do keep display text at or below 6rem and at or above -0.04em tracking.",
+      "Do keep hover effects inside `(hover: hover) and (pointer: fine)` and give every pressable thing `scale(0.97)` on press.",
+      "Do give every moving piece a still equivalent for reduced motion and no WebGL."
+    ],
+    "donts": [
+      "Don't put small labels or numbers above headings.",
+      "Don't use rows of icon cards, gradient text, glass, or a cream page with thin gold lines.",
+      "Don't use temple reliefs, deities, garuda wings, meru, naga, huk or cemukiran as decoration.",
+      "Don't round corners or add drop shadows (the magnifier lens is the only one).",
+      "Don't load fonts or scripts from another host; the CSP allows only the site's own."
+    ]
+  }
+}

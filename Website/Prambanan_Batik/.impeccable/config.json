@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "assets/images/og-image-source.html"
+        ],
+        "createdAt": "2026-12-22T03:40:05.345Z",
+        "reason": "Claude design decision, documented in DESIGN.md: #efece4 is the Unbleached Cotton token, the literal colour of the cloth in the canting-table world, set against a full indigo Parang panel and ink type, with no gold lines"
+      }
+    ]
+  }
+}

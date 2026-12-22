@@ -4,20 +4,26 @@ A catalog website for Indonesian batik, built with PHP and MySQL. Visitors brows
 
 ## Still to do
 
-Last checked 2026-12-17.
+Last checked 2026-12-22.
 
 - **Contact email.** `CONTACT_EMAIL` is still the placeholder `hello@prambananbatik.com`. The Terms and Privacy pages show it, so set your real address in `.env` (or as an environment variable) before launch.
-- **Product photos.** The sample products in `seed.sql` and the preview data use free Unsplash photos that show real batik, but they aren't your products. Add your own photos in Admin → Products → Images.
+- **Sample content to replace.** Everything in the catalog is a sample until you add your own:
+  - the 8 product photos (free Unsplash photos of real batik, but not your products, and only 600px wide). Add yours in Admin → Products → Images, at least 1600px wide so the magnifier has detail to show;
+  - the 8 sample products and 10 sample reviews in `seed.sql` (delete them in the admin panel once your own are in);
+  - in preview mode only, the 3 made-up reviews in `product.php` and the made-up review counts in `get_sample_batik_products()` (`functions.php`).
+- **About the shop.** The site says nothing about who makes the batik, where it comes from or how old the shop is. Add that only when you want to say it.
 - **Deploying.** Set `BASE_URL` to your domain, because the canonical and Open Graph URLs, `robots.txt` and the sitemap all come from it. If the site sits at the domain root, also change `ErrorDocument 404` in `.htaccess` to `/404.php`. See [Deploying to production](#deploying-to-production).
 - **Logout link.** Logging out uses a plain link, so another website could log an admin out by embedding that URL. It can't do anything worse than that. A POST button with a CSRF token would close the gap.
-- **Test script.** `prambanan_batik_checks.sh` in the project folder runs 90 checks on every page and admin action. Run instructions are at the top. Your host doesn't need it, and `.htaccess` blocks it.
-- **Optional ideas.** Category pages in the sitemap, and uploading product photos instead of pasting links.
+- **Test script.** `prambanan_batik_checks.sh` in the project folder runs 110 checks on every page and admin action. Run instructions are at the top. Your host doesn't need it, and `.htaccess` blocks it.
+- **Optional ideas.** Uploading product photos instead of pasting links, and turning on compression (`mod_deflate`) on your host.
 
 ## What the site does
 
 For visitors:
-- Browse batik by category, sorted by customer rating, on a layout that works on phones.
-- Open a product to see all its photos (click a small one to make it big), price in rupiah, description and reviews, then follow a buy button to Shopee, Tokopedia or another store.
+- **The cloth on the home page.** One big piece of cotton fills the screen. As you scroll, a canting draws a line of wax across it, the dye rises, the wax comes off and the finished batik pulls back. It follows the mouse. Phones and slower computers get a lighter version, and with reduced motion, no 3D support or no JavaScript you see a still picture of the same cloth that changes with the text.
+- **Four motifs.** Parang, Kawung, Truntum and Mega Mendung, each with what it means and a link to the source we checked it against (the Yogyakarta palace, Indonesia's tourism ministry, UNESCO). Picking one changes the pattern on the cloth and the page's colours, and links to matching products.
+- Browse batik by category or by motif, sorted by customer rating, on a layout that works from 320px phones to wide screens.
+- Open a product to see all its photos (click a small one to make it big) and look closer with the magnifier: a lens with the mouse, tap and drag on a phone, or the "Zoom in" button and arrow keys. Then see the price in rupiah, the description, the motif note (when the product names a motif) and reviews, and follow a buy button to Shopee, Tokopedia or another store.
 - Share any page and get a preview card on WhatsApp, Facebook, X or Discord. Product pages use the product's photo; other pages use a branded 1200×630 image.
 - Read the Terms of Use and Privacy Policy, linked from the footer.
 
@@ -27,17 +33,18 @@ Behind the scenes:
 - **Click tracking.** `go.php` records each buy-button click (product and marketplace) before sending the visitor on.
 - **Preview mode.** If the database is down or has no products, the site shows sample products under a banner instead of an error. With the database down, the pages also answer "503, try later", so Google doesn't index the samples.
 - **Graceful gaps.** A product without a photo, or whose photo link has died, shows a placeholder with the site's kawung motif. An empty category says "No batik here yet". Unknown pages and products get a styled 404 page.
-- **SEO.** Each page has its own title, description and canonical URL. Product pages carry structured data (name, photos, price, rating) for search results. There's an XML sitemap and a generated `robots.txt`.
+- **SEO.** Each page has its own title, description and canonical URL. Product pages carry structured data (name, photos, price, rating) for search results. There's an XML sitemap (home, collection, every category and motif page that has products, every product, the legal pages) and a generated `robots.txt`.
 - **Loading feedback.** A thin progress bar runs across the top when you change pages, product photos shimmer while they load, and submit buttons show a spinner.
 - **Login protection.** Five failed logins from one IP address lock that address out for 15 minutes.
-- **Accessible.** Every page passes a WCAG AA contrast check, works from the keyboard (skip link, visible focus ring), has one clear page heading, and uses touch targets of at least 44px on phones. Star ratings are read out as "Rated 4.5 out of 5". Motion is short and respects the reduced-motion setting.
+- **Accessible.** Every page passes a WCAG AA contrast check, works from the keyboard (skip link, visible focus ring), has one clear page heading, and uses touch targets of at least 44px on phones (48px for buttons). Star ratings are read out as "Rated 4.5 out of 5". Motion is short and respects the reduced-motion setting.
 - **Admin on a phone.** The admin sidebar turns into a row of links across the top, and wide tables scroll inside their card.
+- **No outside fonts or scripts.** The typeface (Bricolage Grotesque) is stored on the site, so pages don't contact Google Fonts, and the security policy only allows the site's own fonts.
 
 ## Tech stack
 
 - PHP 7.4 or newer, with PDO and the `finfo` extension
 - MySQL 8.0 or newer (MariaDB works too), using utf8mb4
-- Plain HTML, CSS and JavaScript, with no build step
+- Plain HTML, CSS and JavaScript, with no build step. The home page's cloth is plain WebGL, no library.
 - Apache, either XAMPP/WAMP locally or shared hosting in production. Nginx works, but it ignores `.htaccess`, so you'd need to copy those rules into the Nginx config.
 
 ## Running it locally
@@ -111,8 +118,9 @@ After that you can add admins, change their passwords and delete them in Admin �
 
 ```
 /
-├── index.php                    # Home page: hero + top-rated products
-├── products.php                 # Collection, with a category filter loaded from the DB
+├── index.php                    # Home page: the cloth story, the motif picker and top-rated products
+├── products.php                 # Collection, with category and motif filters
+├── motifs.php                   # The four motifs: names, meanings, sources, colours and pattern shapes
 ├── product.php                  # Product page with reviews
 ├── go.php                       # Records a buy-button click, then redirects to the store
 ├── sitemap.php                  # XML sitemap (still works when the DB is down)
@@ -129,11 +137,15 @@ After that you can add admins, change their passwords and delete them in Admin �
 ├── schema.sql                   # CREATE TABLE statements
 ├── seed.sql                     # Sample categories, products, photos and reviews
 ├── .env.example                 # Template for .env
+├── DESIGN.md                    # The design system (colours, type, components, rules)
+├── PRODUCT.md                   # Who the site is for and what it must do (design brief)
 ├── assets/
 │   ├── css/styles.css           # Site styles (.reveal and .product-card start invisible until main.js shows them)
-│   ├── js/main.js               # Scroll reveal, sticky header, photo loading and fallback, button spinners, progress bar (admin pages load it too)
-│   ├── images/                  # og-image.png (social preview) and its HTML source, product-placeholder.svg
-│   └── favicon/                 # favicon.svg (the source) plus exported ICO/PNG icons and site.webmanifest
+│   ├── js/main.js               # Scroll reveal, sticky header, photo loading and fallback, magnifier, button spinners, progress bar (admin pages load it too)
+│   ├── js/cloth.js              # The home page's WebGL cloth (home page only)
+│   ├── fonts/                   # Bricolage Grotesque, self-hosted
+│   ├── images/                  # og-image.png (social preview), its HTML source and og-image-build.php that writes it, product-placeholder.svg
+│   └── favicon/                 # favicon.svg (the source), favicon-build.php that writes the ICO/PNG icons, and site.webmanifest
 └── admin/
     ├── admin.css                # Admin panel styles
     ├── auth.php                 # Sessions, CSRF tokens, login rate limiting
@@ -197,6 +209,7 @@ Failed admin logins by IP address (`ip_address`, `attempted_at`), used for the l
 |-----|---------|
 | `/` | Home page |
 | `/products.php?category=<slug>` | Collection filtered to one category |
+| `/products.php?motif=<slug>` | Collection filtered to one motif (`parang`, `kawung`, `truntum`, `mega-mendung`); works with `category` too |
 | `/product.php?id=<id>` | Product page |
 | `/go.php?id=<id>&platform=<shopee\|tokopedia\|other>` | Buy-button redirect |
 | `/sitemap.php` | XML sitemap |
@@ -255,6 +268,12 @@ BATIK-001,Parang Batik Cloth,350000,Hand-drawn parang pattern on cotton,1,https:
 
 **The site can't connect to the database.** Check `.env` or your environment variables, including `DB_PORT` if your database isn't on 3306. Make sure MySQL is running and the user has privileges on the database. While the database is down, the admin panel shows a "can't reach the database" page (HTTP 503) and the public site switches to preview mode.
 
+**The home page shows a still picture, not the moving cloth.** That's expected when your system asks for reduced motion, when the browser has no WebGL (or it's turned off), or with JavaScript off. Check the browser console for a WebGL error; the page works either way, and the motif picker still changes the pattern.
+
+**The fonts look like Arial or Segoe UI.** The font files in `assets/fonts/` didn't load. Upload that folder with the rest of the site, and check that the host serves `.woff2` files.
+
+**A product has no "The motif" note.** The note appears only when the product's name or description contains a motif's name (for example "Kawung" or "Mega Mendung"). The same rule decides which products the motif filter finds.
+
 **The site shows old code.** Make sure the web root points at this folder (a junction or symlink), not an old copy of it.
 
 **Admin login fails.** Check that the password hash came from `password_hash()` (bcrypt), not SHA2. See [Create the first admin](#4-create-the-first-admin).
@@ -278,7 +297,9 @@ UPDATE products p SET
 
 **The CSV import skipped rows.** The summary lists each skipped row and the reason. The usual causes are prices written as `350.000` (write `350000`), a `category_id` that doesn't exist (the import page lists the valid ones), a comma inside a value that isn't wrapped in quotes, or a file over 5 MB.
 
-**The sitemap has no products.** Either there are no products yet or the site can't reach the database. The sitemap still lists the fixed pages, and answers 503 when the database is down.
+**The sitemap has no products.** Either there are no products yet or the site can't reach the database. The sitemap still lists the fixed pages, and answers 503 when the database is down. A category or motif page only appears once it has at least one product.
+
+**The browser tab still shows the old icon.** Browsers keep favicons for a long time. Open the icon file itself (`/assets/favicon/favicon.svg`) and reload it, or clear the browser's cache. To change the icon, edit `assets/favicon/favicon.svg` and follow the three steps at the top of `assets/favicon/favicon-build.php`.
 
 ## Maintenance
 
@@ -291,6 +312,20 @@ UPDATE products p SET
 Proprietary and confidential. All rights reserved.
 
 ## Version history
+
+- **v3.0.0** (2026-12-22): Redesign, "the canting table" (Impeccable, taste-skill, Emil Kowalski and UI/UX Pro Max skills)
+  - New look everywhere: unbleached cotton, ink, amber wax and four dyes, one self-hosted typeface (Bricolage Grotesque), very large headlines, square corners, no shadows. The old espresso, copper-gold and cream look and Cormorant Garamond with Inter are gone.
+  - Home page: one large cloth drawn in WebGL. Scrolling takes it from plain cotton to a line of wax, to dye, to finished batik, and it follows the mouse. A lighter version runs on phones and slower computers, and a still picture of the same cloth replaces it with reduced motion, without WebGL or without JavaScript.
+  - Motif picker: Parang, Kawung, Truntum and Mega Mendung, each with its meaning and a link to the source it was checked against. Picking one changes the cloth's pattern and the page's colours, and links to matching products. No sacred images (temple reliefs, deities, garuda wings and so on) are used as decoration.
+  - Collection: a new motif filter (`?motif=`), a dyed head with the motif's cloth, and a 4:5 photo grid.
+  - Product page: a magnifier (lens with a mouse, tap and drag on touch, a "Zoom in" button with arrow keys and Escape), and a motif note with its source when the product names a motif.
+  - 404, Terms and Privacy pages restyled. The Privacy Policy now says pages don't contact Google Fonts (last updated December 2026). The security policy allows only the site's own fonts.
+  - Admin panel: the same colours and font, calmer. Ink buttons, an indigo sidebar with the current page in wax, outlined row buttons in tables, and the import drop zone centred again. No change to what the admin does.
+  - No more "handmade" claims: the tagline, default description and social image no longer say the batik is made by hand, because nobody has confirmed it. The social image was rebuilt from the site's own Parang pattern (`og-image-build.php`).
+  - No change to the database, login, security, preview mode or prices.
+  - Icons and placeholder: the favicon set is redrawn as the header logo's kawung mark in ink, wax and cotton, and `assets/favicon/favicon-build.php` rebuilds every PNG and the ICO from `favicon.svg`. The photo placeholder uses the same mark on cotton.
+  - Sitemap: category pages, and motif pages that have products, are now listed.
+  - Checked with the check script (now 110 checks), a contrast audit of every public and admin page, keyboard, reduced-motion and no-WebGL runs, and every page from 320px to 1920px.
 
 - **v2.13.0** (2026-12-17): Bug fixes
   - Prices: typing `350.000` in the product form saved Rp 350. The form now asks for plain digits, as the CSV import already did.

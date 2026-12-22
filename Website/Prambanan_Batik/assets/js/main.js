@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
   initSelectMenus();
   initImageLoading();
   initProductThumbs();
+  initMagnifier();
   initFormLoadingStates();
   initNavProgressBar();
   initAdminNav();
@@ -125,6 +126,7 @@ function initProductThumbs() {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       delete main.dataset.fellBack;
+      main.dispatchEvent(new CustomEvent('photo-change'));
       main.src = link.href;
       main.alt = thumb.alt;
       links.forEach(function (l) { l.removeAttribute('aria-current'); });
@@ -239,4 +241,145 @@ function initNavProgressBar() {
       });
     }
   });
+}
+
+/* ── Product photo magnifier ─────────────────────────────────
+   Mouse: a round lens follows the pointer over the photo.
+   Touch: tap to zoom in at that spot, drag to look around, tap again to zoom out.
+   Keyboard: the "Zoom in" button, then the arrow keys to look around and Escape to stop.
+   Nothing happens for the placeholder picture. */
+function initMagnifier() {
+  const box = document.querySelector('[data-magnifier]');
+  const img = box && box.querySelector('.product-main-image');
+  if (!box || !img) return;
+  const bar = document.querySelector('.zoom-bar');
+  const toggle = document.querySelector('.zoom-toggle');
+  const ZOOM = 2.5;
+
+  const lens = document.createElement('div');
+  lens.className = 'magnifier-lens';
+  lens.setAttribute('aria-hidden', 'true');
+  box.appendChild(lens);
+
+  let zoomed = false;
+  let fx = 0.5;
+  let fy = 0.5;
+
+  function usable() {
+    return img.naturalWidth > 0 && !img.dataset.fellBack;
+  }
+  function refresh() {
+    const ok = usable();
+    box.classList.toggle('can-zoom', ok);
+    if (bar) bar.hidden = !ok;
+    if (!ok) setZoom(false);
+  }
+  img.addEventListener('load', refresh);
+  img.addEventListener('error', refresh);
+  img.addEventListener('photo-change', function () { setZoom(false); });
+  if (img.complete) refresh();
+
+  function clampTo(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+  function apply() {
+    if (!zoomed) {
+      img.style.transform = '';
+      return;
+    }
+    const w = img.offsetWidth;
+    const h = img.offsetHeight;
+    fx = clampTo(fx, 0, 1);
+    fy = clampTo(fy, 0, 1);
+    const tx = clampTo(w / 2 - fx * w * ZOOM, w - w * ZOOM, 0);
+    const ty = clampTo(h / 2 - fy * h * ZOOM, h - h * ZOOM, 0);
+    img.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + ZOOM + ')';
+  }
+
+  function setZoom(on, x, y) {
+    zoomed = on && usable();
+    if (zoomed && x !== undefined) {
+      fx = x;
+      fy = y;
+    }
+    box.classList.toggle('is-zoomed', zoomed);
+    box.classList.remove('is-lens');
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+      toggle.textContent = zoomed ? 'Zoom out' : 'Zoom in';
+    }
+    apply();
+  }
+
+  // Mouse: the lens.
+  box.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse' || zoomed || !usable()) return;
+    const r = img.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (x < 0 || y < 0 || x > r.width || y > r.height) {
+      box.classList.remove('is-lens');
+      return;
+    }
+    const size = lens.offsetWidth;
+    lens.style.backgroundImage = 'url("' + (img.currentSrc || img.src).replace(/"/g, '%22') + '")';
+    lens.style.backgroundSize = (r.width * ZOOM) + 'px ' + (r.height * ZOOM) + 'px';
+    lens.style.backgroundPosition = (size / 2 - x * ZOOM) + 'px ' + (size / 2 - y * ZOOM) + 'px';
+    lens.style.left = (x - size / 2) + 'px';
+    lens.style.top = (y - size / 2) + 'px';
+    box.classList.add('is-lens');
+  });
+  box.addEventListener('pointerleave', function () { box.classList.remove('is-lens'); });
+
+  // Touch and pen: tap to zoom, drag to pan.
+  let start = null;
+  box.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' || !usable()) return;
+    start = { x: e.clientX, y: e.clientY, fx: fx, fy: fy, moved: false };
+    if (zoomed) {
+      try { box.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
+    }
+  });
+  box.addEventListener('pointermove', function (e) {
+    if (!start || e.pointerType === 'mouse') return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) + Math.abs(dy) > 8) start.moved = true;
+    if (zoomed && start.moved) {
+      box.classList.add('is-panning');
+      fx = start.fx - dx / (img.offsetWidth * ZOOM);
+      fy = start.fy - dy / (img.offsetHeight * ZOOM);
+      apply();
+    }
+  });
+  function endTouch(e) {
+    if (!start || e.pointerType === 'mouse') return;
+    box.classList.remove('is-panning');
+    if (!start.moved && e.type === 'pointerup') {
+      const r = img.getBoundingClientRect();
+      setZoom(!zoomed, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    }
+    start = null;
+  }
+  box.addEventListener('pointerup', endTouch);
+  box.addEventListener('pointercancel', endTouch);
+
+  // Keyboard: the button and the arrow keys.
+  if (toggle) {
+    toggle.addEventListener('click', function () { setZoom(!zoomed, 0.5, 0.5); });
+    toggle.addEventListener('keydown', function (e) {
+      const step = 0.08;
+      const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (e.key === 'Escape' && zoomed) {
+        setZoom(false);
+        e.preventDefault();
+      } else if (zoomed && moves[e.key]) {
+        fx += moves[e.key][0];
+        fy += moves[e.key][1];
+        apply();
+        e.preventDefault();
+      }
+    });
+  }
+
+  window.addEventListener('resize', apply);
 }
