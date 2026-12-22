@@ -55,17 +55,18 @@
     <link rel="apple-touch-icon" href="Assets/Images/favicon_io/apple-touch-icon.png" />
     <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
     <!-- Stylesheet -->
-    <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-17" />
+    <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+    <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="Assets/CSS/home.css?v=2026-12-22" />
+
+    <!-- Adds the "js" class before the first paint; the rest waits for the page -->
+    <script src="Assets/JS/Home.js?v=2026-12-22"></script>
 
   </head>
 
-  <body>
-    
+  <body class="page-home">
+
     <header>
       <nav class="navbar">
         <a href="index.html" class="logo"><img src="Assets/Images/logo-mark.png" alt="" width="36" height="36" />Three Frogs</a>
@@ -74,41 +75,150 @@
       </nav>
     </header>
 
-    <section class="hero">
-      <h1>Welcome to Three Frogs Boardgame</h1>
-      <p>A boardgame café in Surabaya with over 200 games on the shelves</p>
-      <div class="hero-actions">
-        <a href="Booking.html" class="see-more-button btn-gold">Book a table</a>
-        <a href="#games" class="see-more-button btn-ghost">See the games</a>
+    <!-- The pinned story: "Three" and "Frogs" stay in two corners while the
+         table sets itself up between them (Home.js + Hero3D.js). -->
+    <section class="story" id="story" aria-labelledby="storyTitle">
+      <div class="story-stage">
+        <div class="story-still">
+          <img src="Assets/Images/hero-table.webp" width="1000" height="737" alt="" fetchpriority="high" />
+        </div>
+        <canvas class="story-canvas" aria-hidden="true"></canvas>
+
+        <h1 class="split-name" id="storyTitle">
+          <span class="visually-hidden">Three Frogs</span>
+          <span class="split-word split-word--first" aria-hidden="true">Three</span>
+          <span class="split-word split-word--second" aria-hidden="true">Frogs</span>
+        </h1>
+
+        <div class="story-panels">
+          <div class="story-panel is-active">
+            <p class="story-lead">A boardgame café in Pakuwon Trade Center, Surabaya. <span data-game-count>218</span> games on the shelves, and we're open every day from 12:00 to 22:00.</p>
+            <div class="story-actions">
+              <a href="Booking.html" class="btn btn-primary magnetic"><span class="btn-label">Book a table</span></a>
+              <a href="#picker" class="text-link">Find a game<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+          </div>
+          <div class="story-panel">
+            <h2>Four tables, up to eight at each</h2>
+            <p>Book up to 30 days ahead for any time between 12:00 and 22:00. You can hold three bookings at a time.</p>
+          </div>
+          <div class="story-panel">
+            <h2>Then pick a game</h2>
+            <p>Tell us how many of you are playing and how long you've got, and we'll put three games from our shelves on the table.</p>
+            <a href="#picker" class="text-link">Pick a game<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          </div>
+        </div>
       </div>
     </section>
 
-    <main>
-      <h2 class="section-title" id="games">A few games from our shelves</h2>
+    <main id="main">
 
-      <div class="boardgame-container" id="boardgame-list"></div>
+      <!-- The game picker: pick players and time, three real games come to the
+           table and the section takes the colour of the time you picked. -->
+      <section class="picker" id="picker" data-time="hour" aria-labelledby="pickerTitle">
+        <div class="picker-inner reveal">
+          <h2 id="pickerTitle">What should we play?</h2>
+          <form class="picker-form" id="pickerForm">
+            <fieldset>
+              <legend>How many of you?</legend>
+              <div class="chips chips--count">
+                <label class="chip"><input type="radio" name="players" value="1" /><span>1</span></label>
+                <label class="chip"><input type="radio" name="players" value="2" /><span>2</span></label>
+                <label class="chip"><input type="radio" name="players" value="3" /><span>3</span></label>
+                <label class="chip"><input type="radio" name="players" value="4" checked /><span>4</span></label>
+                <label class="chip"><input type="radio" name="players" value="5" /><span>5</span></label>
+                <label class="chip"><input type="radio" name="players" value="6" /><span>6</span></label>
+                <label class="chip"><input type="radio" name="players" value="7" /><span>7</span></label>
+                <label class="chip"><input type="radio" name="players" value="8" /><span>8</span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>How long have you got?</legend>
+              <div class="chips">
+                <label class="chip"><input type="radio" name="time" value="quick" /><span>Under half an hour</span></label>
+                <label class="chip"><input type="radio" name="time" value="hour" checked /><span>About an hour</span></label>
+                <label class="chip"><input type="radio" name="time" value="long" /><span>A long evening</span></label>
+              </div>
+            </fieldset>
+          </form>
 
-      <div id="seeMoreBox" class="see-more-box hidden"></div>      
+          <div class="picker-table" id="pickerTable" role="region" aria-label="Three games for you" tabindex="0">
+            <p class="picker-fallback">Our whole list is in the <a href="Collection.html">collection</a>, where you can filter by players and time.</p>
+          </div>
 
-      <div id="viewMorePrompt" class="view-more-box" style="display: none;">
-        <p><strong>Want to see the whole collection?</strong> Log in or sign up to see the full list.</p>
-        <div>
-          <a href="Login.html" class="view-more-button">Log in</a>
-          <a href="Signup.html" class="view-more-button">Sign up</a>
+          <div class="picker-foot">
+            <a href="Booking.html?people=4" class="btn btn-ink magnetic" id="pickerBook"><span class="btn-label">Book a table for 4</span></a>
+            <button type="button" class="text-button" id="pickerDeal" hidden>Deal three more</button>
+            <p class="picker-count" id="pickerCount" aria-live="polite"></p>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <!-- A shelf of real covers -->
+      <section class="shelf" id="games" aria-labelledby="shelfTitle">
+        <div class="shelf-head reveal">
+          <h2 id="shelfTitle"><span data-game-count>218</span> games on our shelves</h2>
+          <p>Party games, strategy, co-op, word games and games for kids. Some take two minutes, some take three hours.</p>
+        </div>
+        <div class="shelf-row" id="shelfRow"></div>
+        <div class="shelf-actions" id="shelfActions">
+          <a href="Login.html?next=Collection.html" class="btn btn-primary">Log in to see all <span data-game-count>218</span></a>
+          <a href="Signup.html" class="text-link">Sign up<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        </div>
+      </section>
+
+      <!-- Booking: the real table photo and the real rules -->
+      <section class="tables reveal" aria-labelledby="tablesTitle">
+        <figure class="tables-photo">
+          <img src="Assets/Images/ThreeFrogsPlace-1000.webp" width="1000" height="1328" loading="lazy" decoding="async" alt="A four-player game in progress on one of our wooden tables" />
+        </figure>
+        <div class="tables-text">
+          <h2 id="tablesTitle">Book your table ahead</h2>
+          <ul class="facts">
+            <li>Open every day, 12:00 to 22:00</li>
+            <li>Four tables, up to eight people at each</li>
+            <li>Book up to 30 days ahead, and hold three bookings at a time</li>
+            <li>Plans changed? Cancel from your dashboard before it starts, twice a month</li>
+          </ul>
+          <p>Booking needs an account with a confirmed email address.</p>
+          <a href="Booking.html" class="btn btn-ink magnetic"><span class="btn-label">Book a table</span></a>
+        </div>
+      </section>
+
+      <!-- Find us: the frog statue at the door -->
+      <section class="find reveal" aria-labelledby="findTitle">
+        <div class="find-text">
+          <h2 id="findTitle">Find us at Pakuwon Trade Center</h2>
+          <address>
+            <p>Pakuwon Trade Center, Babatan, Wiyung,<br />Surabaya, East Java 60213</p>
+            <p>Look for the three frogs at the door. Open every day, 12:00 to 22:00.</p>
+          </address>
+          <ul class="find-links">
+            <li><a href="https://maps.app.goo.gl/FS3MyCts9wBbjB7P8" target="_blank" rel="noopener noreferrer" class="text-link">Open in Google Maps<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+            <li><a href="https://www.instagram.com/threefrogs.boardgame/" target="_blank" rel="noopener noreferrer" class="text-link">@threefrogs.boardgame on Instagram<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+            <li><a href="mailto:threefrogs@threefrogsboardgame.com" class="text-link find-email">threefrogs@threefrogsboardgame.com</a></li>
+          </ul>
+        </div>
+        <figure class="find-photo">
+          <img src="Assets/Images/Three Frogs Boardgame.jpg" width="900" height="675" loading="lazy" decoding="async" alt="Our entrance at Pakuwon Trade Center, with the green, yellow and orange frog statue by the door" />
+        </figure>
+      </section>
+
     </main>
 
-    <footer>
-      <p>&copy; <span class="copyright-years">2025–2026</span> Three Frogs Boardgame Surabaya</p>
-      <p class="footer-links"><a href="Terms-of-Use.html">Terms of Use</a> · <a href="Privacy-Policy.html">Privacy Policy</a></p>
+    <footer class="site-footer site-footer--home">
+      <p class="footer-name" aria-hidden="true">Three Frogs</p>
+      <div class="footer-row">
+        <p>&copy; <span class="copyright-years">2025–2026</span> Three Frogs Boardgame Surabaya</p>
+        <p class="footer-links"><a href="Terms-of-Use.html">Terms of Use</a> · <a href="Privacy-Policy.html">Privacy Policy</a></p>
+      </div>
     </footer>
 
     <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
     
-    <script src="Assets/JS/Notify.js?v=2026-12-17"></script>
-    <script src="Assets/JS/Boardgame.js?v=2026-12-17"></script>
-    <script src="Assets/JS/Navbar.js?v=2026-12-17"></script>
+    <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
+    <script src="Assets/JS/Games.js?v=2026-12-22"></script>
+    <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
 
   </body>
 

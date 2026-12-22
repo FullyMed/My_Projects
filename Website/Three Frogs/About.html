@@ -26,12 +26,9 @@
         <link rel="apple-touch-icon" href="Assets/Images/favicon_io/apple-touch-icon.png" />
         <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
-        <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
     <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-17" />
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+        <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     </head>
 
@@ -45,61 +42,57 @@
             </nav>
         </header>
 
-        <main class="about-section">
-            <section>
-                <h1 style="text-align: center;">About Three Frogs Boardgame</h1>
-                <h2>Who we are</h2>
-                <p>Three Frogs Boardgame is a cozy café in Surabaya where friends and families come to play. We have over 200 board games on our shelves.</p>
-            </section>
+        <main id="main">
+            <div class="about-hero">
+                <div>
+                    <h1>About Three Frogs</h1>
+                    <p>A board game café in Surabaya where friends and families come to play. We have 218 games on our shelves.</p>
+                </div>
+                <img src="Assets/Images/Three Frogs Boardgame.jpg" width="900" height="675" alt="Our entrance at Pakuwon Trade Center, with the green, yellow and orange frog statue by the door" />
+            </div>
 
-            <section>
-                <h2>Why "Three Frogs"?</h2>
-                <p>Three friends who loved board games and late-night laughs started Three Frogs as a place to put the phones down and play together.</p>
-                <img src="Assets/Images/Three Frogs Boardgame.jpg" alt="Three Frogs Boardgame" style="width: 50%;">
-            </section>
+            <div class="about-body">
+                <section>
+                    <h2>Why "Three Frogs"?</h2>
+                    <p>Three friends who loved board games and late-night laughs started Three Frogs as a place to put the phones down and play together.</p>
+                </section>
 
-            <section>
-                <h2>What we're here for</h2>
-                <p>We want to get people around a table, playing face to face, and to grow a friendly boardgame community in Surabaya.</p>
-            </section>
+                <section>
+                    <h2>What we're here for</h2>
+                    <p>We want to get people around a table, playing face to face, and to grow a friendly board game community in Surabaya.</p>
+                </section>
 
-            <section>
-                <h2>What you can do here</h2>
-                <ul>
-                    <li>Rent a game, or play it here in our play area</li>
-                    <li>Book a private table</li>
-                    <li>Join our events and game nights</li>
-                </ul>
-            </section>
+                <section>
+                    <h2>What you can do here</h2>
+                    <ul>
+                        <li>Rent a game, or play it here in our play area</li>
+                        <li>Book a private table</li>
+                        <li>Join our events and game nights</li>
+                    </ul>
+                    <p><a href="Booking.html" class="btn btn-primary">Book a table</a></p>
+                </section>
 
-            <section>
-                <h2>Opening hours</h2>
-                <ul>
-                    <li>Every day, 12:00 PM to 10:00 PM</li>
-                </ul>
-            </section>
+                <section>
+                    <h2>Opening hours</h2>
+                    <p>Every day, 12:00 to 22:00.</p>
+                </section>
 
-            <section>
-                <h2>Contact us</h2>
-                <p>
-                  <a href="mailto:threefrogs@threefrogsboardgame.com" class="contact-link">
-                    <img src="Assets/Images/Email.avif" alt="Email" class="contact-icon">
-                    <span>Email: threefrogs@threefrogsboardgame.com</span>
-                  </a>
-                  <br/>
+                <section>
+                    <h2>Contact us</h2>
+                    <ul class="contact-list">
+                        <li><a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@threefrogsboardgame.com</a></li>
+                        <li><a href="https://www.instagram.com/threefrogs.boardgame/" target="_blank" rel="noopener noreferrer">Instagram: @threefrogs.boardgame</a></li>
+                    </ul>
+                </section>
 
-                  <a href="https://www.instagram.com/threefrogs.boardgame/" target="_blank" rel="noopener noreferrer" class="contact-link">
-                    <img src="Assets/Images/Instagram.jpg" alt="Instagram" class="contact-icon">
-                    <span>Instagram: @threefrogs.boardgame</span>
-                  </a>
-                  <br/>
-
-                  <a href="https://maps.app.goo.gl/FS3MyCts9wBbjB7P8" target="_blank" rel="noopener noreferrer" class="contact-link">
-                    <img src="Assets/Images/Address.webp" alt="Location" class="contact-icon">
-                    <span>Address: Pakuwon Trade Center, Babatan, Wiyung, Surabaya, East Java 60213, Indonesia</span>
-                  </a>
-                </p>
-            </section>
+                <section>
+                    <h2>Find us</h2>
+                    <p>Pakuwon Trade Center, Babatan, Wiyung, Surabaya, East Java 60213, Indonesia</p>
+                    <ul class="contact-list">
+                        <li><a href="https://maps.app.goo.gl/FS3MyCts9wBbjB7P8" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></li>
+                    </ul>
+                </section>
+            </div>
         </main>
 
         <footer>
@@ -109,8 +102,8 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
         
-        <script src="Assets/JS/Notify.js?v=2026-12-17"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-12-17"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
 
     </body>
 

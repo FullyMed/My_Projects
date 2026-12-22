@@ -26,12 +26,9 @@
         <link rel="apple-touch-icon" href="Assets/Images/favicon_io/apple-touch-icon.png" />
         <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
-        <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
     <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-17" />
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+        <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     </head>
 
@@ -46,42 +43,74 @@
         </header>
 
         <main>
-            <div class="search-filter-bar">
-                <input type="search" id="searchInput" placeholder="Search by name or tag" aria-label="Search games by name or tag" />
-
-                <select id="categoryFilter" aria-label="Category">
-                    <option value="">All categories</option>
-                    <option value="Party">Party</option>
-                    <option value="Family">Family</option>
-                    <option value="Abstract">Abstract</option>
-                    <option value="Strategy">Strategy</option>
-                    <option value="Dexterity">Dexterity</option>
-                    <option value="Thematic">Thematic</option>
-                    <option value="Word Game">Word Game</option>
-                    <option value="Cooperative">Cooperative</option>
-                    <option value="Card Game">Deck/Card Game</option>
-                    <option value="Bluffing">Bluffing</option>
-                    <option value="Deduction">Deduction</option>
-                    <option value="Social Deduction">Social Deduction</option>
-                    <option value="Puzzle">Puzzle</option>
-                    <option value="Kids">Kids</option>
-                    <option value="Horror">Horror</option>
-                    <option value="Adventure">Adventure</option>
-                    <option value="Casual">Casual</option>
-                    <option value="City Building">City Building</option>
-                    <option value="Classic">Classic</option>
-                    <option value="Duel">Duel</option>
-                    <option value="Memory">Memory</option>
-                    <option value="Negotiation">Negotiation</option>
-                    <option value="Storytelling">Storytelling</option>
-                </select>
+            <div class="collection-head">
+                <h1>All our games</h1>
+                <p>Every game on our shelves. Search by name, or tell us how many of you there are and how long you've got.</p>
             </div>
-            
-            <h1 class="section-title">All our games</h1>
-            
+
+            <div class="search-filter-bar">
+                <label for="searchInput">Search
+                    <input type="search" id="searchInput" placeholder="Name, tag or category" autocomplete="off" />
+                </label>
+                <label for="categoryFilter">Category
+                    <select id="categoryFilter">
+                        <option value="">All categories</option>
+                        <option value="Party">Party</option>
+                        <option value="Family">Family</option>
+                        <option value="Abstract">Abstract</option>
+                        <option value="Strategy">Strategy</option>
+                        <option value="Dexterity">Dexterity</option>
+                        <option value="Thematic">Thematic</option>
+                        <option value="Word Game">Word Game</option>
+                        <option value="Cooperative">Cooperative</option>
+                        <option value="Card Game">Deck/Card Game</option>
+                        <option value="Bluffing">Bluffing</option>
+                        <option value="Deduction">Deduction</option>
+                        <option value="Social Deduction">Social Deduction</option>
+                        <option value="Puzzle">Puzzle</option>
+                        <option value="Kids">Kids</option>
+                        <option value="Horror">Horror</option>
+                        <option value="Adventure">Adventure</option>
+                        <option value="Casual">Casual</option>
+                        <option value="City Building">City Building</option>
+                        <option value="Classic">Classic</option>
+                        <option value="Duel">Duel</option>
+                        <option value="Memory">Memory</option>
+                        <option value="Negotiation">Negotiation</option>
+                        <option value="Storytelling">Storytelling</option>
+                    </select>
+                </label>
+                <label for="playersFilter">Players
+                    <select id="playersFilter">
+                        <option value="">Any number</option>
+                        <option value="1">1 player</option>
+                        <option value="2">2 players</option>
+                        <option value="3">3 players</option>
+                        <option value="4">4 players</option>
+                        <option value="5">5 players</option>
+                        <option value="6">6 players</option>
+                        <option value="7">7 players</option>
+                        <option value="8">8 players</option>
+                    </select>
+                </label>
+                <label for="timeFilter">Time
+                    <select id="timeFilter">
+                        <option value="">Any length</option>
+                        <option value="quick">Under half an hour</option>
+                        <option value="hour">About an hour</option>
+                        <option value="long">A long evening</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="filter-status">
+                <p id="resultCount" aria-live="polite"></p>
+                <button type="button" id="clearFilters" hidden>Clear filters</button>
+            </div>
+
             <div id="boardgame-list"></div>
 
-            <div class="alphabet-nav">
+            <nav class="alphabet-nav" aria-label="Jump to a letter">
                 <ul>
                     <li><a href="#letter-#">#</a></li>
                     <li><a href="#letter-A">A</a></li>
@@ -111,7 +140,7 @@
                     <li><a href="#letter-Y">Y</a></li>
                     <li><a href="#letter-Z">Z</a></li>
                 </ul>
-            </div>            
+            </nav>
         </main>
 
         <footer>
@@ -121,9 +150,10 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
         
-        <script src="Assets/JS/Notify.js?v=2026-12-17"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-12-17"></script>
-        <script src="Assets/JS/Boardgame.js?v=2026-12-17"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Games.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Boardgame.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
 
     </body>
 

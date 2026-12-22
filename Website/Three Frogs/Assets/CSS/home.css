@@ -1,0 +1,414 @@
+/* =====================================================================
+   Home page (index.html) only: the 2026-12 redesign.
+
+   The idea: the three frogs from the logo (and the statue at the café's
+   entrance) stand stacked on a light-wood table. As you scroll, "Three"
+   and "Frogs" stay pinned in two corners while the frogs hop to their
+   seats and the game sets itself up between them.
+
+   Type: Schibsted Grotesk, one family, five sizes (display, head, lead,
+   body, small). Colour: a deep forest ground with cream ink; the frogs'
+   own green, sun yellow and tangerine fill whole sections. Sun yellow is
+   the colour of the main action.
+   ===================================================================== */
+
+.page-home {
+  /* Home-only sizes; colours, type steps and buttons are in Boardgame.css */
+  --word-h: calc(var(--step-display) * 0.88);
+  line-height: 1.45;
+}
+
+.page-home h1,
+.page-home h2,
+.page-home h3 {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.page-home .btn { min-height: 56px; padding: 0 1.75rem; font-size: var(--step-body); }
+.btn-label { display: inline-block; }
+
+/* =====================================================================
+   The story
+   ===================================================================== */
+.story {
+  position: relative;
+  /* Starts under the navbar, so the stage fills the whole first screen */
+  margin-top: calc(-1 * var(--navbar-height));
+}
+.story-stage {
+  position: relative;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* The 3D table fills the stage; Hero3D.js frames it in the free space */
+.story-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+.story.is-3d .story-canvas { opacity: 1; }
+/* Home.js sets is-cramped when a short screen leaves no room beside the text */
+.story.is-cramped .story-canvas { visibility: hidden; }
+
+/* The still picture: the set table, cut out. It shows first, and stays when
+   there's no 3D (reduced motion, Save-Data, no WebGL). On wide screens it
+   sits right of the text, between the two words; on tall ones above it. */
+.story-still {
+  position: absolute;
+  z-index: 0;
+  left: calc(var(--margin) + min(34rem, 42vw) + 2rem);
+  right: var(--margin);
+  top: calc(var(--navbar-height) + var(--word-h) + 1rem);
+  bottom: calc(var(--margin) + var(--word-h) + 1.5rem);
+  transition: opacity 500ms ease 200ms;
+}
+.story-still img { width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.story.is-3d .story-still { opacity: 0; }
+
+/* "Three" top left, "Frogs" bottom right: the only large type on the page */
+.split-name {
+  margin: 0;
+  font-size: var(--step-display);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.88;
+  color: var(--ink);
+}
+.split-word {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.split-word--first {
+  top: calc(var(--navbar-height) + clamp(4px, 1vw, 16px));
+  left: calc(var(--margin) - 0.04em);
+}
+.split-word--second {
+  right: calc(var(--margin) - 0.02em);
+  bottom: calc(var(--margin) + 0.08em); /* room for the g's tail */
+}
+
+.story-panels {
+  position: absolute;
+  z-index: 1;
+  left: var(--margin);
+  top: calc(var(--navbar-height) + var(--word-h) + clamp(1.5rem, 4svh, 3rem));
+  bottom: calc(var(--margin) + var(--word-h) + clamp(1.5rem, 4svh, 3rem));
+  width: min(34rem, 42vw);
+  display: grid;
+  align-items: center;
+}
+.story-panel { grid-area: 1 / 1; }
+.story-panel h2 { font-size: var(--step-head); margin: 0 0 1.25rem; }
+.story-panel p { margin: 0 0 1.5rem; max-width: 34ch; color: var(--ink); }
+.story-lead { font-size: var(--step-lead); line-height: 1.3; font-weight: 500; letter-spacing: -0.02em; }
+.story-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
+
+/* With JavaScript the story is three screens tall and the stage is pinned.
+   Panels swap as you scroll; a waiting panel is see-through but still read
+   by screen readers, and Home.js scrolls to it if it gets keyboard focus. */
+.js .story { height: 300svh; }
+.js .story-stage { position: sticky; top: 0; height: 100svh; min-height: 0; }
+.js .story-panel { pointer-events: none; }
+.js .story-panel > * {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.js .story-panel.is-active { pointer-events: auto; z-index: 1; } /* the showing panel sits above the faded ones */
+.js .story-panel.is-active > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity 360ms ease, transform 520ms var(--ease-out);
+  transition-delay: 120ms;
+}
+.js .story-panel.is-active > :nth-child(2) { transition-delay: 190ms; }
+.js .story-panel.is-active > :nth-child(3) { transition-delay: 260ms; }
+
+/* Without JavaScript: the panels flow down one screen, under "Three" */
+html:not(.js) .story-panels { position: relative; inset: auto; width: auto; padding: calc(var(--navbar-height) + var(--word-h) + 2rem) var(--margin) calc(var(--word-h) + 4rem); display: block; }
+html:not(.js) .story-panel { margin-bottom: 3rem; }
+
+/* ── The headline effect: each letter drops onto the table like a tile ── */
+.tile { display: inline-block; }
+.js .split-word .tile {
+  animation: tile-drop 820ms var(--ease-out) both;
+  animation-delay: calc(120ms + var(--i) * 55ms);
+  transform-origin: 50% 100%;
+}
+@keyframes tile-drop {
+  0%   { opacity: 0; transform: translateY(-55%) rotate(-7deg); }
+  45%  { opacity: 1; }
+  62%  { transform: translateY(5%) rotate(1.5deg); }
+  80%  { transform: translateY(-2%) rotate(-0.5deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ── Phones and tall screens: the table above, the panel text below it ── */
+@media (max-aspect-ratio: 11/10) {
+  .story-panels {
+    top: auto;
+    width: auto;
+    right: var(--margin);
+    bottom: calc(var(--margin) + var(--word-h) + 1.25rem);
+    align-items: end;
+  }
+  .story-panel p { max-width: 40ch; }
+  .story-panel h2 { margin-bottom: 0.75rem; }
+  .story-panel p { margin-bottom: 1rem; }
+  /* Above the text: roughly the space the tallest panel leaves */
+  .story-still {
+    left: var(--margin);
+    top: calc(var(--navbar-height) + var(--word-h) + 0.75rem);
+    bottom: calc(var(--margin) + var(--word-h) + 18rem);
+  }
+}
+/* Short phones (an old iPhone SE on its side of 568px): no room for a picture */
+@media (max-aspect-ratio: 11/10) and (max-height: 640px) {
+  .story-still { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .story-panel > *,
+  .js .story-panel.is-active > * { transform: none; }
+  .js .split-word .tile { animation: none; }
+}
+
+/* =====================================================================
+   The game picker. The section takes the colour of the time picked:
+   sun for a quick game, frog green for an hour, tangerine for a long
+   evening. Text on all three is the forest ink (6:1 or better).
+   ===================================================================== */
+.picker {
+  --field: var(--frog);
+  background-color: var(--field);
+  color: var(--on-colour);
+  transition: background-color 450ms ease;
+  scroll-margin-top: var(--navbar-height);
+}
+.picker[data-time="quick"] { --field: var(--sun); }
+.picker[data-time="hour"]  { --field: var(--frog); }
+.picker[data-time="long"]  { --field: var(--tangerine); }
+
+.picker-inner {
+  max-width: 96rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 7vw, 6rem) var(--margin) clamp(3rem, 7vw, 6rem);
+}
+.picker h2 { font-size: var(--step-head); margin: 0 0 clamp(1.5rem, 3vw, 2.5rem); max-width: 14ch; }
+.picker :focus-visible { outline-color: var(--on-colour); }
+.picker a:not(.btn) { color: var(--on-colour); }
+.picker a:not(.btn):hover { color: var(--on-colour); text-decoration-thickness: 3px; }
+
+.picker-form { display: flex; flex-wrap: wrap; gap: 1.5rem clamp(2rem, 5vw, 4rem); }
+.picker-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.picker-form legend { padding: 0; margin-bottom: 0.65rem; font-weight: 700; font-size: var(--step-body); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { position: relative; display: inline-flex; cursor: pointer; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 1.15rem;
+  border-radius: 999px;
+  font-weight: 700;
+  background: rgba(12, 36, 24, 0.12);
+  color: var(--on-colour);
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out);
+  touch-action: manipulation;
+}
+.chips--count .chip span { padding: 0; }
+.chip input:checked + span { background: var(--on-colour); color: var(--ink); }
+.chip input:focus-visible + span { outline: 3px solid var(--on-colour); outline-offset: 3px; }
+.chip:active span { transform: scale(0.95); }
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover input:not(:checked) + span { background: rgba(12, 36, 24, 0.22); }
+}
+
+/* The table the three games are dealt onto */
+.picker-table {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2.5vw, 2rem);
+  margin: clamp(2rem, 4vw, 3.5rem) 0 clamp(1.5rem, 3vw, 2.5rem);
+  min-height: 18rem;
+}
+.picker-fallback { grid-column: 1 / -1; font-size: var(--step-lead); font-weight: 600; margin: 0; }
+
+.dealt {
+  display: flex;
+  flex-direction: column;
+  padding: 0.85rem 0.85rem 1.25rem;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--on-colour);
+  animation: deal 560ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 90ms);
+}
+.dealt:nth-child(1) { --tilt: -1.6deg; }
+.dealt:nth-child(2) { --tilt: 0.8deg; }
+.dealt:nth-child(3) { --tilt: -0.6deg; }
+.dealt { transform: rotate(var(--tilt, 0deg)); }
+.dealt-cover { height: clamp(9.5rem, 15vw, 13rem); background: var(--paper); border-radius: 10px; padding: 0.75rem; margin-bottom: 1rem; }
+.dealt-cover img { width: 100%; height: 100%; object-fit: contain; }
+.dealt h3 { font-size: var(--step-lead); line-height: 1.05; margin: 0 0 0.35rem; padding: 0 0.35rem; }
+.dealt p { margin: 0; padding: 0 0.35rem; line-height: 1.45; }
+.dealt .dealt-facts { font-weight: 700; margin-bottom: 0.5rem; }
+@keyframes deal {
+  from { opacity: 0; transform: translateY(-48px) rotate(calc(var(--tilt, 0deg) - 6deg)) scale(0.96); }
+  to   { opacity: 1; transform: rotate(var(--tilt, 0deg)); }
+}
+
+.picker-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; }
+.picker-count { flex-basis: 100%; margin: 0.25rem 0 0; font-weight: 600; }
+.text-button {
+  min-height: 48px;
+  padding: 0 0.25rem;
+  background: transparent;
+  color: var(--on-colour);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+  border-radius: 6px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .picker .text-button:hover { background: transparent; color: var(--on-colour); text-decoration-thickness: 3px; }
+}
+
+/* Narrow screens: the three cards sit side by side and scroll sideways */
+@media (max-width: 900px) {
+  .picker-table { grid-template-columns: repeat(3, minmax(13rem, 1fr)); overflow-x: auto; padding: 0.5rem 0.25rem 1rem; margin-left: -0.25rem; margin-right: -0.25rem; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--on-colour) transparent; }
+  .dealt { scroll-snap-align: start; }
+}
+
+/* =====================================================================
+   The shelf: real covers standing on a wooden plank
+   ===================================================================== */
+.shelf { padding: clamp(4rem, 10vw, 9rem) 0 clamp(3.5rem, 8vw, 7rem); }
+.shelf-head { max-width: 96rem; margin: 0 auto; padding: 0 var(--margin); }
+.shelf h2 { font-size: var(--step-head); margin: 0 0 1rem; }
+.shelf-head p { font-size: var(--step-lead); line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; max-width: 34ch; margin: 0; }
+
+.shelf-row {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+  margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+  padding: 0 var(--margin);
+  overflow: hidden; /* the shelf runs off the right edge; the collection has the rest */
+  /* the plank: a filled band of the table's wood under the boxes */
+  border-bottom: 18px solid #c98d4a;
+  padding-bottom: 0;
+}
+.shelf-box { position: relative; flex: 0 0 auto; margin: 0; } /* keeps the hidden caption inside the clipped row */
+.shelf-box img {
+  height: clamp(9rem, 16vw, 13rem);
+  width: auto;
+  max-width: 16rem;
+  object-fit: contain;
+  background: var(--paper);
+  padding: 0.5rem;
+  border-radius: 8px 8px 0 0;
+}
+.shelf-box figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.shelf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; max-width: 96rem; margin: clamp(2rem, 4vw, 3rem) auto 0; padding: 0 var(--margin); }
+
+/* =====================================================================
+   Book your table: the real photo, on a field of sun
+   ===================================================================== */
+.tables {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding: clamp(3rem, 8vw, 7rem) var(--margin);
+  background: var(--sun);
+  color: var(--on-colour);
+}
+.tables :focus-visible { outline-color: var(--on-colour); }
+.tables-photo { margin: 0; }
+.tables-photo img { width: 100%; height: auto; max-height: 88svh; object-fit: cover; border-radius: 18px; }
+.tables h2 { font-size: var(--step-head); margin: 0 0 1.5rem; }
+.facts { list-style: none; margin: 0 0 1.5rem; padding: 0; }
+.facts li {
+  font-size: var(--step-lead);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+.tables-text > p { margin: 0 0 2rem; font-weight: 500; }
+
+/* =====================================================================
+   Find us: the frog statue at the door, on a field of tangerine
+   ===================================================================== */
+.find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding: clamp(3rem, 8vw, 7rem) var(--margin);
+  background: var(--tangerine);
+  color: var(--on-colour);
+}
+.find :focus-visible { outline-color: var(--on-colour); }
+.find h2 { font-size: var(--step-head); margin: 0 0 1.5rem; }
+.find address { font-style: normal; font-size: var(--step-lead); line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; }
+.find address p { margin: 0 0 1rem; }
+.find-links { list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.find-links a { color: var(--on-colour); }
+.find-links a:hover { color: var(--on-colour); text-decoration-thickness: 3px; }
+.find-email { overflow-wrap: anywhere; }
+.find-photo { margin: 0; }
+.find-photo img { width: 100%; height: auto; border-radius: 18px; }
+
+/* =====================================================================
+   Footer: the name comes back at full width
+   ===================================================================== */
+.site-footer--home { padding-top: clamp(2.5rem, 6vw, 5rem); }
+.footer-name {
+  margin: 0 0 0.24em -0.04em; /* room for the "g" below the tight line height */
+  font-size: clamp(2.5rem, 16.5vw, 22rem); /* vw includes the scrollbar, so leave a little room */
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.8;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .tables, .find { grid-template-columns: 1fr; }
+  .tables-photo img { max-height: 60svh; }
+  .find-photo { order: -1; }
+}
+
+/* Entrances for the sections below the story: heading, text, picture,
+   once, as each comes into view (Home.js adds .is-in). Without JS, or
+   with reduced motion, everything is simply there. */
+.js .reveal > * { opacity: 0; transform: translateY(24px); transition: opacity 500ms ease, transform 700ms var(--ease-out); }
+.js .reveal.is-in > * { opacity: 1; transform: none; }
+.js .reveal.is-in > :nth-child(2) { transition-delay: 80ms; }
+.js .reveal.is-in > :nth-child(3) { transition-delay: 160ms; }
+.js .reveal.is-in > :nth-child(4) { transition-delay: 240ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .js .reveal > * { transform: none; }
+  .dealt { animation-name: fadeIn; }
+  .picker { transition: none; }
+}

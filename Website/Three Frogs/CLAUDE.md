@@ -8,9 +8,9 @@ Three Frogs is a static HTML and PHP website for a boardgame café in Surabaya, 
 
 Live domain: `threefrogsboardgame.com`, hosted on Hostinger.
 
-## Pending before deploy (as of 2026-12-17)
+## Pending before deploy (as of 2026-12-22)
 
-Nothing from 2026-09-29 onward is live. That covers the security hardening, 404 page, loading states, legal pages and image compression, plus the 2026-09-29 fix pass, the 2026-10-15 improvement pass (email verification, staff page, booking limits), the writing pass after it, the 2026-10-19 design pass, the 2026-10-22 asset version tags, the 2026-10-24 session_version fix (a password reset logs out every device) and the [2026-12-17 fix pass](#2026-12-17-fix-pass). All of it passes `bash tests/run-tests.sh` (285 checks) and a browser run-through on the local database.
+Nothing from 2026-09-29 onward is live. That covers the security hardening, 404 page, loading states, legal pages and image compression, plus the 2026-09-29 fix pass, the 2026-10-15 improvement pass (email verification, staff page, booking limits), the writing pass after it, the 2026-10-19 design pass, the 2026-10-22 asset version tags, the 2026-10-24 session_version fix (a password reset logs out every device), the [2026-12-17 fix pass](#2026-12-17-fix-pass) and the [2026-12-22 redesign](#2026-12-22-redesign). All of it passes `bash tests/run-tests.sh` (319 checks) and a browser run-through on the local database.
 
 Do the production steps in this order. Tick them off or delete them once they're done.
 
@@ -19,17 +19,32 @@ Do the production steps in this order. Tick them off or delete them once they're
 - [ ] 2. Run `Data/schema.sql` on the production database (phpMyAdmin → SQL). It only creates missing tables, such as `rate_limits`, `password_reset_tokens` and `email_verification_tokens`. If `password_reset_tokens` is missing today, forgot-password is already broken on the live site.
 - [ ] 3. Run `Data/migrations/2026-10-15-verification-and-staff.sql` exactly once. It adds `users.email_verified_at` and `users.is_staff` and marks every existing account as verified, so nobody suddenly loses the ability to book. Its `ADD COLUMN` lines fail if you run it twice.
 - [ ] 3b. Run `Data/migrations/2026-10-24-session-version.sql` exactly once, right after step 3. It adds `users.session_version` (default 0). It logs nobody out; its `ADD COLUMN` fails if you run it twice.
-- [ ] 4. Upload every changed file to Hostinger straight after step 3b. The new PHP reads `session_version` and `email_verified_at` on every logged-in request, so uploading before the migrations breaks logged-in pages (see the Deployment section of README.md). Don't upload the local `Assets/PHP/db_config.php` (production has its own; a gitignored copy is `db_config.hostinger.php` in this folder), `db_config.hostinger.php` itself, or the `tests/` folder.
+- [ ] 4. Upload every changed file to Hostinger straight after step 3b. The redesign adds new folders and files (`Assets/Fonts/`, `Assets/JS/vendor/`, `Assets/JS/Games.js`, `Home.js`, `Hero3D.js`, `Assets/CSS/home.css`, `Assets/Images/hero-table.webp`, `Assets/Images/ThreeFrogsPlace-1000.webp`) and a new `.htaccess`; upload them all, or the home page loses its picker and the site its font. The new PHP reads `session_version` and `email_verified_at` on every logged-in request, so uploading before the migrations breaks logged-in pages (see the Deployment section of README.md). Don't upload the local `Assets/PHP/db_config.php` (production has its own; a gitignored copy is `db_config.hostinger.php` in this folder), `db_config.hostinger.php` itself, or the `tests/` folder.
 - [ ] 5. Make staff accounts with `UPDATE users SET is_staff = 1 WHERE email = '...';`. The "Staff" navbar link appears after they log out and back in. `Staff.html` itself works for them immediately.
 - [ ] 6. On the live site, check that all four email types arrive: sign up a test account (verification), book (confirmation), reset a password, and cancel a booking from the Staff page (cancellation notice). Check spam. If they land there, the `noreply@threefrogsboardgame.com` sender may need SPF/DKIM in Hostinger. New signups can't book until the verification email arrives, so this matters.
 - [ ] 7. Have a lawyer review `Terms-of-Use.html` and `Privacy-Policy.html` before anyone treats them as final. They describe the site accurately but haven't been checked against Indonesia's UU PDP or any other law.
 
-### Next steps (as of 2026-12-17)
+### Next steps (as of 2026-12-22)
 
-Everything, including the 2026-12-17 fix pass, is committed and pushed (`a535356`); nothing is deployed. What's left, in order:
+The 2026-12-17 fix pass is committed and pushed (`a535356`). The [2026-12-22 redesign](#2026-12-22-redesign) is **not committed yet**; nothing is deployed. What's left, in order:
 
-1. The owner sorts out the domain (step 0), then deploys, following the checklist above. The fix pass needs no database change.
-2. After deploying, test on a real phone. So far only phone widths in the browser have been tested.
+1. The owner looks over the redesign locally (`bash tests/dev-server.sh`) and commits it.
+2. The owner sorts out the domain (step 0), then deploys, following the checklist above. Neither the fix pass nor the redesign needs a database change.
+3. After deploying, test on a real phone, especially the 3D table (lighter version on phones) and the swipeable picker row. So far only phone widths in a desktop browser have been tested.
+
+### 2026-12-22 redesign
+
+At the owner's request the whole site got a new look: futuristic and premium, but warm and playful like the café, with "Book a table" as the main action. The owner picked a mix of two ideas: a 3D game table with three frogs as the pieces, which opens as the café's frog statue (three frogs stacked) and then sets itself up as you scroll. The home page hero was approved on its own before the rest was built. Accounts, security, booking limits, emails, the staff page's behaviour and the database didn't change.
+
+- **Home page** (`index.html`, `home.css`, `Home.js`, `Hero3D.js`): the café's name split to two corners, and a pinned three-panel story. Behind it a Three.js table: the frog stack hops to three seats, the board slides out and unfolds, cards are dealt and the dice roll as you scroll; it leans toward the mouse. Then the game picker, a shelf of 16 real covers, "Book your table ahead" on a yellow field with the real `ThreeFrogsPlace` photo, "Find us" on tangerine with the statue photo, and the name again at full width in the footer. See [Home page](#home-page).
+- **Game picker**: choose how many of you (1 to 8) and how long (under half an hour, about an hour, a long evening). Three real games that fit are dealt as cards, the section's colour changes with the time (yellow, frog green, tangerine), and the button becomes "Book a table for N" (`Booking.html?people=N`, which fills in the people field). "Deal three more" shuffles again. Logged-in visitors get a link to the same filters on Collection (`Collection.html?players=N&time=T`); logged-out visitors get "Log in".
+- **Collection**: new Players and Time filters next to search and category, a "N games fit" count with a "Clear filters" button, and cards with the cover, name, "players · time · category", the description and tags. It reads `?players=` and `?time=` from the URL.
+- **Every other page** got the same look, calmer: the forest ground, one panel for each form, sun-yellow main buttons. About was rebuilt around the statue photo with plain text contact links (the old icon images aren't used any more), and 404 shows the frog logo instead of an emoji.
+- **Fonts** are self-hosted now (`Assets/Fonts/`, Schibsted Grotesk, SIL Open Font License). Google Fonts is gone from every page, the CSS and the CSP, so section 6 of the Privacy Policy and section 7 of the Terms say no third party sees a visit through the Site itself (both "Last updated: December 2026").
+- **`.htaccess`**: the CSP no longer allows `fonts.googleapis.com` / `fonts.gstatic.com`; `.woff2` gets `font/woff2`; HTML, CSS, JS, JSON and SVG are gzip-compressed where `mod_deflate` exists (Three.js is 760 KB uncompressed).
+- **Fixed on the way**: the hidden shelf captions stretched the page about 2,000px sideways (hidden by the clip, but real), the picker's "Book a table for N" button had forest text on a forest fill, the booking time fields pushed the form past the right edge on phones, the date and time picker icons were invisible on the dark fields, and "Clear filters" showed even with no filter set.
+- 34 new checks in `tests/api_test.sh` (319 in total): no Google Fonts anywhere, the font, Three.js and their licences served, the home page loads Games.js/Home.js/home.css and not Boardgame.js, Three.js isn't linked from any page, Collection's new filters, Booking's `?people=`, and 218 games in `Games.js`.
+- Checked in the browser on the dev server: every page at 320, 390, 768, 1440 and 1920px, logged in and logged out, with no sideways overflow and no console errors; picker → Collection filters → clear; booking with `?people=4`, the Dashboard cancel dialog (focus on "Keep it", Escape closes it) and its toast; keyboard order and focus rings; WCAG AA contrast on every page and all three picker colours; reduced motion (the still picture) and narrow, short screens (text only). The taste-skill lint passes; its inspector still lists a few items that are deliberate (the corner-split name, the pinned story over the 3D table, the swipeable picker row on phones, cream as the text colour, no video because there's no real footage of the café).
 
 ### 2026-12-17 fix pass
 
@@ -92,7 +107,7 @@ On 2026-10-15 the owner had all visitor-facing text and both docs rewritten with
 
 Set up on this PC on 2026-09-29, with test tooling added on 2026-10-15. Everything runs from Git Bash, and XAMPP's MariaDB has to be running (XAMPP Control Panel → MySQL).
 
-`bash tests/run-tests.sh` runs the whole test suite (285 checks):
+`bash tests/run-tests.sh` runs the whole test suite (319 checks):
 
 - It rebuilds a throwaway `threefrogs_test` database from `Data/schema.sql`, so it never touches dev data.
 - It starts its own Apache on port 8081 (XAMPP binaries, this folder as the document root, so `.htaccess`, the CSP and the 404 page behave as in production) and a mail catcher on port 2526.
@@ -131,19 +146,25 @@ XAMPP's PHP can't deliver email, so outside those two scripts `mail()` fails. Re
 | `.htaccess` | Root Apache/LiteSpeed config: HTTPS redirect, security headers and CSP, no directory listings, `ErrorDocument 404` |
 | `robots.txt`, `sitemap.xml` | For search engines. Add a new public page to the sitemap; gated pages stay out. |
 | `.gitignore` | Ignores `Assets/PHP/db_config.php` and `tests/.tmp/` |
-| `Assets/CSS/Boardgame.css` | The one stylesheet every page shares |
+| `Assets/CSS/Boardgame.css` | The stylesheet every page shares: tokens, the self-hosted font, navbar, buttons, forms, panels, Collection, About, legal, 404, footer |
+| `Assets/CSS/home.css` | Home page only: the pinned story, the picker, the shelf, the yellow and tangerine sections, the big footer name |
+| `Assets/Fonts/` | Schibsted Grotesk (`latin` and `latin-ext` `.woff2`) and its licence `OFL.txt`. Boardgame.css declares it; every page preloads the `latin` file. |
 | `Assets/JS/Notify.js` | `escapeHtml()`, `showToast()`, `redirectWithMessage()`, `safeNextPage()`, `fetchSession()`, `cafeNow()`, `openDialog()`/`closeDialog()`. Loads first on every page (see [Shared frontend helpers](#shared-frontend-helpers)). |
 | `Assets/JS/Navbar.js` | Builds the navbar, runs the hamburger menu and fills in the footer year, on every page |
 | `Assets/JS/Verify.js` | `wireResendVerification()`, the "Resend email" button on Dashboard and Booking |
 | `Assets/JS/Loading.js` | `setButtonLoading()` and `clearButtonLoading()`, on every page with a form that sends a request (see [Loading states](#loading-states)) |
-| `Assets/JS/Boardgame.js` | The game list, plus the logic for both `index.html` and `Collection.html`; it picks one by checking `window.location.pathname` |
+| `Assets/JS/Games.js` | The 218 games (`BOARDGAMES`, frozen) and the helpers both pages use: `gameSearchText`, `gameMatchesSearch`, `gameFitsPlayers`, `gameMinutes`, `GAME_TIMES`. Loaded on index and Collection. |
+| `Assets/JS/Boardgame.js` | Collection only: login gate, search, category/players/time filters, the A to Z groups and rail. `index.html` doesn't load it. |
+| `Assets/JS/Home.js` | Home only, loaded in `<head>`: adds the `js` class, the letter-tile name, the pinned story, magnetic buttons, section reveals, the picker and the shelf, and decides whether to load the 3D table (see [Home page](#home-page)) |
+| `Assets/JS/Hero3D.js` | ES module, imported by Home.js only when 3D is wanted: the Three.js table, frogs, board, cards and dice |
+| `Assets/JS/vendor/three-0.188.0.module.min.js` | Three.js r188, hosted here (no CDN), with `three-LICENSE.txt` (MIT). Imported by Hero3D.js only; no page links it. |
 | `Assets/JS/<Page>.js` | Page scripts for Booking, Dashboard, Login, Signup, Forgot-password, Verify-email and Staff |
 | `Assets/PHP/db_config.php` | Git-ignored database credentials. Create it by copying `db_config.example.php`. |
 | `Assets/PHP/db_config.example.php` | Template with placeholder credentials, safe to commit |
 | `Assets/PHP/db_connect.php` | Shared connection. Loads `db_config.php`, sets PHP and MySQL to Surabaya time (`Asia/Jakarta` / `+07:00`), opens MySQLi and installs a JSON exception handler (see [PHP endpoint conventions](#php-endpoint-conventions)). |
 | `Assets/PHP/booking_rules.php` | Booking constants: tables, people, hours, 30-day window, 3 upcoming, 2 cancellations a month. Every booking endpoint uses it. |
 | `Assets/PHP/*.php` | JSON endpoints; they all answer with `Content-Type: application/json` |
-| `Assets/Images/` | Game cover images in jpg, png, webp and avif, plus `logo-mark.png` (the navbar logo) |
+| `Assets/Images/` | Game cover images in jpg, png, webp and avif, plus `logo-mark.png` (the navbar logo), `hero-table.webp` (the still picture of the 3D table, 1000×737 with transparency) and `ThreeFrogsPlace-1000.webp` (the home page photo, made from `ThreeFrogsPlace.jpg`) |
 | `Data/schema.sql` | Full schema for all 6 tables. Safe to re-run, and the single source of truth for table definitions. It only creates missing tables. |
 | `Data/migrations/*.sql` | One-time column changes for older databases such as production, named by date. Run each once, in order. |
 | `tests/` | `run-tests.sh` (full run), `dev-server.sh` (local server), `api_test.sh` (the checks), `smtp_sink.py` (mail catcher), `lib.sh`, `httpd.conf.template`. Blocked by `tests/.htaccess`. Generated files go to the git-ignored `tests/.tmp/`. |
@@ -161,7 +182,7 @@ Every page sends a POST to `Assets/PHP/check_session.php` before showing anythin
 
 ### Pages that need a login
 
-- `index.html` shows 12 random games and asks you to log in for the rest.
+- `index.html` works for everyone. The picker and the shelf show real games to all; logged-out visitors get "Log in" links where logged-in ones get links into Collection.
 - `Collection.html` redirects logged-out visitors to `Login.html`.
 - `Booking.html` hides the form and shows `#authPopup` to logged-out visitors.
 - `Dashboard.html` redirects logged-out visitors to `Login.html`, and shows the verification banner to unverified users.
@@ -241,7 +262,7 @@ There are two kinds. Both use existing CSS in `Boardgame.css` (`.spinner`, `.spi
 2. Page gating. A `.loading-state` block (spinner and a short message) shows while the page's `check_session.php` call is pending, and the real content replaces it once the page knows who's there.
    - `Booking.html`: `#bookingLoadingState` shows by default and `.booking-form` ships with `class="hidden"`. `Booking.js` hides the loading state and reveals exactly one of the form, `#authPopup` or `#verifyNotice`.
    - `Dashboard.html`: `#dashboardLoadingState` shows by default and `.dashboard-container` ships with `class="hidden"`. `Dashboard.js` reveals the container only after `checkSession()` confirms a logged-in user. Logged-out visitors are redirected, so they never see it.
-   - `Collection.html`: step "3. Initial load" in `Boardgame.js` puts a `.loading-state` in `#boardgame-list` instead of the unfiltered list when the path includes `Collection.html`. The session-check branch further down replaces it with the grouped view once login is confirmed.
+   - `Collection.html`: `Boardgame.js` puts a `.loading-state` in `#boardgame-list` first, and replaces it with the grouped view once `fetchSession()` confirms a login.
    - `Staff.html`: `#staffLoadingState` shows until `staff_bookings.php` answers. `Staff.js` then reveals either `#staffPanel` or `#staffDenied`.
    - Dashboard bookings: `fetchBookingsFromServer()` puts a `.loading-state` in `#upcomingBookings` before its `fetch`, and `renderBookings()` replaces it.
    - Navbar: `Navbar.js` fills `#navLinks` with one `<li class="nav-loading">` spinner on `DOMContentLoaded`, before its own `check_session.php` call. That's fine under the "no static `<li>` items" rule, which is about the HTML source, not what `Navbar.js` writes at runtime.
@@ -250,7 +271,7 @@ Before this pattern, `Booking.html` and `Dashboard.html` briefly showed their re
 
 ### Legal pages
 
-`Terms-of-Use.html` and `Privacy-Policy.html` use the same page boilerplate as the rest of the site and reuse `.about-section`, the card style from `About.html`. The only extra CSS is a small `.footer-links` rule for the links that point to them.
+`Terms-of-Use.html` and `Privacy-Policy.html` use the same page boilerplate as the rest of the site and the `.about-section` reading column (`.legal-updated` for the date line).
 
 Every page's footer links to both, right after the `&copy;` line:
 
@@ -282,9 +303,9 @@ The whole flow is in `Forgot-password.html`, `Forgot-password.js`, `request_rese
 
 ### Game list
 
-The games are a hard-coded JavaScript array in `Assets/JS/Boardgame.js` (218 of them), not database rows. To add a game, add an object with `{ name, category, players, duration, image, description, tags[] }` to the array and put the image in `Assets/Images/`. Write the description in the style of the others (see [Writing style](#writing-style)).
+The games are a hard-coded JavaScript array, `BOARDGAMES` in `Assets/JS/Games.js` (218 of them), not database rows. To add a game, add an object with `{ name, category, players, duration, image, description, tags[] }` to the array and put the image in `Assets/Images/`. Keep `players` as `"2-4"`, `"3+"`, `"2 or 4"` or a single number and `duration` as `"30-60 min"` or `"90+ min"`: `gameFitsPlayers()` and `gameMinutes()` read those shapes for the picker and the Collection filters. The time groups (`GAME_TIMES`) are: quick when the longest time is 30 minutes or less, about an hour when it overlaps 40 to 75 minutes, a long evening when it can run 90 minutes or more. Every player count and time has at least 5 games. Write the description in the style of the others (see [Writing style](#writing-style)).
 
-Every category used in the array needs an `<option>` in the filter dropdown in `Collection.html`, or nobody can filter to its games. The current categories are Party, Family, Abstract, Strategy, Dexterity, Thematic, Word Game, Cooperative, Card Game, Bluffing, Deduction, Social Deduction, Puzzle, Kids and Horror, plus the one-game categories Adventure, Casual, City Building, Classic, Duel, Memory, Negotiation and Storytelling. Collection search matches names, tags and the category: every typed word has to appear somewhere, and capitals, accents and punctuation don't matter (`matchesSearch()`).
+Every category used in the array needs an `<option>` in the filter dropdown in `Collection.html`, or nobody can filter to its games. The current categories are Party, Family, Abstract, Strategy, Dexterity, Thematic, Word Game, Cooperative, Card Game, Bluffing, Deduction, Social Deduction, Puzzle, Kids and Horror, plus the one-game categories Adventure, Casual, City Building, Classic, Duel, Memory, Negotiation and Storytelling. Collection search matches names, tags and the category: every typed word has to appear somewhere, and capitals, accents and punctuation don't matter (`gameMatchesSearch()` in `Games.js`).
 
 Resize new cover images to about 900px on the longest side before committing them, to match the rest (see below). There's no build step or image pipeline, so a 3000px phone photo would go to every visitor's browser as it is.
 
@@ -292,9 +313,9 @@ Resize new cover images to about 900px on the longest side before committing the
 
 Every file in `Assets/Images/` was resized to 900px on its longest side and re-encoded with Pillow (JPEG quality 82, PNG `optimize=True`, WebP quality 82). The exceptions are `Avatars/`, `favicon_io/` and the 5 `.avif` files, which were already small. File names and formats didn't change, so the `image:` paths in `Boardgame.js` didn't need edits. The folder went from about 96MB to about 24MB (75% smaller) with no visible loss at card-thumbnail sizes.
 
-`ThreeFrogsPlace.jpg` is the deliberate exception. It's the full-width hero background (`background: url(...) cover` in `.hero` in `Boardgame.css`), not a thumbnail, so it's capped at 1920px wide. If you batch-process images again, leave it out, or it'll look blurry on wide screens. Search `Boardgame.css` for `background: url(` before assuming every image here is a card thumbnail.
+`ThreeFrogsPlace.jpg` (1920px) was the old hero background. Since the 2026-12-22 redesign no page uses it directly: the home page shows `ThreeFrogsPlace-1000.webp` (1000×1328, 186 KB), made from it with ffmpeg. Keep the original as the source. `hero-table.webp` is a cut-out render of the finished 3D table; if the table's look changes, render it again (a screenshot of the canvas at the end of the story, background removed) so the still picture matches.
 
-Both `<img>` templates in `Boardgame.js` (`renderBoardgames()` and the Collection grouped view) have `loading="lazy" decoding="async"`. That matters because `Collection.html` puts all 218 cards on the page at once; this way the browser only fetches the images you scroll to.
+The cover `<img>` templates in `Boardgame.js` and `Home.js` have `loading="lazy" decoding="async"`. That matters because `Collection.html` puts all 218 cards on the page at once; this way the browser only fetches the images you scroll to.
 
 ### PHP endpoint conventions
 
@@ -318,78 +339,106 @@ Both `<img>` templates in `Boardgame.js` (`renderBoardgames()` and the Collectio
 - Rate limiting. `rate_limit_exceeded()` and `record_attempt()` in `security.php` use the `rate_limits` table, keyed by action and identifier (IP and/or email). They cover `login.php` (per IP and per email), `signup.php` (per IP), `request_reset.php` (per IP and per email), `forgot_password.php` (per IP), `verify_email.php` (per IP) and `resend_verification.php` (per email, 3 an hour). If the table doesn't exist, the limits switch off rather than block anyone, so a missed migration can't lock every user out. Create the table (`Data/schema.sql`) to enforce them. Before 2026-09-29 this wasn't true: strict mysqli mode threw on the missing table and crashed login, signup and reset. The helpers catch it now, which was verified locally by renaming the table.
 - Session fixation. `login.php` and `signup.php` call `session_regenerate_id(true)` right after setting `$_SESSION['user']`.
 - Log out everywhere on reset. A password reset bumps `users.session_version`, and every logged-in request checks it (see [Session versions](#session-versions)).
-- Server hardening. The root `.htaccess` forces HTTPS in production, but skips the redirect when `HTTP_HOST` is `localhost` or `127.0.0.1` (with or without a port) so local development works on any port. It sets security headers (CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), turns off directory listings, serves `404.html` through `ErrorDocument`, and blocks web access to every `db_config*.php` and to `*.xlsx`, `*.sql`, `*.log`, `*.md` and `.git*` files. `Data/.htaccess` blocks that whole folder, and `tests/.htaccess` blocks `tests/`. The CSP's `script-src` is only `'self'`, since the site loads no third-party scripts. Keep it free of `unsafe-inline` and `unsafe-eval`. If you need an inline `<script>` or an `onclick=` attribute, attach an event listener from a script file instead (`Booking.js` shows how the old `authPopup` button `onclick`s were replaced).
+- Server hardening. The root `.htaccess` forces HTTPS in production, but skips the redirect when `HTTP_HOST` is `localhost` or `127.0.0.1` (with or without a port) so local development works on any port. It sets security headers (CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS), turns off directory listings, serves `404.html` through `ErrorDocument`, and blocks web access to every `db_config*.php` and to `*.xlsx`, `*.sql`, `*.log`, `*.md` and `.git*` files. `Data/.htaccess` blocks that whole folder, and `tests/.htaccess` blocks `tests/`. The CSP's `script-src` is only `'self'`, since the site loads no third-party scripts (Three.js is hosted in `Assets/JS/vendor/`), and `font-src` is only `'self'` (the font is in `Assets/Fonts/`). Keep it free of `unsafe-inline` and `unsafe-eval`. If you need an inline `<script>` or an `onclick=` attribute, attach an event listener from a script file instead (`Booking.js` shows how the old `authPopup` button `onclick`s were replaced).
 - Links with `target="_blank"` must have `rel="noopener noreferrer"` to prevent reverse tabnabbing (see `About.html`).
+
+## Home page
+
+`index.html` is the one page with its own stylesheet (`home.css`) and scripts (`Games.js`, then `Home.js` in `<head>`; Hero3D.js and Three.js only on demand). `<body class="page-home">`.
+
+- **The story** (`#story`, 300svh tall, its stage pinned): "Three" top left and "Frogs" bottom right, as letter tiles that drop in. The `<h1>` carries the name once for screen readers; the tile words are `aria-hidden`. Three `.story-panel`s sit in one grid cell and swap as you scroll (`is-active`; the others fade out and get `pointer-events: none`). Panel 1 has "Book a table" and "Find a game", panel 3 "Pick a game" (to `#picker`). If a keyboard user tabs into a panel that isn't showing, `focusin` scrolls the story to it. Without JavaScript the panels just flow down the page (`html:not(.js)`).
+- **The 3D table** (`Hero3D.js`, `startStory()`): loaded with a dynamic `import()` after the `load` event, never for reduced motion, Save-Data, or no WebGL. Phones and weak devices (coarse pointer, 4 GB or less memory, 4 cores or fewer) get the lite version: fewer pixels and no shadows. A frame-time watchdog drops quality if frames get slow, and a lost WebGL context hands over to the still picture. `freeArea()` keeps the table in the space the text doesn't use, and adds `is-cramped` (table hidden, text only) when that space is under 130px tall or 160px wide.
+- **The still picture**: `hero-table.webp` sits in `.story-still` and shows whenever the 3D table doesn't (no JS, reduced motion, no WebGL, failure). It's hidden on short wide screens (`max-aspect-ratio: 11/10` and `max-height: 640px`) where it would cover the text.
+- **The picker** (`#picker`, `setUpPicker()`): a plain form of radio buttons (`players` 1 to 8, `time` quick / hour / long), so arrow keys work. `data-time` on the section sets its colour. Each change deals three random games that fit (`gameFitsPlayers()` + `GAME_TIMES`) into `#pickerTable`, updates `#pickerBook` ("Book a table for N", `Booking.html?people=N`) and `#pickerCount` (`aria-live`). Without JavaScript `#pickerTable` keeps a sentence linking to Collection.
+- **The shelf** (`setUpShelf()`): 16 random covers in `#shelfRow`, each a `figure` with a visually hidden name. The row clips at the right edge on purpose; each `.shelf-box` is `position: relative` so its hidden caption stays inside the clip (without that the page grew about 2,000px wide). Logged-in visitors get "See all 218 games"; others keep "Log in to see all 218" and "Sign up".
+- **Magnetic buttons** (`.magnetic`): mouse and trackpad only, never with reduced motion; the button follows the pointer a little on a spring and settles back.
+- **Reveals** (`.reveal`): each section's parts rise 24px and fade in, 80ms apart, once, when it enters the screen. Without IntersectionObserver or with reduced motion they're shown straight away.
+- The `[data-game-count]` spans hold "218" in the HTML and get `BOARDGAMES.length` from the script.
 
 ## Design system
 
-### Tokens (CSS custom properties in `Boardgame.css`)
+The 2026-12-22 redesign replaced the cream, gold, Righteous and Poppins look. The idea comes from the café itself: its frog statue and its game tables. One typeface, colour that fills whole sections, no ornaments.
+
+### Tokens (CSS custom properties at the top of `Boardgame.css`)
 
 | Token | Value | Usage |
 |---|---|---|
-| `--color-primary` | `#1a3c2e` | Navbar, headings, buttons, footer |
-| `--color-accent` | `#c9a227` | Highlights, tags, borders, gold on the dark green areas. Never for text on light backgrounds (2.4:1). |
-| `--color-accent-text` | `#8a6a10` | Gold for links and text on light backgrounds (4.8:1 on cream) |
-| `--color-bg` | `#faf8f2` | Page background (warm cream) |
-| `--color-surface` | `#ffffff` | Cards, form panels, the card image well (cover photos have white backgrounds) |
-| `--color-surface-alt` | `#f3ede1` | Read-only inputs, booking cards, neutral message boxes |
-| `--color-text-muted` | `#66605a` | Secondary text; warm grey, 5.3:1 or better on every light surface |
-| `--color-border` | `#e2d9c8` | Decorative card and panel edges |
-| `--color-input-border` | `#968a73` | Form field edges (3.4:1 on white, so fields are visible) |
-| `--color-destructive-text` | `#b91c1c` | Red text on pale red boxes (5.9:1); `--color-destructive` (`#dc2626`) is for borders and filled buttons |
-| `--ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | The easing for UI motion; `--transition-fast` (150ms) and `--transition-base` (220ms) use it |
-| `--navbar-height` | `68px` desktop, `60px` mobile | `top` offset for the alphabet nav |
-| `--alphabet-nav-w` | `48px` | Width of the fixed side nav on the Collection page |
-| `--page-padding-x` | `clamp(1rem, 4vw, 3rem)` | Side margins for every section |
+| `--ground` | `#0c2418` | Deep forest: the background of every page |
+| `--ground-2` | `#143424` | One tone step up: form panels, cards, booking rows, footer |
+| `--ground-3` | `#1e4532` | One more: secondary buttons, read-only fields |
+| `--ink` | `#f6eedb` | Cream text (15:1 on `--ground`) |
+| `--ink-soft` | `#c4d0be` | Secondary text (8:1 on `--ground-2`) |
+| `--sun` | `#f6c431` | The main action, links, focus rings (10:1 on `--ground`). `--sun-press` `#e9b41c` on hover. |
+| `--frog`, `--tangerine` | `#5fbf45`, `#f27e2c` | Home page fields only (picker colours, "Find us") |
+| `--on-colour` | `#0c2418` | Text on sun (10:1), frog (7:1) and tangerine (6:1); also the `.btn-ink` fill |
+| `--paper` | `#ffffff` | The well behind game covers (the photos have white backgrounds) |
+| `--color-accent-text` | `var(--sun)` | Kept name (the tests look for it): gold links and text |
+| `--color-input-border` | `#8aa394` | Field edges, 5:1 on `--ground-2` |
+| `--color-danger-text` / `--color-danger` / `--color-danger-well` | `#ffab9e` / `#c62828` / `#3b1f1c` | Red text on dark, filled red buttons, error boxes |
+| `--color-success-text` / `--color-success-well` | `#b9eca5` / `#1c3d26` | Success text and boxes |
+| `--ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | All UI motion; `--transition-fast` 150ms, `--transition-base` 220ms |
+| `--navbar-height` | `68px`, `60px` at 768px and below | Sticky offsets, `scroll-padding-top` |
+| `--alphabet-nav-w` | `48px` | The A to Z rail on Collection |
+| `--margin` | `clamp(16px, 2.2vw, 32px)` | Side margins everywhere (`--page-padding-x` points to it) |
+| `--radius` | `14px` | Panels, cards, photos. Buttons are full pills. |
+
+`:root` has `color-scheme: dark`, so native date and time pickers and scrollbars come out light-on-dark. Don't put a `filter: invert()` on the picker icons; that turns them dark again.
 
 ### Typography
 
-Headings use Righteous and body text uses Poppins. Both come from Google Fonts through an `@import` in the CSS, and every page has `<link rel="preconnect">` hints for `fonts.googleapis.com` and `fonts.gstatic.com`.
+One family: Schibsted Grotesk, self-hosted in `Assets/Fonts/` (variable weight, `latin` and `latin-ext` subsets, `font-display: swap`). Every page preloads the `latin` file. Headings are weight 800 with tight tracking. Five sizes: `--step-small`, `--step-body`, `--step-lead`, `--step-head`, `--step-display` (the big names, the 404 code). Inputs stay at 16px.
 
-### Breakpoints
+### Layout
 
-| Range | Game card columns |
-|---|---|
-| 360px or less | 1 |
-| 361 to 480px | 2 |
-| 481 to 768px | 3 |
-| 769 to 1024px | 3 |
-| 1025 to 1400px | 4 |
-| 1401px or more | 5 |
+- Collection cards: `.game-grid` is `repeat(auto-fill, minmax(15rem, 1fr))`, so it fills as many 15rem columns as fit. The cover sits in a 4:3 white box (`.game-cover`, the image absolutely placed with `object-fit: contain`, so tall covers can't stretch it).
+- Collection filters: four in a row on wide screens; at 900px and below search goes full width over two pairs; at 420px and below category also goes full width with players and time side by side; under 360px everything stacks.
+- Forms: one column in a `--ground-2` panel, 34rem wide at most (44rem for the Dashboard). `.field-row` puts two fields side by side (start and end time), one column at 380px and below.
+- Home sections stack into one column at 860px and below; the picker's three cards become a swipeable row with snap points at 900px and below.
 
 ## Design rules
 
-On 2026-10-19 the owner had the site reviewed with the UI/UX Pro Max, taste-skill (redesign-existing-projects), Frontend Design and Emil Kowalski design-engineering skills. The brief was to improve it without a redesign: the identity (forest green, gold and cream, Righteous and Poppins, the café's frog logo) stays. Keep new work inside these rules.
+These came with the 2026-12-22 redesign (taste-skill, Emil Kowalski's design-engineering rules, Impeccable and UI/UX Pro Max). The accessibility and behaviour rules from the 2026-10-19 pass still hold. Keep new work inside them.
 
-- Contrast is measured, not eyeballed. Text needs 4.5:1, and form field edges and focus indicators 3:1. Use the tokens above; gold text on a light background is always `--color-accent-text`.
-- Everything interactive has a visible keyboard focus. The global `:focus-visible` style draws a green outline on light backgrounds and a gold one in the navbar, footer and hero. Form fields use their green border plus gold ring instead. Don't remove outlines.
-- The first Tab on any page reaches "Skip to content" (added by `Navbar.js`). The current page's navbar link gets `aria-current="page"`.
-- No emoji as icons. Icons are inline SVG with `currentColor` (the back-to-top chevron, the password eye). Icon-only buttons need an `aria-label`. The logo is `Assets/Images/logo-mark.png`, the frog mark cut from the café's favicon with a transparent background, and the logo links home. The account link shows the user's own avatar.
-- Panels that sit straight in `<body>` (`.booking-form`, `.login-container`, `.dashboard-container`, `.about-section`, `.error-page`, `.notice-box`) need `width: calc(100% - 2rem)` as well as `max-width`. The body is a flex column, and auto margins make a flex item shrink to its content, which is why the Dashboard and Login panels used to be narrow. The footer has `margin-top: auto` so it stays at the bottom of short pages.
-- Nothing important is hover-only. Game card details are always visible; hover only adds a small lift for mouse users (`@media (hover: hover) and (pointer: fine)`).
-- Hidden UI must also leave the tab order. The phone menu closes with `visibility: hidden` and animates only `opacity` and `transform`, never `max-height`.
-- Motion follows Emil Kowalski's rules. It has a purpose; it uses `--ease-out` (never ease-in), stays under 300ms for UI and exits faster than it enters; it animates only `opacity` and `transform`; and nothing enters from `scale(0)`. Buttons press to `scale(0.97)`. Dialogs fade the backdrop and scale the panel from 0.96. Only the 12 home page cards stagger in (40ms apart); Collection cards don't animate, because they re-render on every keystroke. `prefers-reduced-motion` turns motion off.
-- Form messages use classes, not inline colours. Put errors in `<p class="form-error">` and successes in an `h2` or `.form-success`. The result boxes (`#bookingResult`, `#loginResult` and the others) tint themselves red or green with `:has()`.
-- Headings don't skip levels. Each page has one visible `h1`, and notices, popups, result messages and "Pick an avatar" under it are `h2`. `.dashboard-container > :is(h1, h2)` styles direct children only, so it leaves the notices and popups inside alone.
-- Dialogs (`#authPopup`, `#cancelPopup`, `#staffCancelPopup`) have `role="dialog"`, `aria-modal` and a label. Opening one moves focus to the safe choice ("Keep it" or "Log in"), and Escape closes the cancel dialogs.
-- `appearance: none` removes native select arrows, so `select` draws its own chevron as a background image. Don't set the `background` shorthand on a select, or the arrow disappears; use `background-color`.
-- `scroll-padding-top` keeps anchor jumps (the A to Z rail, `#games`) clear of the sticky navbar.
-- On the Collection page, each `section[id^="letter-"]` carries the horizontal padding and the A to Z rail offset, so letter headings line up with their cards.
+- No eyebrows (small labels above headings), no 01/02/03 numbering, no rows of icon cards, no gradients, no purple, no glass or blur, no emoji icons, no monospace, no tiny uppercase labels. Headlines stay at two lines or fewer.
+- Surfaces separate by a tone step (`--ground` → `--ground-2` → `--ground-3`) or a field of colour, never by thin lines or shadows. Only things that really float cast a shadow: dialogs and toasts. The `box-shadow` rings on focus, avatars and outline buttons are zero-blur rings, tagged `taste-skill-ignore` for the lint.
+- No coloured bar down one side of a card or box (a "side-tab"). Booking rows on Dashboard and Staff had one until the 2026-12-22 Impeccable check; a cancelled booking is told apart by its "Cancelled by the café" badge and muted text.
+- Text that can wrap keeps a line height of at least 1.3 (body 1.5 to 1.6); only one-line display type goes tighter.
+- `--sun` is for the main action and links. "Book a table" is always the sun pill, in the navbar too. A section on a sun, frog or tangerine field uses `--on-colour` text and `.btn-ink` buttons; check that a section-wide `a { color }` rule doesn't also hit its `.btn` (it did once: forest text on a forest button).
+- Contrast is measured, not eyeballed: 4.5:1 for text, 3:1 for large text, field edges and focus. The token table above lists the pairs. Letters on the A to Z rail with no games are disabled links at 3.6:1, which WCAG allows for disabled controls.
+- Everything interactive has a visible focus: a 3px sun outline (`--on-colour` on the coloured home sections). The first Tab reaches "Skip to content". Fields use the sun border plus a sun ring.
+- Motion has a purpose, uses `--ease-out`, animates only `opacity` and `transform`, and stays under 300ms for UI (the story, the reveals and the dealt cards are longer because they're the page's own moments). Buttons press to `scale(0.97)`. `prefers-reduced-motion` keeps fades and drops all movement, the 3D table and the magnetic pull.
+- The 3D table is a bonus, never the content: every word and link on the home page works without it, without JavaScript and without WebGL.
+- Use only real content: real games from `Games.js`, the café's real photos, real hours and rules. No invented reviews, prices, events or numbers.
+- Panels that sit straight in `<body>` need `width: calc(100% - 2 * var(--margin))` as well as `max-width` (the body is a flex column, and auto margins shrink a flex item to its content). The footer has `margin-top: auto`.
+- Grid columns that hold form fields use `minmax(0, 1fr)`, and the fields `min-width: 0`; a plain `1fr` lets a time input push the form off the screen.
+- A hidden element with `position: absolute` needs a positioned ancestor inside any `overflow: hidden` box, or it escapes the clip and widens the page.
+- `[hidden]` is `display: none !important` in `Boardgame.css`, so a button's own `display` can't make a hidden one show.
+- Nothing important is hover-only. Hover effects sit in `@media (hover: hover) and (pointer: fine)`.
+- Hidden UI also leaves the tab order: the phone menu closes with `visibility: hidden` and animates only `opacity` and `transform`.
+- Form messages use classes, not inline colours: `<p class="form-error">`, `.form-success`, and the result boxes tint themselves with `:has()`.
+- Headings don't skip levels. Each page has one visible `h1` (Staff has two, but only one shows at a time).
+- Dialogs (`#authPopup`, `#cancelPopup`, `#staffCancelPopup`) have `role="dialog"`, `aria-modal` and a label; opening one moves focus to the safe choice, Escape closes the cancel dialogs, and `openDialog()` keeps Tab inside.
+- `select` draws its own chevron as a background image: set `background-color`, never the `background` shorthand.
+- On the Collection page each `.letter-group` carries the padding and the rail offset, so letter headings line up with their cards.
+- After changing CSS, check in a browser with the cache cleared. The `?v=` tag only changes once a day, so a browser that loaded the site earlier the same day keeps the old files.
 
 ## Behaviour to preserve
 
 - `Navbar.js` builds every navbar `<li>` after the session check, including a "Staff" link when `user.isStaff`. Never put static `<li>` items in the HTML. Every page needs `<button class="nav-toggle" id="navToggle" ...>` and `<ul class="nav-links" id="navLinks"></ul>` inside `.navbar`.
 - `Navbar.js` opens and closes the hamburger menu by toggling `.nav-open` on `#navLinks` and `aria-expanded` on `#navToggle`. Clicking outside the menu or pressing Escape closes it.
-- `Boardgame.js` runs either the home page logic (12 random games, a number that fills every row at 1 to 4 columns) or the Collection logic (grouped A to Z), depending on `window.location.pathname`. Don't move or nest those branches.
+- `Boardgame.js` is the Collection page only, and `index.html` doesn't load it. The game list lives in `Games.js`, which both pages load before their own script. `BOARDGAMES` is frozen: copy it before sorting or shuffling (`[...BOARDGAMES]`).
 - `Collection.html` needs `<body class="page-collection">` so the CSS can add `padding-left` to the grid and search bar to clear the fixed alphabet nav. No other page has this class.
 - The alphabet nav only shows on screens 769px and wider (`display: none` below that). It's `position: fixed; left: 0; width: var(--alphabet-nav-w)`.
 - Inputs and selects stay at `font-size: 1rem` (16px) so iOS doesn't zoom in on focus. The global reset in `Boardgame.css` sets this; don't override it with anything smaller.
 - Anything interactive has `min-height: 44px` and `touch-action: manipulation`. Keep that for new controls.
-- Card `.details` and hover lifts sit in `@media (hover: hover)`, so only mouse and trackpad users get them. Touch devices show the details without hovering through `@media (hover: none)`. Do the same for new hover effects.
+- Card details are always visible; hover effects sit in `@media (hover: hover) and (pointer: fine)`, so only mouse and trackpad users get them. Do the same for new hover effects.
 - The navbar, footer, popups, toasts and the scroll-to-top button use `env(safe-area-inset-*)` to clear phone notches and home bars. Keep that on new fixed or sticky elements.
 - The edit-avatar pencil is 32px but has an invisible `::before` ring that makes its tap target 44px.
 - Avatars are stored as relative paths such as `Assets/Images/Avatars/Clam.jpg`. `signup.php` and `update_avatar.php` both check them against the allowed list.
-- The home page shuffles `[...boardgames].sort(...)`, a copy, so the source array isn't changed. The Collection page sorts with `localeCompare`. Both read the same module-level array.
+- The home page picker and shelf shuffle a copy with `shuffled()` (Fisher-Yates). The Collection page sorts a copy with `localeCompare`.
+- `Booking.js` reads `?people=` and fills the people field only if it's empty and the number is 1 to `MAX_PEOPLE`. It's a convenience; the server checks the number as before.
+- `Collection.html` reads `?players=` (1 to 8) and `?time=` (`quick`, `hour`, `long`); "Clear filters" empties the fields and removes them from the URL with `history.replaceState`.
+- `index.html` loads `Home.js` in `<head>` (it must add the `js` class before the first paint) and `Notify.js`, `Games.js`, `Navbar.js` at the end of `<body>`. No page links Three.js; Hero3D.js imports it.
 - The Booking page fills the email field from the session and makes it `readOnly`. After a successful booking, `bookingForm.reset()` runs and the script fills the email and name in again, so back-to-back bookings work.
 - `db_config.php` is git-ignored. Never commit real credentials. The file has to exist on the server and locally, but not in version control; use `db_config.example.php` as the template.
 - `Booking.html`, `Dashboard.html` and `Staff.html` ship their real content with `class="hidden"` next to a visible `.loading-state`. The page script removes `hidden` only once it knows the right state (see [Loading states](#loading-states)). Don't go back to showing content first and hiding it after the fetch; that's the flash-of-content bug this replaced.

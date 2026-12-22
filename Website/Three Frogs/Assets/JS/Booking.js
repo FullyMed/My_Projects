@@ -85,6 +85,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     lockEmailField();
     const nameField = document.getElementById("name");
     if (nameField && !nameField.value) nameField.value = currentUser.name;
+
+    // "Book a table for 4" on the home page links here as ?people=4. It only
+    // fills the field; the visitor can change it, and the server checks it.
+    const peopleField = document.getElementById("people");
+    const wanted = new URLSearchParams(window.location.search).get("people");
+    if (peopleField && !peopleField.value && /^[1-9]$/.test(wanted || "") && Number(wanted) <= MAX_PEOPLE) {
+      peopleField.value = wanted;
+    }
     if (dateField) {
       dateField.min = cafeNow().date;
       dateField.max = lastBookableDate();

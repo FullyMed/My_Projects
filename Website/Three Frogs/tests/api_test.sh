@@ -97,6 +97,35 @@ check     "CSS: readable gold for links"     "--color-accent-text"          "$CS
 check     "CSS: visible input borders"       "--color-input-border"         "$CSS"
 check     "CSS: keyboard focus style"        ":focus-visible"               "$CSS"
 check_not "CSS: no max-height menu anim"     "max-height 0.35s"             "$CSS"
+check     "CSS: hidden attribute wins"       "[hidden] { display: none !important; }" "$CSS"
+
+echo "=== 2026-12-22 redesign"
+# Fonts are self-hosted: no Google Fonts in the CSP, the CSS or any page
+check_not "CSP: no Google Fonts"             "fonts.g"                      "$H"
+check_not "CSS: no Google Fonts import"      "fonts.googleapis"             "$CSS"
+for page in index Booking Collection Dashboard Login Signup About Forgot-password Terms-of-Use Privacy-Policy Staff Verify-email 404; do
+  check_not "$page.html no Google Fonts"     "fonts.g"                      "$(curl -s "$BASE/$page.html")"
+done
+check     "font file served as woff2"        "font/woff2"                   "$(curl -sI "$BASE/Assets/Fonts/SchibstedGrotesk-latin.woff2")"
+check     "font licence shipped"             "200"                          "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/Assets/Fonts/OFL.txt")"
+HOME_HTML=$(curl -s "$BASE/")
+check     "home loads Games.js"              "Assets/JS/Games.js"           "$HOME_HTML"
+check     "home loads Home.js"               "Assets/JS/Home.js"            "$HOME_HTML"
+check     "home loads home.css"              "Assets/CSS/home.css"          "$HOME_HTML"
+check_not "home no longer loads Boardgame.js" "Assets/JS/Boardgame.js"      "$HOME_HTML"
+check_not "Three.js not in any page's HTML"  "three-0.188.0"                "$HOME_HTML"
+check     "home has the still table picture" "hero-table.webp"              "$HOME_HTML"
+check     "home has the game picker"         'id="pickerForm"'              "$HOME_HTML"
+check     "Three.js served from the site"    "200"                          "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/Assets/JS/vendor/three-0.188.0.module.min.js")"
+check     "Three.js licence shipped"         "200"                          "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/Assets/JS/vendor/three-LICENSE.txt")"
+check     "Hero3D.js imports the vendored Three.js" "vendor/three-0.188.0.module.min.js" "$(curl -s "$BASE/Assets/JS/Hero3D.js")"
+COLL_HTML=$(curl -s "$BASE/Collection.html")
+check     "Collection players filter"        'id="playersFilter"'           "$COLL_HTML"
+check     "Collection time filter"           'id="timeFilter"'              "$COLL_HTML"
+check     "Collection loads Games.js before Boardgame.js" "Games.js?v=" "$(echo "$COLL_HTML" | grep -o 'Assets/JS/[A-Za-z]*\.js?v=' | tr '\n' ' ' | grep -o 'Games.js?v= Assets/JS/Boardgame.js?v=' | sed 's/ Assets.*//')"
+check     "Collection keeps page-collection" 'class="page-collection"'      "$COLL_HTML"
+check     "Booking reads ?people="           'get("people")'                "$(curl -s "$BASE/Assets/JS/Booking.js")"
+check     "Games.js has 218 games"           "218"                          "$(curl -s "$BASE/Assets/JS/Games.js" | grep -c '^ *name: "')"
 
 echo "=== Signup + name rules"
 R=$(signup a 'Alice Tester' 'Alice@Example.com')

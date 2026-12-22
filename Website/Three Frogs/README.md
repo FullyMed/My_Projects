@@ -6,9 +6,9 @@ Site: threefrogsboardgame.com (offline since the domain lapsed; see step 0 below
 
 ---
 
-## Before you deploy (as of 2026-12-17)
+## Before you deploy (as of 2026-12-22)
 
-None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22, the "reset logs out every device" fix from 2026-10-24 and the fix pass from 2026-12-17. All of it passes the local test suite (`bash tests/run-tests.sh`, 285 checks) and a run-through in the browser.
+None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22, the "reset logs out every device" fix from 2026-10-24, the fix pass from 2026-12-17 and the redesign from 2026-12-22 (not committed yet). All of it passes the local test suite (`bash tests/run-tests.sh`, 319 checks) and a run-through in the browser.
 
 Do these production steps in order:
 
@@ -17,16 +17,29 @@ Do these production steps in order:
 - [ ] 2. Run `Data/schema.sql`. It only creates tables that are missing. If `password_reset_tokens` is missing today, forgot-password is broken on the live site right now.
 - [ ] 3. Run `Data/migrations/2026-10-15-verification-and-staff.sql` once. It adds the email-verified and staff columns and marks every existing account as verified. Running it a second time gives an error.
 - [ ] 3b. Run `Data/migrations/2026-10-24-session-version.sql` once, right after step 3. It adds `users.session_version`, which a password reset bumps to log the account out everywhere. Nobody gets logged out by running it. Running it a second time gives an error.
-- [ ] 4. Upload the changed files straight after step 3b (see [Deployment](#deployment)). The new PHP reads both migrations' columns on every logged-in request, so uploading first would break logged-in pages. Leave out your local `Assets/PHP/db_config.php` and the `tests/` folder.
+- [ ] 4. Upload the changed files straight after step 3b (see [Deployment](#deployment)). The new PHP reads both migrations' columns on every logged-in request, so uploading first would break logged-in pages. The redesign adds new files and folders (`Assets/Fonts/`, `Assets/JS/vendor/`, `Games.js`, `Home.js`, `Hero3D.js`, `home.css`, two new images) and changes `.htaccess`, so upload those too. Leave out your local `Assets/PHP/db_config.php` and the `tests/` folder.
 - [ ] 5. Make staff accounts with `UPDATE users SET is_staff = 1 WHERE email = '...';`. Staff log out and back in to see the "Staff" link.
 - [ ] 6. On the live site, check that all four emails arrive: verification (sign up a test account), booking confirmation, password reset, and café cancellation (from the Staff page). Check spam too. If they land there, the `noreply@threefrogsboardgame.com` sender may need SPF/DKIM set up in Hostinger. New accounts can't book until their verification email arrives, so this one matters.
 - [ ] 7. Ask a lawyer to review `Terms-of-Use.html` and `Privacy-Policy.html` before you treat them as final.
 
-After deploying, also try the site on a real phone. So far it's only been tested at phone widths in a desktop browser.
+After deploying, also try the site on a real phone, especially the 3D table on the home page and the game picker. So far it's only been tested at phone widths in a desktop browser.
 
 ---
 
 ## What changed recently
+
+### Redesign (2026-12-22, not committed or deployed)
+
+The whole site has a new look, built to make people want to visit, browse the games and book a table. The idea comes from the café itself: its three-frog statue and its game tables.
+
+- **Home page**: "Three Frogs" split across two corners of a deep forest-green page, over a 3D game table. It starts as the frog statue, then as you scroll the frogs hop to their seats, the board unfolds, cards are dealt and the dice roll. The table leans toward the mouse. Phones and slower computers get a lighter version, and anyone with reduced motion, no WebGL or no JavaScript sees a still picture of the finished table instead.
+- **"What should we play?"**: pick how many of you there are and how long you've got, and three real games from the collection that fit are dealt onto the table. The section turns yellow, green or orange with the time, and the button becomes "Book a table for 4" (it fills in the number on the booking form). "Deal three more" shuffles again, and logged-in visitors can open the same filter on the Collection page.
+- Below that: a shelf of real game covers, "Book your table ahead" with a real photo of a game on one of the café's tables, and "Find us" with the statue photo, the address, Google Maps, Instagram and email.
+- **Collection** has Players and Time filters next to search and category, a count of the games that fit, and a "Clear filters" button.
+- **Booking, Dashboard, Staff, the account pages, About, the legal pages and 404** use the same look, kept calm: one panel for each form, yellow main buttons, the same font.
+- **Fonts** now come from this site instead of Google Fonts, so opening a page no longer sends anything to Google. The Privacy Policy and Terms say so.
+- Accounts, security, booking rules, emails, the staff page and the database didn't change.
+- 34 new checks (319 in total). Checked from 320px to 1920px wide, logged in and out, with the keyboard, for WCAG AA contrast and with reduced motion.
 
 ### Fix pass (2026-12-17, not deployed)
 
@@ -123,13 +136,13 @@ New tooling: `Data/schema.sql` (every table, safe to re-run), optional `DB_PORT`
 
 | Layer | Technology |
 |---|---|
-| Frontend | Plain HTML, CSS and JavaScript (no libraries) |
+| Frontend | Plain HTML, CSS and JavaScript. One library: Three.js r188, hosted in `Assets/JS/vendor/` and loaded only by the home page's 3D table |
 | Backend | PHP 8 with MySQLi (OOP style) |
 | Database | MySQL (Hostinger) |
 | Hosting | Hostinger shared hosting |
 | Deployment | Manual file upload (no CI/CD) |
 
-There's no build step, bundler or npm. Every page is a plain `.html` file.
+There's no build step, bundler or npm. Every page is a plain `.html` file, and Three.js is a single file loaded with `import()`.
 
 ---
 
@@ -153,7 +166,7 @@ Run the tests after any change. It's one command, and it never touches your dev 
 bash tests/run-tests.sh
 ```
 
-It rebuilds a throwaway `threefrogs_test` database, starts its own Apache and mail catcher, runs the 285 checks in `tests/api_test.sh`, fails if PHP logged any warning, and cleans up afterwards.
+It rebuilds a throwaway `threefrogs_test` database, starts its own Apache and mail catcher, runs the 319 checks in `tests/api_test.sh`, fails if PHP logged any warning, and cleans up afterwards.
 
 This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 
@@ -175,7 +188,7 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 ├── .gitignore                      Ignores db_config.php and tests/.tmp/
 ├── robots.txt                      Disallows /Assets/PHP/, /Data/, /tests/, Staff.html, Verify-email.html
 ├── sitemap.xml                     The public pages, for search engines
-├── index.html                      Home: 12 random games, and a login prompt for the full list
+├── index.html                      Home: the 3D table story, the game picker, the shelf, booking and directions
 ├── Collection.html                 All games, A to Z (login required)
 ├── Booking.html                    Booking form (login required)
 ├── Dashboard.html                  Your account and bookings (login required)
@@ -191,13 +204,19 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 │
 ├── Assets/
 │   ├── CSS/
-│   │   └── Boardgame.css           The one shared stylesheet
+│   │   ├── Boardgame.css           The shared stylesheet (tokens, font, every page but the home page's own parts)
+│   │   └── home.css                Home page only
+│   ├── Fonts/                      Schibsted Grotesk (.woff2) and its licence, OFL.txt
 │   ├── JS/
 │   │   ├── Notify.js               escapeHtml, showToast, session check, café time, popups; loads first on every page
 │   │   ├── Navbar.js               Builds the navbar on every page and sets the footer year
 │   │   ├── Verify.js               The "Resend verification email" button (Dashboard and Booking)
 │   │   ├── Loading.js              Button loading states (setButtonLoading / clearButtonLoading)
-│   │   ├── Boardgame.js            The 218-game list, plus the home and Collection page logic
+│   │   ├── Games.js                The 218 games and the search / players / time helpers
+│   │   ├── Boardgame.js            The Collection page: filters, A to Z groups and rail
+│   │   ├── Home.js                 The home page: story, picker, shelf, magnetic buttons, and whether to load 3D
+│   │   ├── Hero3D.js               The 3D table (ES module, loaded only when 3D is wanted)
+│   │   ├── vendor/                 three-0.188.0.module.min.js and three-LICENSE.txt (MIT)
 │   │   ├── Booking.js
 │   │   ├── Dashboard.js
 │   │   ├── Login.js
@@ -225,7 +244,7 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 │   │   ├── get_bookings.php
 │   │   ├── cancel_booking.php
 │   │   └── update_avatar.php
-│   └── Images/                     Game covers (jpg/png/webp/avif) and UI images
+│   └── Images/                     Game covers (jpg/png/webp/avif), UI images, hero-table.webp (the still 3D table) and ThreeFrogsPlace-1000.webp
 │       └── Avatars/                The 13 avatars users can pick
 │
 └── Data/
@@ -237,7 +256,7 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 tests/                              Blocked by tests/.htaccess; don't upload it to Hostinger
 ├── run-tests.sh                    The whole end-to-end test run in one command (throwaway database)
 ├── dev-server.sh                   Local server on :8080 that catches emails
-├── api_test.sh                     The 285 checks
+├── api_test.sh                     The 319 checks
 ├── smtp_sink.py                    Saves outgoing emails as .eml files
 ├── lib.sh / httpd.conf.template    Shared helpers and the Apache config template
 └── .tmp/                           Generated and git-ignored: configs, logs, caught emails
@@ -261,7 +280,7 @@ Every page sends a POST to `Assets/PHP/check_session.php` when it loads. The ans
 
 | Page | What a logged-out visitor sees |
 |---|---|
-| `index.html` | 12 random games and a prompt to log in for the rest |
+| `index.html` | Everything: the story, the picker and the shelf work for everyone. Links into the full collection become "Log in" links. |
 | `Collection.html` | A redirect to `Login.html` |
 | `Booking.html` | A "please log in" popup instead of the form |
 | `Dashboard.html` | A redirect to `Login.html` |
@@ -277,7 +296,7 @@ These pages hide their real content by default (`class="hidden"`, with a `.loadi
 |---|---|
 | Any button that sends a request | `setButtonLoading(button, text)` from `Assets/JS/Loading.js` shows a spinner and disables the button, and `clearButtonLoading(button)` puts it back. `Login.js`, `Signup.js`, `Booking.js`, `Dashboard.js` and `Forgot-password.js` use them. |
 | `Booking.html` and `Dashboard.html` | The real content ships hidden, with a `.loading-state` next to it. The script reveals it once `check_session.php` answers. |
-| `Collection.html` | `Boardgame.js` shows a `.loading-state` in `#boardgame-list` while the login check runs, so a logged-out visitor never sees the 218 games before the redirect. |
+| `Collection.html` | `Boardgame.js` shows a `.loading-state` in `#boardgame-list` while the login check runs, so a logged-out visitor never sees the games before the redirect. |
 | Dashboard bookings | `#upcomingBookings` shows a `.loading-state` while `get_bookings.php` loads. |
 | Navbar | `#navLinks` shows one spinner `<li>` (added by the script, not in the HTML) until `check_session.php` answers. |
 
@@ -285,7 +304,7 @@ All of these reuse the `.spinner`, `.loading-state` and `.btn-loading` classes i
 
 ### Legal pages
 
-Every page's footer links to `Terms-of-Use.html` and `Privacy-Policy.html` (the `.footer-links` line under the copyright). Both pages reuse the `.about-section` card style from `About.html`.
+Every page's footer links to `Terms-of-Use.html` and `Privacy-Policy.html` (the `.footer-links` line under the copyright). Both pages use the `.about-section` reading column.
 
 A lawyer hasn't reviewed either page yet, including against Indonesia's Personal Data Protection Law (UU PDP). They describe what the site does: the fields it collects, the security measures listed under [Security](#security), and the booking rules. Get them reviewed before you rely on them. If you change how the site collects or uses data, update these pages in the same change, because a policy that no longer matches the site is worse than none.
 
@@ -315,21 +334,23 @@ Resetting takes two steps, and nobody can change a password without the emailed 
 
 ### Game list
 
-The 218 games are a hard-coded JavaScript array in `Boardgame.js`, not database rows. `Boardgame.js` looks at `window.location.pathname` to decide whether to run the home page logic (12 random games, shuffled from a copy of the array) or the Collection logic (every game, grouped A to Z).
+The 218 games are a hard-coded JavaScript array, `BOARDGAMES` in `Games.js`, not database rows. The home page picker and shelf (`Home.js`) and the Collection page (`Boardgame.js`) both read it.
 
-To add a game, add an object to the `boardgames` array and put its cover image in `Assets/Images/`:
+To add a game, add an object to the `BOARDGAMES` array and put its cover image in `Assets/Images/`:
 
 ```js
 {
   name: "Game Name",
   category: "Strategy",       // must match an option in the Collection.html filter dropdown
-  players: "2–4",
-  duration: "60–120 min",
+  players: "2-4",             // or "3+", "2 or 4", "2"; the picker and filters read these shapes
+  duration: "60-120 min",     // or "90+ min" or "30 min"
   image: "Assets/Images/Game Name.jpg",
   description: "...",
   tags: ["tag1", "tag2"]
 }
 ```
+
+The picker's time groups come from `duration`: under half an hour when the longest time is 30 minutes or less, about an hour when it overlaps 40 to 75 minutes, and a long evening when it can run 90 minutes or more.
 
 Write the description the way the others read: one or two plain sentences about what you do in the game. Avoid "in this exciting ___ game".
 
@@ -339,9 +360,9 @@ Resize new cover images to about 900px on the longest side before adding them. T
 
 Every image in `Assets/Images/` was resized to 900px on its longest side and recompressed, keeping the same file names and formats, so no code had to change. The folder went from about 96MB to about 24MB (75% smaller) with no visible loss at the sizes the site shows. `Avatars/`, `favicon_io/` and the `.avif` files were already small and weren't touched.
 
-`ThreeFrogsPlace.jpg` is the exception. It's the home page hero background (`background: url(...) cover` in `Boardgame.css`) and stretches across the whole page, so it's 1920px wide. If you ever batch-process this folder again, search the CSS for `background: url(` first so you don't shrink it.
+`ThreeFrogsPlace.jpg` (1920px) is kept as the source photo. The home page shows `ThreeFrogsPlace-1000.webp`, a 186 KB copy made from it. `hero-table.webp` is a cut-out picture of the finished 3D table, shown whenever the 3D version isn't; if the table's look changes, make it again so they match.
 
-Both card templates in `Boardgame.js` put `loading="lazy" decoding="async"` on their `<img>` tags. `Collection.html` adds all 218 cards to the page at once, and this way the browser only downloads the images you scroll to.
+The cover templates in `Boardgame.js` and `Home.js` put `loading="lazy" decoding="async"` on their `<img>` tags. `Collection.html` adds all 218 cards to the page at once, and this way the browser only downloads the images you scroll to.
 
 ---
 
@@ -463,7 +484,7 @@ Every endpoint sets `Content-Type: application/json` and `ini_set('display_error
 | Session fixation protection | `login.php` and `signup.php` call `session_regenerate_id(true)` after logging the user in |
 | A password reset logs out every device | `forgot_password.php` bumps `users.session_version`; `session_user_is_current()` in `security.php` ends any session with an older number. `check_session.php` and every endpoint that needs a login call it. |
 | No internal errors shown to users | Database errors go to the server log with `error_log()`, never into a JSON response |
-| Security headers, forced HTTPS, no directory listings | The root `.htaccess`. The CSP allows scripts from this site only (`script-src 'self'`). It also sets `X-Frame-Options`, HSTS and more, and skips the HTTPS redirect when `HTTP_HOST` is `localhost` or `127.0.0.1` (with or without a port) for local development. |
+| Security headers, forced HTTPS, no directory listings | The root `.htaccess`. The CSP allows scripts and fonts from this site only (`script-src 'self'`, `font-src 'self'`). It also gives `.woff2` files the right type and compresses text files. It also sets `X-Frame-Options`, HSTS and more, and skips the HTTPS redirect when `HTTP_HOST` is `localhost` or `127.0.0.1` (with or without a port) for local development. |
 | Private files blocked from the web | `.htaccess` blocks `db_config.php`, `*.xlsx`, `*.sql`, `*.log`, `*.md` and `.git*`. `Data/.htaccess` blocks that whole folder. |
 | Reverse-tabnabbing protection | Every `target="_blank"` link has `rel="noopener noreferrer"` |
 | No open redirect | Login's `?next=` only accepts bare page names like `Booking.html` (`safeNextPage()` in `Notify.js`) |
@@ -482,38 +503,40 @@ The root `.htaccess` serves `404.html` with `ErrorDocument 404 /404.html`. Two t
 
 ## Design
 
+The 2026-12-22 redesign: a deep forest-green site with cream text, sun yellow for the main action, and fields of yellow, frog green and tangerine on the home page. One typeface. No small labels above headings, no numbered steps, no rows of icon cards, no gradients and no shadows except on things that float (dialogs and toasts). CLAUDE.md has the full rules and the measured contrast pairs.
+
 ### CSS variables
 
 | Variable | Value | Used for |
 |---|---|---|
-| `--color-primary` | `#1a3c2e` | Navbar, headings, buttons, footer |
-| `--color-accent` | `#c9a227` | Highlights, tags, borders, gold on dark green |
-| `--color-accent-text` | `#8a6a10` | Gold for links and text on light backgrounds |
-| `--color-bg` | `#faf8f2` | Page background (warm cream) |
-| `--color-surface` | `#ffffff` | Cards and form panels |
-| `--color-surface-alt` | `#f3ede1` | Read-only inputs, card image backgrounds |
-| `--color-text-muted` | `#66605a` | Secondary text (warm grey) |
-| `--color-input-border` | `#968a73` | Form field edges |
-| `--color-destructive-text` | `#b91c1c` | Error text |
+| `--ground` | `#0c2418` | The page background |
+| `--ground-2` | `#143424` | Form panels, cards, booking rows, footer |
+| `--ground-3` | `#1e4532` | Secondary buttons, read-only fields |
+| `--ink` | `#f6eedb` | Cream text |
+| `--ink-soft` | `#c4d0be` | Secondary text |
+| `--sun` | `#f6c431` | The main action ("Book a table"), links, focus rings |
+| `--frog` / `--tangerine` | `#5fbf45` / `#f27e2c` | Home page fields |
+| `--on-colour` | `#0c2418` | Text and buttons on the yellow, green and orange fields |
+| `--paper` | `#ffffff` | The box behind game covers |
+| `--color-accent-text` | `var(--sun)` | Gold links and text |
+| `--color-input-border` | `#8aa394` | Form field edges |
+| `--color-danger-text` | `#ffab9e` | Error text |
 | `--ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | Easing for all UI motion |
-| `--navbar-height` | `68px` (`60px` on mobile) | Offsets for sticky elements |
+| `--navbar-height` | `68px` (`60px` on phones) | Offsets for sticky elements |
 | `--alphabet-nav-w` | `48px` | Width of the A to Z rail on the Collection page |
-| `--page-padding-x` | `clamp(1rem, 4vw, 3rem)` | Side margins |
+| `--margin` | `clamp(16px, 2.2vw, 32px)` | Side margins |
 
 ### Fonts
 
-Headings use Righteous and body text uses Poppins, both from Google Fonts.
+Schibsted Grotesk, one family for everything, served from `Assets/Fonts/` (SIL Open Font License, in `OFL.txt`). Nothing loads from Google Fonts.
 
 ### Game card grid
 
-| Screen width | Columns |
-|---|---|
-| 360px or less | 1 |
-| 361 to 480px | 2 |
-| 481 to 768px | 3 |
-| 769 to 1024px | 3 |
-| 1025 to 1400px | 4 |
-| 1401px or more | 5 |
+Collection cards fill as many 15rem-wide columns as fit the screen: one on a small phone, up to six on a wide desktop.
+
+### The 3D table
+
+`Home.js` only loads `Hero3D.js` (and through it Three.js) after the page has loaded, and only when the visitor hasn't asked for reduced motion or data saving and the browser supports WebGL. Phones and slower computers get a lighter version, and if frames get slow it lowers its quality. In every other case, or if anything fails, the still picture `hero-table.webp` shows instead. All the text and links work without it.
 
 ---
 
@@ -527,8 +550,10 @@ Headings use Righteous and body text uses Poppins, both from Google Fonts.
 - The A to Z rail only shows on screens 769px and wider.
 - Don't use `alert()`. Use `showToast()` from `Notify.js`, or `redirectWithMessage()` when you navigate, and `escapeHtml()` for any text you put into `innerHTML`.
 - Write visitor-facing text in the café's voice: friendly, plain, "we", sentence-case headings, and no em dashes.
-- Keep contrast at WCAG AA (use `--color-accent-text` for gold text on light backgrounds), keep focus outlines visible, use SVG icons rather than emoji, and animate only `opacity` and `transform`. CLAUDE.md lists the full design rules.
+- Keep contrast at WCAG AA (`--color-accent-text` is the sun yellow for gold text on the dark ground), keep focus outlines visible, use SVG icons rather than emoji, and animate only `opacity` and `transform`. CLAUDE.md lists the full design rules.
 - Every `Assets/CSS/` and `Assets/JS/` link ends in the same `?v=YYYY-MM-DD` tag on every page. When you change any CSS or JS file, change the tag on all pages to that day's date.
+- No coloured bar down one side of a card; tell states apart with a badge or a tone step. Text that wraps keeps a line height of at least 1.3.
+- Use only real content: real games, the café's own photos, real hours and rules. No invented reviews, prices, events or numbers.
 - A new page loads `Notify.js` first and `Navbar.js` last, copies the footer (legal links and `.copyright-years`), and gets added to the page list in `tests/api_test.sh`.
 
 ---
@@ -543,7 +568,7 @@ Headings use Righteous and body text uses Poppins, both from Google Fonts.
 6. If you changed any CSS or JS file, bump the `?v=` tag first so visitors get the new files instead of cached ones. One command does every page (Git Bash, from the project folder; put in today's date):
 
    ```bash
-   sed -i -E 's/\?v=[0-9-]+"/?v=2026-10-24"/g' *.html
+   sed -i -E 's/\?v=[0-9-]+"/?v=2026-12-22"/g' *.html
    ```
 
    Then upload the HTML pages along with the changed CSS and JS. `bash tests/run-tests.sh` fails if any page has a different tag or none.
