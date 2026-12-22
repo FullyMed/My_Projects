@@ -26,11 +26,10 @@ Do the production steps in this order. Tick them off or delete them once they're
 
 ### Next steps (as of 2026-12-22)
 
-The 2026-12-17 fix pass is committed and pushed (`a535356`). The [2026-12-22 redesign](#2026-12-22-redesign) is **not committed yet**; nothing is deployed. What's left, in order:
+The 2026-12-17 fix pass is committed and pushed (`a535356`). The [2026-12-22 redesign](#2026-12-22-redesign), with its Impeccable fixes, is committed and pushed (`f1bad23`). Nothing is deployed. What's left, in order:
 
-1. The owner looks over the redesign locally (`bash tests/dev-server.sh`) and commits it.
-2. The owner sorts out the domain (step 0), then deploys, following the checklist above. Neither the fix pass nor the redesign needs a database change.
-3. After deploying, test on a real phone, especially the 3D table (lighter version on phones) and the swipeable picker row. So far only phone widths in a desktop browser have been tested.
+1. The owner sorts out the domain (step 0), then deploys, following the checklist above. Neither the fix pass nor the redesign needs a database change.
+2. After deploying, test on a real phone, especially the 3D table (lighter version on phones) and the swipeable picker row. So far only phone widths in a desktop browser have been tested.
 
 ### 2026-12-22 redesign
 

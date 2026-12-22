@@ -8,7 +8,7 @@ Site: threefrogsboardgame.com (offline since the domain lapsed; see step 0 below
 
 ## Before you deploy (as of 2026-12-22)
 
-None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22, the "reset logs out every device" fix from 2026-10-24, the fix pass from 2026-12-17 and the redesign from 2026-12-22 (not committed yet). All of it passes the local test suite (`bash tests/run-tests.sh`, 319 checks) and a run-through in the browser.
+None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22, the "reset logs out every device" fix from 2026-10-24, the fix pass from 2026-12-17 and the redesign from 2026-12-22 (committed and pushed in `f1bad23`). All of it passes the local test suite (`bash tests/run-tests.sh`, 319 checks) and a run-through in the browser.
 
 Do these production steps in order:
 
@@ -28,7 +28,7 @@ After deploying, also try the site on a real phone, especially the 3D table on t
 
 ## What changed recently
 
-### Redesign (2026-12-22, not committed or deployed)
+### Redesign (2026-12-22, committed, not deployed)
 
 The whole site has a new look, built to make people want to visit, browse the games and book a table. The idea comes from the café itself: its three-frog statue and its game tables.
 
