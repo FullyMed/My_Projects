@@ -1,75 +1,45 @@
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { CATEGORIES, countProducts } from "@/lib/data";
-import { useLanguage } from "@/lib/i18n";
+import { StorePlan } from "@/components/store-plan";
+import { countProducts, PRODUCTS, type Category } from "@/lib/data";
+import { useLanguage, useStore } from "@/lib/i18n";
 import { useRecentSearches } from "@/lib/storage";
 import { usePageMeta } from "@/lib/seo";
+import { aislesForStore } from "@/lib/store-layout";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
-import {
-  Apple,
-  Armchair,
-  Baby,
-  Beef,
-  Carrot,
-  ChefHat,
-  Clock,
-  Coffee,
-  Container,
-  Cookie,
-  Croissant,
-  CupSoda,
-  Dog,
-  Egg,
-  FlaskConical,
-  Gift,
-  ScrollText,
-  Search,
-  Shirt,
-  Snowflake,
-  Sparkles,
-  SprayCan,
-  Stethoscope,
-  Utensils,
-  UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react";
-import { useState } from "react";
+import { CATEGORIES_BY_ZONE, lastCategory, rememberCategory, zoneOfCategory, zoneStyle } from "@/lib/zones";
+import { ArrowRight, Clock, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 
-const iconMap: Record<string, LucideIcon> = {
-  Cookie,
-  CupSoda,
-  Coffee,
-  Croissant,
-  Utensils,
-  Beef,
-  Apple,
-  Carrot,
-  Egg,
-  Snowflake,
-  FlaskConical,
-  ScrollText,
-  Container,
-  SprayCan,
-  Sparkles,
-  Dog,
-  ChefHat,
-  UtensilsCrossed,
-  Stethoscope,
-  Baby,
-  Armchair,
-  Shirt,
-  Gift
-};
+// Counts never change while the page is open, so work them out once.
+const COUNTS = new Map(CATEGORIES_BY_ZONE.map((c) => [c.id, countProducts(c)]));
+const MAX_COUNT = Math.max(...COUNTS.values());
+
+// The lines are taped down once per visit. Home is the page people come back to most, so the
+// animation doesn't replay every time they return to it.
+let tapedDown = false;
 
 export default function Home() {
   const { t, language } = useLanguage();
+  const { selectedStore } = useStore();
   const { recent, addSearch } = useRecentSearches();
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
+  const [pointed, setPointed] = useState<Category | null>(null);
+  const [remembered] = useState(lastCategory);
+  const animateTape = !tapedDown;
+
+  useEffect(() => {
+    tapedDown = true;
+  }, []);
 
   usePageMeta(t("metaHomeTitle"), t("metaHomeDesc"));
+
+  // The chosen line: the one under the mouse or keyboard focus, else the category you last opened.
+  const chosen = pointed ?? remembered ?? null;
+  const chosenZone = chosen ? zoneOfCategory(chosen) : null;
+
+  const aisles = aislesForStore(selectedStore.id);
+  const total = PRODUCTS.length.toLocaleString(language === "en" ? "en" : "zh-TW");
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,119 +50,165 @@ export default function Home() {
     }
   };
 
+  const name = (c: Category) => (language === "en" ? c.en : c.zh);
+
   return (
-    <div className="flex flex-col flex-1">
-      {/* Hero / Search Section */}
-      <div className="bg-brand text-brand-foreground px-6 lg:px-10 pb-8 lg:pb-10 pt-6 lg:pt-8 rounded-b-[2rem] lg:rounded-b-3xl shadow-lg relative overflow-hidden [--ring:0_0%_100%]">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" aria-hidden="true"></div>
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/5 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" aria-hidden="true"></div>
+    <div className="home-zone relative flex flex-col flex-1" style={zoneStyle(chosenZone)}>
+      {/* The page takes the chosen line's colour. */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "home-tint pointer-events-none absolute inset-x-0 top-0 h-[26rem] transition-opacity duration-300 ease-out",
+          chosen ? "opacity-100" : "opacity-0"
+        )}
+      />
 
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
-          className="relative z-10"
-        >
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-6 text-center pt-2">
-            {t("heroTitle")}
-          </h1>
+      <div className="relative flex-1 px-4 min-[400px]:px-6 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-10">
+        <div className="min-w-0 max-w-2xl">
+          <section className="pt-6 sm:pt-9">
+            <h1 className="text-[30px] sm:text-[40px] leading-[1.08] font-extrabold tracking-[-0.025em]">
+              {t("heroLine1")}
+              <span className="block zone-text">{t("heroLine2")}</span>
+            </h1>
 
-          <form onSubmit={handleSearch} className="relative max-w-md mx-auto mb-4">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5 pointer-events-none" aria-hidden="true" />
-            <Input
-              type="search"
-              aria-label={t("searchPlaceholder")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("searchPlaceholder")}
-              className="pl-11 h-12 rounded-full bg-background dark:bg-card text-foreground border-0 shadow-lg text-base md:text-base placeholder:text-muted-foreground"
-            />
-          </form>
-
-          {/* Recent Searches */}
-          {recent.length > 0 && (
-            <div className="flex flex-wrap gap-2 justify-center items-center mt-3 max-h-[5.5rem] overflow-hidden">
-              <span className="flex items-center text-brand-foreground/80 mr-0.5">
-                <Clock className="w-4 h-4" aria-hidden="true" />
-                <span className="sr-only">{t("recentSearches")}</span>
-              </span>
-              {recent.map((q) => (
-                <Button
-                  key={q}
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-3 text-xs rounded-full bg-white/10 hover:bg-white/20 text-brand-foreground hover:text-brand-foreground border border-white/15 focus-visible:ring-offset-brand"
-                  onClick={() => {
-                    setQuery(q);
-                    setLocation(`/search?q=${encodeURIComponent(q)}`);
-                  }}
-                >
-                  {q}
-                </Button>
-              ))}
-            </div>
-          )}
-        </motion.div>
-      </div>
-
-      {/* Categories Section */}
-      <div className="flex-1 px-4 min-[400px]:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="font-bold text-lg text-foreground">{t("categories")}</h2>
-        </div>
-
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-          {CATEGORIES.map((cat, index) => {
-            const Icon = iconMap[cat.icon] || Utensils;
-            const count = countProducts(cat);
-            return (
-              <motion.div
-                key={cat.id}
-                initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                whileHover={{ y: -3 }}
-                transition={{
-                  delay: Math.min(index, 8) * 0.04,
-                  type: "spring",
-                  stiffness: 280,
-                  damping: 22,
-                }}
+            <form
+              role="search"
+              onSubmit={handleSearch}
+              className="mt-5 flex items-center h-[58px] bg-card border-[3px] border-foreground rounded-2xl pl-4 pr-1.5 shadow-[0_8px_20px_-8px_rgba(22,25,29,0.3)] focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-solid focus-within:outline-[color-mix(in_oklab,var(--zone)_70%,hsl(var(--foreground)))]"
+            >
+              <Search className="w-[22px] h-[22px] shrink-0" strokeWidth={2.6} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={t("searchPlaceholder")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={language === "en" ? `Search ${total} products` : `搜尋 ${total} 項商品`}
+                enterKeyHint="search"
+                className="flex-1 min-w-0 h-full bg-transparent px-3 text-[17px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+              />
+              <button
+                type="submit"
+                className="h-[42px] px-4 rounded-[11px] bg-foreground text-background text-[15px] font-bold shrink-0 transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:outline-offset-[3px]"
               >
-                <Link
-                  href={`/category/${cat.id}`}
-                  className={cn(
-                    buttonVariants({ variant: "outline" }),
-                    "relative w-full h-auto min-h-[7.25rem] sm:aspect-square flex flex-col items-center justify-center gap-2 border-border/60 bg-card hover:bg-card hover:border-primary/30 hover:shadow-md shadow-sm group rounded-2xl px-1 py-2 sm:p-2 whitespace-normal"
-                  )}
-                  aria-label={`${language === "en" ? cat.en : cat.zh} (${count} ${count === 1 ? t("itemCount") : t("itemsCount")})`}
-                >
-                  <span
-                    className={cn(
-                      "absolute top-1.5 right-1.5 min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold leading-5 text-center tabular-nums",
-                      count > 0 ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-                    )}
-                    aria-hidden="true"
+                {t("navSearch")}
+              </button>
+            </form>
+
+            {recent.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 mt-3 max-h-[5.25rem] overflow-hidden">
+                <Clock className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                <span className="sr-only">{t("recentSearches")}</span>
+                {recent.map((q) => (
+                  <Link
+                    key={q}
+                    href={`/search?q=${encodeURIComponent(q)}`}
+                    className="h-9 inline-flex items-center px-3 rounded-full bg-card border-[1.5px] border-border text-[13px] font-semibold transition-[border-color,transform] duration-150 ease-out hover:border-foreground active:scale-[0.97]"
                   >
-                    {count}
-                  </span>
-                  <span className="w-11 h-11 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-150 shrink-0">
-                    <Icon className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
-                  </span>
-                  {/* shrink-0 and the tile's min height keep three-line names from being cut in half on narrow phones. */}
-                  <span className="shrink-0 font-medium text-xs text-center leading-tight px-0.5 break-words w-full line-clamp-3 whitespace-normal text-foreground">
-                    {language === "en" ? cat.en : cat.zh}
-                  </span>
-                </Link>
-              </motion.div>
-            );
-          })}
+                    {q}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section aria-labelledby="lines-heading" className="mt-8 pb-10">
+            <div className="flex items-baseline justify-between gap-3 pb-2.5">
+              <h2 id="lines-heading" className="text-lg font-extrabold">{t("pickALine")}</h2>
+              <p className="text-xs text-muted-foreground text-right">{t("lineLegend")}</p>
+            </div>
+
+            <ul
+              className="relative -ml-4 min-[400px]:-ml-6 lg:ml-0 [--tape-max:min(42vw,13rem)] sm:[--tape-max:17rem] lg:[--tape-max:20rem]"
+              onPointerLeave={() => setPointed(null)}
+            >
+              {/* The entrance wall the lines start from. */}
+              <li aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-2 bg-foreground lg:rounded-full" />
+              {CATEGORIES_BY_ZONE.map((cat, index) => {
+                const count = COUNTS.get(cat.id) ?? 0;
+                const on = chosen?.id === cat.id;
+                const ratio = Math.max(count / MAX_COUNT, 0.06);
+                return (
+                  <li key={cat.id} style={zoneStyle(zoneOfCategory(cat))}>
+                    <Link
+                      href={`/category/${cat.id}`}
+                      onPointerEnter={(e) => e.pointerType === "mouse" && setPointed(cat)}
+                      onFocus={() => setPointed(cat)}
+                      onBlur={() => setPointed(null)}
+                      onClick={() => rememberCategory(cat.id)}
+                      aria-label={`${name(cat)} (${count} ${count === 1 ? t("itemCount") : t("itemsCount")})`}
+                      className={cn(
+                        "group flex items-center min-h-11 py-1.5 pl-2 pr-3 rounded-r-xl -outline-offset-2 transition-colors duration-200 ease-out",
+                        on && "bg-card/80"
+                      )}
+                    >
+                      <span
+                        className="block shrink-0 origin-left"
+                        style={{
+                          width: `calc(${ratio.toFixed(3)} * var(--tape-max))`,
+                          animation: animateTape
+                            ? `tape-down 560ms cubic-bezier(0.23, 1, 0.32, 1) ${Math.min(index, 14) * 22}ms both`
+                            : undefined,
+                        }}
+                        aria-hidden="true"
+                      >
+                        <span
+                          className={cn(
+                            "block h-3.5 rounded-r-full transition-[transform,background-color] duration-200 ease-out origin-left",
+                            on ? "tape scale-y-[1.55]" : "tape-quiet"
+                          )}
+                        />
+                      </span>
+                      <span className="ml-2.5 min-w-0 leading-tight">
+                        <span className={cn("text-[15px]", on ? "font-extrabold" : "font-semibold")}>{name(cat)}</span>
+                        <span className="ml-1.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap" aria-hidden="true">
+                          {count}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
+
+        {/* Desktop: the demo floor plan beside the lines. */}
+        <aside className="hidden xl:block pt-9 pb-10" aria-labelledby="home-map-heading">
+          <div className="sticky top-[calc(var(--px-header-h)+1.5rem)] rounded-2xl border-[1.5px] border-border bg-card p-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="home-map-heading" className="font-extrabold text-lg">{t("demoMapTitle")}</h2>
+              <span className="rounded-full border-[1.5px] border-foreground px-2 py-0.5 text-xs font-semibold leading-4">
+                {t("demoChip")}
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {language === "en" ? selectedStore.nameEn : selectedStore.nameZh}
+            </p>
+            <div className="mt-3 rounded-xl border-[1.5px] border-border overflow-hidden">
+              <StorePlan
+                aisles={aisles}
+                onPick={(a) => setLocation(`/store-map?store=${selectedStore.id}&aisle=${a}`)}
+                label={t("demoMapTitle")}
+                className={cn(aisles.length === 0 && "opacity-40")}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              {aisles.length === 0 ? t("storeLayoutVisualization") : t("demoAisleMap")}
+            </p>
+            <Link
+              href="/store-map"
+              className="mt-3 inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-foreground text-background text-sm font-bold transition-transform duration-150 ease-out active:scale-[0.97]"
+            >
+              {t("openStoreMap")}
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </aside>
       </div>
 
-      {/* Footer */}
-      <footer className="px-6 py-6 text-center border-t border-border/40 mt-4">
-        <p className="text-xs text-muted-foreground mb-2 max-w-md mx-auto">{t("footerDisclaimer")}</p>
-        <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
+      <footer className="relative px-4 min-[400px]:px-6 lg:px-8 py-6 border-t border-border">
+        <p className="text-xs text-muted-foreground mb-2 max-w-md">{t("footerDisclaimer")}</p>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground -ml-1">
           <Link href="/terms" className="rounded px-1 py-1 hover:text-foreground transition-colors">
             {t("termsTitle")}
           </Link>

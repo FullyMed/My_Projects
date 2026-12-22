@@ -20,7 +20,7 @@ Live site: https://px-mart-finder.netlify.app/ (see [Deployment](#deployment)).
 - shadcn/ui, Lucide icons, framer-motion
 - wouter for routing
 - Fuse.js for fuzzy search, use-debounce for the search box
-- Google Fonts: Rubik (Latin) and Noto Sans TC (Traditional Chinese)
+- Atkinson Hyperlegible Next (Latin, self-hosted in `client/public/fonts`, SIL Open Font License) and the system Traditional Chinese sans (PingFang TC, Microsoft JhengHei, Noto Sans TC). No Google Fonts since 2026-12-22.
 - npm. `sharp` is a devDependency used only by `script/compress-images.ts`, so it never reaches the client bundle.
 
 ## Technical decisions to keep
@@ -75,7 +75,8 @@ dist/       build output, don't edit by hand
 
 ### client/src/components/
 - `layout.tsx`: the app shell. Header, desktop sidebar, mobile bottom nav.
-- `product-card.tsx`: a product in a list, with its location pill and framer-motion hover and tap.
+- `product-card.tsx`: a product in a list, with its location pill, a tap scale, and the photo hand-off to the product page (`lib/photo-transition.ts`).
+- `store-plan.tsx`: `<StorePlan>`, the SVG demo floor plan: walls, checkouts, aisle blocks in zone colours, the drawn route and the camera that glides to the aisle. Used by the store map and Home's side panel on wide screens.
 - `product-image.tsx`: `<ProductImage>`. Shows a `Skeleton` while the image loads, fades it in, and shows an `ImageOff` icon if it fails. Used by `product-card.tsx` and the hero image on `product-detail.tsx`.
 - `error-boundary.tsx`: the "This page didn't load" message for a page that can't load or crashes.
 - `language-toggle.tsx`: the EN / 繁中 switch.
@@ -85,12 +86,12 @@ dist/       build output, don't edit by hand
 
 | File | Route | Notes |
 |------|-------|-------|
-| `home.tsx` | `/` | Hero search and category grid |
+| `home.tsx` | `/` | Search box and the category floor lines |
 | `search-results.tsx` | `/search` | Fuzzy search, filters and sort |
-| `category-detail.tsx` | `/category/:id` | Subcategory list |
+| `category-detail.tsx` | `/category/:id` | Subcategories as branch lines |
 | `product-detail.tsx` | `/product/:id` | Two columns on desktop |
 | `favorites.tsx` | `/favorites` | Saved products |
-| `store-map.tsx` | `/store-map` | Placeholder aisle map |
+| `store-map.tsx` | `/store-map` | Drawn demo floor plan with the route to an aisle |
 | `terms.tsx` | `/terms` | Terms of Use |
 | `privacy.tsx` | `/privacy` | Privacy Policy |
 | `not-found.tsx` | `*` | Branded 404 |
@@ -108,6 +109,9 @@ dist/       build output, don't edit by hand
 | `storage.ts` | `FavoritesContext`, `useFavorites()`, `useRecentSearches()` and the safe localStorage helpers |
 | `favorites-provider.tsx` | `FavoritesProvider`, which holds the one shared favorites `useState` |
 | `validateData.ts` | Data checks that run in dev mode only |
+| `zones.ts` | The nine store zones (fresh, meat, chilled, drinks, pantry, snacks, household, care, more), which category belongs to which, `zoneStyle()` for the `--zone` CSS variable, and the in-memory last category for Home's colour |
+| `store-layout.ts` | Demo floor plan geometry (360 x 480 units), the route from the entrance, and `aislesForStore()`, which derives each branch's mapped aisles from `PRODUCTS` |
+| `photo-transition.ts` | `navigateWithPhoto()`: moves a card's photo into the product page with the View Transitions API, or just navigates when that API is missing or reduced motion is on |
 | `seo.ts` | `usePageMeta(title, description, { notFound })`, which sets `document.title`, the description, the canonical link, and `noindex` on not-found pages |
 
 ### client/src/data/
@@ -124,52 +128,55 @@ dist/       build output, don't edit by hand
 
 - The outer wrapper is `max-w-screen-xl mx-auto`. The header background spans the full width; its content doesn't.
 - The bottom nav (Home / Search / Saved) and the desktop sidebar both read `NAV_ITEMS` in `layout.tsx`.
-- CSS variables: `--px-header-h: 72px` (sticky offsets), `--px-bottom-nav-h: 64px`, `--radius: 1rem`.
+- The bottom nav and the sidebar have four items: Home, Search, Saved and Map.
+- CSS variables: `--px-header-h: 64px` (sticky offsets), `--px-bottom-nav-h: 64px`, `--radius: 0.875rem`.
 
 | Page | Mobile | Tablet (`sm`) | Desktop (`xl`) |
 |------|--------|---------------|----------------|
-| Category grid (home) | 3 columns | 4 columns | 6 columns |
+| Category lines (home) | 1 list | 1 list | 1 list plus a mini store map beside it |
 | Search results | 1 | 2 | 3 |
 | Subcategories | 1 | 2 | 3 |
 | Saved | 1 | 2 | 3 |
 
-Product detail on desktop: the image is a square, rounded panel (`lg:w-2/5 lg:aspect-square lg:rounded-3xl`) that sticks below the header (`lg:sticky lg:top-[calc(var(--px-header-h)+2rem)]`) while the details, location and similar products scroll beside it. It used to fill a full-height column with `object-cover`, which cropped square product shots (half the melon was cut off). On mobile the image is a full-bleed square.
+Product detail on desktop: the photo sits in a white square well (`object-contain`, never cropped) that sticks below the header while the details, location and similar products scroll beside it. On phones the well is at most 17rem wide. Similar products are 1 column beside the photo on `lg` and 2 from `2xl`, since the column is narrow.
 
 ---
 
 # 5. Design system
 
+The look since 2026-12-22 is **"Follow the floor line"** (see [Redesign](#redesign-2026-12-22) in section 9). The idea comes from the coloured tape on a supermarket floor. `DESIGN.md` and `.impeccable/design.json` record the system in full; this is the short version.
+
 ## Type
-Rubik for Latin text, Noto Sans TC for Chinese, loaded with a Google Fonts `@import` in `index.css`. That `@import url(...)` **must be the first line** of `index.css`, before `@import "tailwindcss"`. PostCSS expands Tailwind's import into CSS rules, and any `@import` after rules is invalid.
+Atkinson Hyperlegible Next, a variable font (weights 200 to 800), served from `client/public/fonts` (`-latin.woff2` 34 KB, preloaded in `index.html`, and `-latin-ext.woff2` 19 KB) with two `@font-face` rules in `index.css`. Chinese falls through to the system font (`--font-sans` lists PingFang TC, Microsoft JhengHei, Noto Sans TC). Numbers use `tabular-nums`. Headings are `font-extrabold` with tight tracking; the Home and category titles are about 1.75 to 2.6rem. `index.css` starts with `@import "tailwindcss"`; there's no external `@import` any more.
 
 ## Color
-A blue and red palette in the spirit of PX Mart:
-- Primary `215 90% 45%` (blue)
-- Secondary `350 80% 55%` (red)
-- Background `210 20% 98%` (cool off-white)
+- **Floor and ink.** Light: background `#F3F4F1` (`80 10% 95%`) with a faint speckle (`--speckle`, a radial-gradient on `body`), text `#16191D`, cards white. Dark: background `#121518`, text `#EEF0EA`, cards `213 14% 12.5%`. `--primary` and `--brand` are ink, so primary buttons are dark on light and light on dark.
+- **Zones.** Nine `--zone-*` colours (fresh `#1E9E5A`, meat `#DB4A2B`, chilled `#2F80ED`, drinks `#F08C00`, pantry `#F2C200`, snacks `#D6336C`, household `#0E9AA7`, care `#7C5CFC`, more `#A57A4A`; brighter versions in `.dark`). `zoneStyle(zone)` sets `--zone` on an element; `--zone` is a registered `@property` of type `<color>`, so it can transition (`.home-zone`, 320ms).
+- **Tape classes.** `.tape` (full zone colour, rounded on the right), `.tape-quiet` (42% zone on the floor, for lines at rest), `.zone-wash` (16%, the search bar inside a category), `.home-tint` (a soft band at the top of Home and category pages), `.zone-text` (58% zone mixed into the text colour; **large text only**, the pantry yellow is 3.6:1), `.tape-disc` (a zone disc with ink text; **large numbers only**). Small text on a zone colour uses an ink disc with a zone ring instead.
+- **Red** is only for saved products (the heart).
 
-Dark mode uses softer versions, defined under `.dark` in `index.css`.
+## Shape and depth
+Radius `0.875rem`; cards `rounded-2xl` with a 1.5px border and no shadow; the ink border (2.5 to 3px) marks the thing you act on (search boxes, the location panel). Shadows are soft and few, one job each: Home's search box, a card's hover (mouse only), the bottom nav's top edge and the floating controls on the map. No hard offset shadows.
 
 ## Motion
-- framer-motion for entrances (stagger, fade, scale).
-- Springs for interactive elements: `type: "spring"`, stiffness 280 to 400, damping 22 to 28.
-- Stagger delay `Math.min(index, 8) * 0.04` to `0.05`s, capped at 8 items so long lists don't crawl in.
-- CSS `hover:` and `active:` for simple color and shadow changes.
-- `whileHover` and `whileTap` only on the outermost wrapper (see the nesting rule above).
-
-## Depth
-Cards use `shadow-sm` and `shadow-lg` on hover. The bottom nav uses `shadow-[0_-4px_24px_rgba(0,0,0,0.07)]` and the header `shadow-md`.
+Only these, all short, and all off or reduced with `prefers-reduced-motion`:
+- **Lines draw in** once per visit on Home (`tape-down`, scaleX from the entrance wall, staggered).
+- **Store map:** the route draws with `pathLength` (0.7s); small white chevrons, measured along it with `getPointAtLength` every 14 units, brighten one after another towards the aisle (`.route-chevron`, CSS only, still under reduced motion). The camera glides with a CSS transform (800ms `cubic-bezier(0.77,0,0.175,1)`) to a frame around the entrance, the aisle and the spot you stand, so the whole walk from the door stays in view (zoom at most 1.4). The camera is a plain `<g>` with `transformBox: view-box`; framer-motion scaled it around its own centre, so don't swap it back to `motion.g`.
+- **Photo hand-off:** `navigateWithPhoto()` names the card photo `product-photo`, navigates inside `document.startViewTransition`, waits up to 450ms for the hero `<img data-loaded>` and names it too. The group animates 380ms `cubic-bezier(0.23,1,0.32,1)`; the rest of the page cross-fades in 160ms. Modifier clicks (new tab) skip it.
+- **Zone colour** on Home and category pages (320ms).
+- Press feedback is `active:scale-[0.97]` in CSS; cards use one `whileTap` on the outer `motion.div`. Hover effects only under `(hover: hover)`. Result lists fade up with a stagger capped at 8.
 
 ## Design rules
 
 On 2026-10-23 the owner had the UI reviewed with the UI/UX Pro Max, taste-skill (redesign-existing-projects), Frontend Design and Emil Kowalski skills. It was a fix pass, not a redesign. Keep new UI to these rules:
 
 - **Contrast.** All text meets WCAG AA (4.5:1, or 3:1 for large text) in light and dark mode. Don't fade text with opacity (`text-muted-foreground/70`, `opacity-60`); use `text-muted-foreground` as the lightest text color. Before the pass, the sidebar and footer links were 2.8:1, product-card brand and section text 2.9:1, and the store-map placeholder text as low as 1.1:1.
-- **Brand surfaces.** The header and the home and category heroes use `bg-brand text-brand-foreground`, not `bg-primary`. `--brand` is the PX blue in light mode and a deep blue (`216 70% 26%`) in dark mode, with white text in both. Dark mode's `--primary` is a bright blue meant for buttons and links; as a header it was a loud slab with dark text.
-- **Don't use `secondary` for buttons.** `--secondary` is red in light mode and slate in dark mode, so a `secondary` button changes meaning between themes. The 404 page's second button is `outline`.
+- **No PX blue and red.** Since the redesign the header is the floor colour with the real PX Mart logo (`/Images/Logo.png`), "PX Mart Finder" (hidden below 420px) and a "Demo" / "Unofficial demo" chip, so the site doesn't pass for PX Mart's own. Don't bring back blue slabs.
+- **Never guess an aisle.** A product without aisle data shows the neutral "No aisle info" state; the store map only offers aisles that some product in that branch has, and its caption says "Demo layout, not the real floor plan".
+- **Don't use `secondary` for buttons.** `--secondary` is now a floor grey (`#E6E8E2` in light mode), too quiet for an action; actions are ink (primary) or an ink-bordered outline. The 404 page's second button is `outline`.
 - **Text size.** 12px (`text-xs`) is the smallest size for words. Numeric count pills and card category badges may use 11px. Labels are sentence case, never `uppercase` with wide tracking.
 - **Headings.** One `<h1>` per page. The header's "PX Mart" is a `<span>`, Home's hero title is the `<h1>`, and Search has an `sr-only` `<h1>` with the page title. Section headings are `<h2>`.
-- **Focus.** `index.css` gives every focusable element a 2px `--ring` outline. Buttons, inputs and select triggers use a 2px ring instead (`focus-visible:ring-2`). The header and home hero set `[--ring:0_0%_100%]` so rings show white on blue. There's a "Skip to content" link (first Tab stop) that jumps to `<main id="main">`.
+- **Focus.** `index.css` gives every focusable element a 2px `--ring` outline. Buttons, inputs and select triggers use a 2px ring instead (`focus-visible:ring-2`). There's a "Skip to content" link (first Tab stop) that jumps to `<main id="main">`.
 - **Touch targets.** Mobile controls are at least 40px, aiming for 44px. Where a pill has to stay small (store picker, language toggle), an `after:absolute after:-inset-y-1.5` pad stretches the tap area. The clear-search × is a 36px button, not a 16px icon.
 - **Buttons.** `components/ui/button.tsx` has real hover states and press feedback (`active:scale-[0.97]`, 150ms ease-out, on transform and color only). It used to reference Replit utilities that don't exist (`hover-elevate`, `active-elevate-2`, `border-primary-border`, `--button-outline`), so buttons had no hover state. Don't pass `transition-colors` or `transition-all` to a `Button`; it overrides the transition list and kills the press animation.
 - **Motion.** Press feedback is CSS on the button itself, so `motion.div` wrappers have no `whileTap` (the product card keeps its own and stops the heart's `pointerdown` from reaching it). Entrances start at `scale(0.96–0.97)`, never from nothing, and use the `[0.23, 1, 0.32, 1]` ease-out curve. Staggers cap at 8 items. `<MotionConfig reducedMotion="user">` in `App.tsx` and a `prefers-reduced-motion` block in `index.css` turn movement off for people who ask, and the "Show similar items" scroll jumps instead of gliding for them.
@@ -200,7 +207,7 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 - **Words.** "Aisle info" for location data, "branch" for a store, "saved" for favorites (the nav says "Saved", the page title "Saved products"). Use one word per idea; don't rotate synonyms.
 - **Messages.** Say what happened and what to do next, with a full stop: "No products match that search. Try another word." Counts agree with their number: "1 result", "56 results".
 - **No em dashes.** Not in UI text, data, code comments or docs. Use a comma, a colon, parentheses or a new sentence. The demo branches are "Taipei (demo store)" and "台北（示意門市）".
-- **Honesty.** Don't claim what isn't true. The store map is a placeholder and says so ("Demo map, not the real store layout"; "We haven't drawn this branch's floor plan yet"). The app is unofficial, and the footer, legal pages and meta descriptions say so. Feature text in the README has to match real data: the synonym example uses "soda", because there are no tissue products.
+- **Honesty.** Don't claim what isn't true. The store map is a demo layout and says so ("Demo layout, not the real floor plan"; "No map for this branch yet"). The app is unofficial, and the footer, legal pages and meta descriptions say so. Feature text in the README has to match real data: the synonym example uses "soda", because there are no tissue products.
 - **Legal pages.** Plain words, but the promises are real. If the app starts storing something new, update `privacySection1Body` and `legalLastUpdated` in both languages together.
 
 ---
@@ -228,13 +235,13 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 - Results render 40 at a time (`PAGE_SIZE` in `search-results.tsx`), with a "Show more (N more)" button (`showMore` in `i18n.ts`; Chinese "顯示更多（還有 N 筆）") under the grid. Big categories have 200+ products, and drawing every card at once made those pages take 3 to 5 seconds on a slow phone. The shown count is stored together with the list it belongs to (`{ key, count }`, key = the URL search), so a new search, filter or sort starts at 40 on the same render. The stagger delay uses `index % PAGE_SIZE`, so each new batch animates in like the first. `lastShown` remembers the count outside the component, so Back from a product returns to the same spot. A new search, filter or sort scrolls to the top; Back and forward don't. No virtualization (see section 2).
 
 ## Categories
-- The home grid animates in, and each tile has a product count (a muted `0` when empty).
-- Each subcategory row shows "N items" or "Coming soon" under its name.
+- Home lists the 23 categories as floor lines grouped by zone; a line's length is its product count against the biggest category. Pointing at or focusing a line turns it full colour and tints the page; the last opened category keeps that colour for the visit (memory only, nothing stored).
+- A category page shows its subcategories as branch lines, an ink "See all N products" pill, and "N items" or "Coming soon" (grey line) per row.
 - All 23 categories have products (11 to 601 each; most subcategories have 20 to 55, average 32.2). The categories and subcategories match foodpanda's own sections for this branch, which is why the 2026-10-29 import mapped onto them almost one to one. The one empty subcategory is Clothing & Accessories > Bags (foodpanda has nothing there). An empty category or subcategory leads to a "No products here yet" state in `search-results.tsx` (`isEmptyCategory`: a category or subcategory filter with no query and no brand). Its shortcut tiles offer only categories that have products.
 
 ## Product page
-- Image, category badge and brand.
-- Location pill (aisle and shelf) with a link to the store map.
+- Photo in a white well, the name, then "Brand · Category" (the category links to its page, with its zone swatch).
+- Location panel: a big aisle disc, "Aisle X · Shelf Y", the section, and "View aisle map", which links to `/store-map?store=..&aisle=..&product=<id>`.
 - Two columns on desktop.
 - Two similar products: same subcategory first, then the rest of the category, starting with the ones listed after this product, so pages don't all suggest the same two.
 - If the chosen branch has no location for the product, a neutral panel says so. The "Show similar items with aisle info" button appears only when such items exist; otherwise the panel shows the `noSimilarWithLocation` message.
@@ -246,8 +253,10 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 - One shared state in `FavoritesContext` (see the rule in section 2), saved to localStorage in `useFavoritesState()`.
 
 ## Store map
-- A placeholder map that says it's a demo.
-- Shows the aisle you came from when you arrive from a product page. `?aisle=` only counts if a product in that branch has that aisle.
+- A drawn demo floor plan (`StorePlan`) with a "Demo layout, not the real floor plan" caption. Aisles 1 and 2 are produce islands, 3 to 8 gondolas, 9 the right wall, 10 and 11 the back wall (`store-layout.ts`). Aisles with no data are hatched.
+- From a product page it draws the route from the entrance to the aisle and zooms in; "Show whole store" / "Zoom to the aisle" toggles the view. `?aisle=` only counts if a product in that branch has that aisle, and `?product=` only if that product is in that aisle.
+- "Mapped aisles" lists every aisle with data as `aria-pressed` buttons; picking one replaces the URL and scrolls the map into view on phones. A note says how many products have aisle info for the branch (56 of 5,084 for Wufeng) and links to Search.
+- Kaohsiung has no aisle data, so it shows a faded plan with "No map for this branch yet" and a button to the Wufeng map.
 - The `?store=` param is applied once per link (the effect depends on `storeId` only). If you then switch branch in the header, the switch sticks and the aisle hides, since that aisle belongs to the linked branch.
 
 ## 404 page
@@ -283,13 +292,23 @@ The data is static and renders at once, so there's no fetching state. Loading in
 
 # 9. Progress
 
+## Redesign (2026-12-22)
+**Not committed yet.** At the owner's request (taste-skill, Impeccable, Emil Kowalski and UI/UX Pro Max skills) the site got a new look. The owner picked "Follow the floor line" out of three ideas, approved Home and the store map, then asked for the real PX Mart logo back in the header. Summary:
+- **Look.** Light speckled floor, ink lettering, nine zone colours, self-hosted Atkinson Hyperlegible Next (section 5). Google Fonts, its CSP entries (`netlify.toml` now has `font-src 'self'`) and the Privacy Policy line about it are gone; privacy section 3 is now "Images from other sites".
+- **Pages.** Home (search box first, then the category lines, a mini map beside them from `xl`), the store map (drawn plan, route, camera, mapped-aisle list), search (ink search box, zone-washed bar in a category, line rows in the empty state), category (branch lines), product (white photo well, location panel), Saved (count line, empty state with a dashed line), 404 (a line that stops short). The header has the PX logo, the Demo chip and a Map nav item.
+- **Effects.** The three in section 5: map route and camera, the photo hand-off, zone colours.
+- **Speed** (production builds, 375px, CPU slowed 4x, no cache, median of five, old build vs new). Local network: Home 0.88s to 0.81s, "tea" 1.99 to 1.75, "milk" 1.95 to 1.81, "milk tea" 2.28 to 2.19, 汽水 1.85 to 1.67, Snacks 1.80 to 1.57, product page 0.90 to 0.86, "milk tea" typed on Home 1.53 to 1.42. 4G-like: Home 1.74 to 1.48, "tea" 2.79 to 2.52, "milk" 2.75 to 2.54, "milk tea" 3.06 to 2.78, 汽水 2.75 to 2.47, Snacks 2.53 to 2.25, product page 1.72 to 1.51, typed 1.69 to 1.55. Faster everywhere, mostly because the Google Fonts request is gone. Main chunk 484 KB (161 KB gzipped). A second timing run after the review fixes gave the same new-build numbers; in it the old build several times stalled about 10s on the Google Fonts request, which the new build can't.
+- **Checked.** tsc and the build; 13 routes at 320, 375, 1280 and 1920px in both languages and themes with no sideways scroll and no console errors; an automated contrast audit of every text node on those routes (0 below WCAG AA); keyboard order and focus; card to product and Back with and without reduced motion; the map's aisle buttons by keyboard. Not tried on a real phone.
+- **Design review.** A finish review asked for seven fixes, all made: the map camera frames the whole route from the door; the desktop map takes the wide column and is capped to the screen height; the route has chevrons instead of dashes; the category moved from above the name to the meta line under it ("Brand · Category", hidden on cards when the list is already one category); similar products are one column beside the photo; the phone branch pill uses short names (`shortEn`/`shortZh` in `STORE_LIST`: Wufeng / 霧峰, Taipei demo / 台北示意, Kaohsiung demo / 高雄示意); and "Try another branch." shows only when another branch has the product's aisle (otherwise `noBranchHasAisle`). The "PX Mart Finder" text still hides below 420px: next to the Demo chip, branch pill and toggles there's no room, and the logo carries it.
+- **Files.** New: `components/store-plan.tsx`, `lib/zones.ts`, `lib/store-layout.ts`, `lib/photo-transition.ts`, `client/public/fonts/`, `PRODUCT.md`, `DESIGN.md`, `.impeccable/`. Changed: `index.css`, `index.html`, `netlify.toml`, `i18n.ts`, `layout.tsx`, `product-card.tsx`, `product-image.tsx`, `theme-toggle.tsx`, `language-toggle.tsx` and every page.
+
 ## Done
 - Search with fuzzy matching and synonyms; brand filter and three sorts.
 - Product cards, product pages (two columns on desktop), category browsing.
 - Saved products, kept in localStorage.
 - Branch picker, remembered between visits.
 - Responsive layout for mobile, tablet and desktop, with a bottom nav on small screens and a sidebar on desktop.
-- Light and dark mode; Rubik and Noto Sans TC; spring animations for entrances, hover and tap.
+- Light and dark mode; the "floor line" look with zone colours, a drawn demo store map and a photo hand-off (2026-12-22).
 - English and Traditional Chinese for every string.
 
 ## Fix history
@@ -373,7 +392,7 @@ All of these are fixed. Since the change, tsc and the build pass, the console is
 
 ## Build status
 - `npx tsc --noEmit`: 0 errors.
-- `npm run build`: no warnings at Vite's default 500 KB chunk limit. Main chunk about 481 KB (160 KB gzipped); the product data is a separate, minified, preloaded JSON file, about 2,423 KB (392 KB gzipped); the other pages load on demand. The sitemap has 5,112 URLs.
+- `npm run build`: no warnings at Vite's default 500 KB chunk limit. Main chunk about 484 KB (161 KB gzipped); the product data is a separate, minified, preloaded JSON file, about 2,423 KB (392 KB gzipped); the other pages load on demand. The sitemap has 5,112 URLs.
 - `npm run dev:client`: serves on port 5000, with zero console errors or warnings across all routes (apart from the dev-only data validation log, which passes).
 - `.claude/launch.json` has `px-mart-prod-preview`, which runs `vite preview` on port 5001 and serves `dist/public`. Run `npm run build` first.
 
@@ -386,7 +405,7 @@ Everything up to `9341e68` is committed, pushed and live, and the owner consider
 3. **Optional content**, in whatever order the owner picks:
    - ~~Products for the 15 empty categories.~~ **Done 2026-10-29 to 2026-11-12:** 5,028 products from the branch's foodpanda listing, in eleven passes, at the owner's request (see [Products from foodpanda](#products-from-foodpanda)). Don't invent products unasked; new ones come from the owner or that listing.
    - Aisle data for the demo branches (Taipei 7 products, Kaohsiung none).
-   - A drawn floor plan (simple SVG, no new library) for the store map, with the linked aisle highlighted.
+   - ~~A drawn floor plan for the store map.~~ **Done 2026-12-22** in the redesign (a demo layout, not a real plan).
 4. ~~**Slow multi-word searches (found 2026-11-02).**~~ **Fixed 2026-11-12:** synonyms now match as plain text, so "milk tea" went from about 11s to 4s on a 4x-slowed CPU (see "2026-11-12 search fix" under Fix history).
 5. **Left on purpose:** a brief dark flash of the boot spinner when the OS is dark and the app is set to light. Fixing it needs an inline script, which the CSP (`script-src 'self'`) blocks.
 
@@ -417,7 +436,7 @@ On 2026-10-29 the owner asked for real product names (Chinese and English) and p
 - **Eleventh pass, 2026-11-12.** The owner asked for more right after the tenth pass (committed as `1013704`); this pass aimed at about 55 per subcategory, with no code changes. It reused the tenth pass's pages and scripts from the same session (`select11.py`, `build11.py`, `dedupe11.py`) and skipped all 444 listings the tenth pass had reviewed (6,001 skipped in total). Only 41 subcategories had anything left that wasn't already reviewed. 309 candidates were reviewed and 193 kept; the duplicate check then dropped 12 size variants, refills and a color variant (for example the 味味A bowl next to its cup 3-pack, the 230g fino hair mask next to its 700g refill, the blue Kinder Joy next to the pink one). **Downloads:** 151 of 181 photo downloads failed with no HTTP response when run 8 at a time, and all came through when retried one at a time with `curl --retry 3`. The photo check fixed names and brands read off the pack: 獅王固齒佳 is Lion's **Clinica**, 活靈芝菌絲體滋補液 is **Quaker** (not Standard Foods), 亨氏白醬 is Heinz's Alfredo, 樂事樂連連 are stacked chips in a box, Lotte's 布雪 is Chocolat Bouchée, the Schick disposables are Protector, Quaker's 黑醋栗莓果脆穀 is So Right granola, 稻葉's cans are skipjack light tuna. Brands from general knowledge: 優鮮沛 is **Ocean Spray** and 碧麗珠 is **Pledge** (both confirmed on the pack), 樂絲朵-L is Mandom's **Lucido-L**. 181 products were added (IDs `5053` to `5233`), 181 photos from 6.9 MB of JPEG to 4.4 MB of WebP. Result: 5,084 products; of 158 subcategories (not counting Sexual Wellness) 19 have 55 or more, 20 have 50 to 54, 10 have 45 to 49, 5 have 40 to 44, 12 have 35 to 39, 10 have 30 to 34, 24 have 25 to 29, 23 have 20 to 24, 12 have 15 to 19, 10 have 10 to 14 and 13 stay below 10 because foodpanda has fewer; average 32.2. Checked on the production build with Playwright: all 181 new product pages (name, photo, one `<h1>`, no sideways scroll at 320px), every subcategory count, every category page at 320px and 375px, search in both languages ("milk tea" 295 results, 40 shown with "Show more (255 more)"; "clinica", "alfredo" and 開心果 find the right products), saving, the store map, the 404 and a product page in Chinese; no console errors or failed requests. **Speed** (CPU slowed 4x, no cache, against the committed 4,903-product build, run three times): local network Home 1.7s both, "tea" 2.8 to 2.9s and 2.7 to 3.1s, "milk" 3.0s and 3.1 to 3.3s, Snacks 2.3 to 2.5s and 2.4 to 2.5s (one outlier run at 6.6s that didn't repeat), "milk tea" 7.0 to 7.7s and 7.0 to 7.1s; 4G-like Home 2.4 to 2.5s both, "tea" 3.1 to 3.7s and 3.2 to 4.1s, "milk" 3.4 to 3.6s and 3.4 to 4.4s, Snacks 2.8 to 2.9s and 2.9 to 3.7s. On the 4G-like network "milk tea" was about 1s slower in all three runs (7.5 to 7.6s before, 8.4 to 8.6s after), so the slow multi-word search in Next steps is now measurably growing. Committed as `d48259a`.
 
 ### Bigger ideas
-- A drawn floor plan for the store map.
+- Real floor plans, once real aisle data exists.
 - An API, a database, accounts and an admin page for editing products.
 - A real connection to PX Mart systems. Today it's all demo data.
 
@@ -450,11 +469,11 @@ To check a deploy: `curl -s https://px-mart-finder.netlify.app/ | grep -c app-bo
 ## Always
 - **Stay in scope.** It's a single-branch prototype. Don't over-engineer.
 - **Prefer stable, readable code** to clever optimization or extra abstraction.
-- **Keep the look.** Clean, minimal, retail-style UI with gentle spring animation. No redesigns nobody asked for.
+- **Keep the look.** The "floor line" world in section 5 and `DESIGN.md`. No redesigns nobody asked for, and no new effects beyond the three it has.
 - **Keep Traditional Chinese.** Every string needs `en` and `zh` in `i18n.ts`, in Taiwanese usage (門市, 走道, 分類, 收藏).
 - **Keep the data consistent.** Unique product IDs, valid image paths, consistent store locations, and categories and subcategories that match `CATEGORIES`.
 - **Keep the build green.** `npx tsc --noEmit` must pass with 0 errors after every change.
-- **Keep the CSS import order.** External `@import url(...)` lines go before `@import "tailwindcss"` in `index.css`.
+- **Keep fonts self-hosted.** No Google Fonts or other font host; the CSP allows `font-src 'self'` only.
 - **Follow the [writing style](#writing-style)** for any new text, and the [design rules](#design-rules) for any new UI.
 
 ## Never

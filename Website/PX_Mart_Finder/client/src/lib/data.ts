@@ -30,23 +30,32 @@ export type Store = {
   id: string;
   nameEn: string;
   nameZh: string;
+  /** Short names for the header pill on phones. */
+  shortEn: string;
+  shortZh: string;
 };
 
 export const STORE_LIST: Store[] = [
   { 
     id: "px_wufeng_01", 
     nameEn: "PX Mart Wufeng (Taichung)", 
-    nameZh: "全聯福利中心 霧峰門市（台中）"
+    nameZh: "全聯福利中心 霧峰門市（台中）",
+    shortEn: "Wufeng",
+    shortZh: "霧峰",
   },
   { 
     id: "demo_taipei_01", 
     nameEn: "Taipei (demo store)",
-    nameZh: "台北（示意門市）"
+    nameZh: "台北（示意門市）",
+    shortEn: "Taipei demo",
+    shortZh: "台北示意",
   },
   { 
     id: "demo_kaohsiung_01", 
     nameEn: "Kaohsiung (demo store)",
-    nameZh: "高雄（示意門市）"
+    nameZh: "高雄（示意門市）",
+    shortEn: "Kaohsiung demo",
+    shortZh: "高雄示意",
   },
 ];
 

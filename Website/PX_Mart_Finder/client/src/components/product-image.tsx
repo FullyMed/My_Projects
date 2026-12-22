@@ -22,14 +22,15 @@ export function ProductImage({ src, alt, className }: ProductImageProps) {
     <>
       {status === "loading" && <Skeleton className="absolute inset-0 rounded-none" />}
       {status === "error" ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-muted text-muted-foreground/40">
-          <ImageOff className="w-6 h-6" />
+        <div className="absolute inset-0 flex items-center justify-center bg-muted text-muted-foreground">
+          <ImageOff className="w-6 h-6" aria-hidden="true" />
         </div>
       ) : (
         <img
           key={src}
           src={src}
           alt={alt}
+          data-loaded={status === "loaded" ? "true" : undefined}
           onLoad={() => setState({ src, status: "loaded" })}
           onError={() => setState({ src, status: "error" })}
           className={cn(

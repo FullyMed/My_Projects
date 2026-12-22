@@ -1,6 +1,6 @@
 import { ProductCard } from "@/components/product-card";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -16,6 +16,7 @@ import { normalizeAisle, normalizeSearchText } from "@/lib/normalize";
 import { usePageMeta } from "@/lib/seo";
 import { useRecentSearches } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import { zoneOfCategory, zoneStyle } from "@/lib/zones";
 import Fuse from "fuse.js";
 import { motion } from "framer-motion";
 import {
@@ -365,14 +366,19 @@ export default function SearchResults() {
   usePageMeta(metaTitle, metaDescription);
 
   return (
-    <div className="flex flex-col flex-1 bg-muted/30 min-h-screen">
-      <div className="bg-card p-4 lg:px-6 sticky top-[var(--px-header-h)] z-40 shadow-sm border-b border-border/40">
+    <div className="home-zone flex flex-col flex-1 min-h-screen" style={zoneStyle(activeCategory ? zoneOfCategory(activeCategory) : null)}>
+      <div
+        className={cn(
+          "px-4 min-[400px]:px-6 lg:px-8 py-3 sticky top-[var(--px-header-h)] z-40 border-b border-border",
+          activeCategory ? "zone-wash" : "bg-background"
+        )}
+      >
         <h1 className="sr-only">{metaTitle}</h1>
         <form onSubmit={handleSearch} className="relative">
           {query !== debouncedQuery ? (
-            <Loader2 className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 animate-spin pointer-events-none" aria-hidden="true" />
+            <Loader2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin pointer-events-none" aria-hidden="true" />
           ) : (
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 pointer-events-none" aria-hidden="true" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none" strokeWidth={2.6} aria-hidden="true" />
           )}
           <Input
             type="search"
@@ -380,14 +386,14 @@ export default function SearchResults() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("searchPlaceholder")}
-            className="pl-10 pr-11 h-11 bg-muted/60 border-transparent focus:bg-card transition-colors rounded-full [&::-webkit-search-cancel-button]:hidden"
+            className="pl-12 pr-12 h-12 bg-card border-[2.5px] border-foreground rounded-xl shadow-none text-base md:text-base [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
               type="button"
               onClick={clearSearch}
               aria-label={t("clearSearch")}
-              className="absolute right-1 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -403,7 +409,7 @@ export default function SearchResults() {
               <Badge
                 key={i}
                 variant="outline"
-                className="text-xs font-normal py-0 px-2.5 h-6 rounded-full bg-muted/40 whitespace-nowrap"
+                className="text-xs font-medium py-0 px-2.5 h-6 rounded-full bg-card border-border whitespace-nowrap"
               >
                 {term}
               </Badge>
@@ -417,11 +423,12 @@ export default function SearchResults() {
 
             {categoryId && (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
-                className="h-8 text-xs rounded-full pl-3 pr-2.5 gap-1 font-medium bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+                className="h-9 text-[13px] rounded-full pl-2.5 pr-2 gap-1.5 font-semibold bg-card border-[1.5px] border-foreground hover:bg-card"
                 onClick={() => updateParam("category", null)}
               >
+                <span className="tape block w-4 h-2" aria-hidden="true" />
                 {activeCategory
                   ? language === "en"
                     ? activeCategory.en
@@ -433,9 +440,9 @@ export default function SearchResults() {
 
             {subcategoryName && (
               <Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
-                className="h-8 text-xs rounded-full pl-3 pr-2.5 gap-1 font-medium bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+                className="h-9 text-[13px] rounded-full pl-2.5 pr-2 gap-1.5 font-semibold bg-card border-[1.5px] border-foreground hover:bg-card"
                 onClick={() => updateParam("subcategory", null)}
               >
                 {(() => {
@@ -454,14 +461,14 @@ export default function SearchResults() {
           </div>
         )}
 
-        <div className="mt-4 flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-1">
           <Select
             value={brandFilter || "all"}
             onValueChange={(val) =>
               updateParam("brand", val === "all" ? null : val)
             }
           >
-            <SelectTrigger className="h-9 text-sm w-auto min-w-[110px] gap-1.5 rounded-full bg-muted/60 border-transparent">
+            <SelectTrigger className="h-9 text-sm w-auto min-w-[110px] gap-1.5 rounded-full bg-card border-[1.5px] border-border shadow-none">
               <Filter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <SelectValue placeholder={t("brand")} />
             </SelectTrigger>
@@ -476,7 +483,7 @@ export default function SearchResults() {
           </Select>
 
           <Select value={sortBy} onValueChange={(val) => updateParam("sort", val)}>
-            <SelectTrigger className="h-9 text-sm w-auto min-w-[110px] gap-1.5 rounded-full bg-muted/60 border-transparent">
+            <SelectTrigger className="h-9 text-sm w-auto min-w-[110px] gap-1.5 rounded-full bg-card border-[1.5px] border-border shadow-none">
               <ArrowUpDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <SelectValue placeholder={t("sortBy")} />
             </SelectTrigger>
@@ -492,13 +499,13 @@ export default function SearchResults() {
       <div className="flex-1 min-h-0">
         {results.length > 0 ? (
           <div className="h-full flex flex-col">
-            <div className="flex justify-between items-center px-5 py-3 shrink-0">
-              <h2 className="font-semibold text-sm text-muted-foreground tabular-nums" aria-live="polite">
+            <div className="flex justify-between items-center px-4 min-[400px]:px-6 lg:px-8 pt-4 pb-3 shrink-0">
+              <h2 className="font-extrabold text-base tabular-nums" aria-live="polite">
                 {results.length} {results.length === 1 ? t("resultCount") : t("resultsCount")}
               </h2>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 lg:px-6 pb-4">
+            <div className="flex-1 overflow-y-auto px-4 min-[400px]:px-6 lg:px-8 pb-6">
               <motion.div
                 key={listKey}
                 className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"
@@ -515,7 +522,7 @@ export default function SearchResults() {
                       damping: 28,
                     }}
                   >
-                    <ProductCard product={product} />
+                    <ProductCard product={product} hideCategory={!!activeCategory} />
                   </motion.div>
                 ))}
               </motion.div>
@@ -524,7 +531,7 @@ export default function SearchResults() {
                 <div className="flex justify-center pt-5 pb-2">
                   <Button
                     variant="outline"
-                    className="min-h-11 w-full sm:w-auto px-6 rounded-full tabular-nums"
+                    className="min-h-11 w-full sm:w-auto px-6 rounded-full tabular-nums bg-card border-[1.5px] border-foreground font-semibold"
                     onClick={showMore}
                   >
                     {language === "en"
@@ -562,7 +569,7 @@ export default function SearchResults() {
             {suggestions.length > 0 && (
               <div className="mt-8 w-full max-w-sm">
                 <p className="text-sm font-medium text-muted-foreground mb-3 flex items-center justify-center gap-2">
-                  <Sparkles className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
                   {t("didYouMean")}
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -571,7 +578,7 @@ export default function SearchResults() {
                       key={i}
                       variant="outline"
                       size="sm"
-                      className="rounded-full h-9 text-sm hover:bg-primary/5 hover:text-primary hover:border-primary/30"
+                      className="rounded-full h-9 text-sm bg-card border-[1.5px] hover:border-foreground"
                       onClick={() => {
                         setQuery(s.name);
                         updateParam("q", s.name);
@@ -588,27 +595,25 @@ export default function SearchResults() {
               <p className="text-sm font-medium text-muted-foreground mb-4">
                 {t("tryOneOfThese")}
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                {shortcutCategories.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    href={`/category/${cat.id}`}
-                    className={cn(
-                      buttonVariants({ variant: "ghost" }),
-                      "justify-start h-auto py-3 px-4 bg-card hover:bg-primary/5 hover:text-primary rounded-2xl border border-border/60 hover:border-primary/30 whitespace-normal"
-                    )}
-                  >
-                    <div className="flex flex-col items-start text-left">
-                      <span className="text-sm font-semibold w-full">
-                        {language === "en" ? cat.en : cat.zh}
-                      </span>
-                      <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                        {countProducts(cat)} {countProducts(cat) === 1 ? t("itemCount") : t("itemsCount")}
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
+              <ul className="space-y-1 text-left">
+                {shortcutCategories.map((cat) => {
+                  const count = countProducts(cat);
+                  return (
+                    <li key={cat.id} style={zoneStyle(zoneOfCategory(cat))}>
+                      <Link
+                        href={`/category/${cat.id}`}
+                        className="group flex items-center gap-3 min-h-12 px-3 rounded-xl bg-card border-[1.5px] border-border transition-colors duration-150 ease-out hover:border-foreground"
+                      >
+                        <span className="tape-quiet group-hover:bg-[var(--zone)] block w-10 h-3 shrink-0 transition-colors duration-150" aria-hidden="true" />
+                        <span className="flex-1 min-w-0 text-sm font-semibold">{language === "en" ? cat.en : cat.zh}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {count} {count === 1 ? t("itemCount") : t("itemsCount")}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </motion.div>
         )}

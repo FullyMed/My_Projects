@@ -1,12 +1,12 @@
-import { buttonVariants } from "@/components/ui/button";
 import { CATEGORIES, countProducts } from "@/lib/data";
 import { useLanguage } from "@/lib/i18n";
 import { usePageMeta } from "@/lib/seo";
 import NotFound from "@/pages/not-found";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { Link, useRoute } from "wouter";
+import { useEffect } from "react";
+import { rememberCategory, zoneOfCategory, zoneStyle } from "@/lib/zones";
 
 export default function CategoryDetail() {
   const { t, language } = useLanguage();
@@ -24,72 +24,80 @@ export default function CategoryDetail() {
     { notFound: !category }
   );
 
+  // Home lights this category's line when you go back to it.
+  useEffect(() => {
+    if (category) rememberCategory(category.id);
+  }, [category?.id]);
+
   if (!category) {
     return <NotFound />;
   }
 
   const totalCount = countProducts(category);
+  const subCounts = category.subCategories.map((sub) => countProducts(category, sub));
+  const maxSub = Math.max(1, ...subCounts);
+  const itemsLabel = (n: number) => `${n} ${n === 1 ? t("itemCount") : t("itemsCount")}`;
 
   return (
-    <div className="flex flex-col flex-1 bg-background min-h-screen">
-      {/* Header */}
-      <div className="bg-brand text-brand-foreground px-6 lg:px-8 pt-8 pb-10 rounded-b-[2rem] lg:rounded-b-3xl shadow-lg relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" aria-hidden="true"></div>
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/5 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" aria-hidden="true"></div>
+    <div className="home-zone relative flex flex-col flex-1" style={zoneStyle(zoneOfCategory(category))}>
+      <div aria-hidden="true" className="home-tint pointer-events-none absolute inset-x-0 top-0 h-[22rem]" />
 
-        <div className="relative z-10">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            {language === "en" ? category.en : category.zh}
-          </h1>
-          <p className="text-brand-foreground/90 text-sm mt-1 tabular-nums">
-            {category.subCategories.length} {t("subcategoriesCount")} · {totalCount}{" "}
-            {totalCount === 1 ? t("itemCount") : t("itemsCount")}
-          </p>
-        </div>
-      </div>
+      <div className="relative px-4 min-[400px]:px-6 lg:px-8 pt-6 sm:pt-8 pb-10 max-w-2xl">
+        <span className="tape block h-3 w-24" aria-hidden="true" />
+        <h1 className="mt-3 text-[30px] sm:text-[36px] leading-[1.1] font-extrabold tracking-[-0.025em]">
+          {language === "en" ? category.en : category.zh}
+        </h1>
+        <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+          {category.subCategories.length} {t("subcategoriesCount")} · {itemsLabel(totalCount)}
+        </p>
 
-      {/* Subcategories List */}
-      <div className="flex-1 p-6 lg:p-8 -mt-4 relative z-20">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Link
+          href={`/search?category=${category.id}`}
+          className="mt-5 inline-flex items-center gap-2 h-11 px-5 rounded-full bg-foreground text-background text-[15px] font-bold transition-transform duration-150 ease-out active:scale-[0.97]"
+        >
+          {language === "en" ? `See all ${totalCount} products` : `看全部 ${totalCount} 件商品`}
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </Link>
+
+        <ul className="relative mt-7 -ml-4 min-[400px]:-ml-6 lg:ml-0 [--tape-max:min(36vw,11rem)] sm:[--tape-max:14rem]">
+          <li aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-2 bg-foreground lg:rounded-full" />
           {category.subCategories.map((sub, index) => {
-            const count = countProducts(category, sub);
+            const count = subCounts[index];
             return (
-              <motion.div
-                key={sub.en}
-                className="min-w-0"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  delay: Math.min(index, 8) * 0.04,
-                  type: "spring",
-                  stiffness: 300,
-                  damping: 26,
-                }}
-              >
+              <li key={sub.en}>
                 <Link
                   href={`/search?category=${category.id}&subcategory=${encodeURIComponent(sub.en)}`}
-                  className={cn(
-                    buttonVariants({ variant: "outline" }),
-                    "group w-full justify-between h-auto min-h-16 py-3 px-5 text-base bg-card hover:bg-primary/5 hover:border-primary/30 hover:text-primary shadow-sm border-border/60 rounded-2xl"
-                  )}
+                  className="group flex items-center gap-2.5 min-h-12 py-2 pl-2 pr-2 rounded-r-xl -outline-offset-2 transition-colors duration-150 ease-out [@media(hover:hover)]:hover:bg-card/80"
                 >
-                  <span className="flex flex-col items-start min-w-0 text-left">
-                    {/* Button sets whitespace-nowrap; long names ("Taiwanese Instant Noodles Cup & Bowls") wrap instead of widening the page at 320px. */}
-                    <span className={cn("font-medium whitespace-normal", count === 0 && "text-muted-foreground")}>
+                  <span
+                    className="block shrink-0"
+                    style={{ width: `calc(${Math.max(count / maxSub, 0.06).toFixed(3)} * var(--tape-max))` }}
+                    aria-hidden="true"
+                  >
+                    <span
+                      className={cn(
+                        "block h-3 rounded-r-full transition-colors duration-150 ease-out",
+                        count > 0 ? "tape-quiet [@media(hover:hover)]:group-hover:bg-[var(--zone)]" : "bg-border"
+                      )}
+                    />
+                  </span>
+                  <span className="flex-1 min-w-0 leading-tight">
+                    <span className={cn("block text-[15px] font-semibold", count === 0 && "text-muted-foreground")}>
                       {language === "en" ? sub.en : sub.zh}
                     </span>
-                    <span className={cn("text-xs font-normal tabular-nums", count > 0 ? "text-primary" : "text-muted-foreground")}>
-                      {count > 0
-                        ? `${count} ${count === 1 ? t("itemCount") : t("itemsCount")}`
-                        : t("comingSoon")}
+                    <span className="block text-xs text-muted-foreground tabular-nums mt-0.5">
+                      {count > 0 ? itemsLabel(count) : t("comingSoon")}
                     </span>
                   </span>
-                  <ChevronRight className="shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
+                  <ChevronRight
+                    className="w-5 h-5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out [@media(hover:hover)]:group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </Link>
-              </motion.div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </div>
   );

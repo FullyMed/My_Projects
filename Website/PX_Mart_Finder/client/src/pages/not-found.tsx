@@ -20,14 +20,14 @@ export default function NotFound() {
         transition={{ type: "spring", stiffness: 280, damping: 26 }}
         className="flex flex-col items-center text-center max-w-md"
       >
-        <div className="relative mb-6">
-          <div className="absolute inset-0 -z-10 blur-2xl bg-primary/20 dark:bg-primary/10 rounded-full" />
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-            <MapPinOff className="w-8 h-8 text-primary" aria-hidden="true" />
-          </div>
+        {/* A floor line that stops short: the aisle you wanted isn't here. */}
+        <div className="flex items-center gap-2 mb-6" aria-hidden="true">
+          <span className="block h-3 w-20 rounded-r-full bg-foreground" />
+          <span className="block h-3 w-8 rounded-full border-2 border-dashed border-muted-foreground" />
+          <MapPinOff className="w-6 h-6 text-muted-foreground" />
         </div>
 
-        <p className="text-7xl font-extrabold tracking-tight text-primary mb-2">404</p>
+        <p className="text-7xl font-extrabold tracking-tight text-foreground mb-2 tabular-nums">404</p>
         <h1 className="text-xl font-bold text-foreground mb-2">{t("pageNotFound")}</h1>
         <p className="text-sm text-muted-foreground mb-8">{t("pageNotFoundDesc")}</p>
 

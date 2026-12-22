@@ -6,6 +6,18 @@ PX Mart Finder helps you find a product inside a PX Mart (全聯福利中心) su
 
 It's a portfolio prototype built around one real branch, PX Mart Wufeng in Taichung. The Taipei and Kaohsiung branches are demo placeholders. PX Mart has nothing to do with the project. Most of the 5,084 products, with their names and photos, come from the Wufeng branch's public listing on foodpanda (October 2026). The aisle data is demo data, and only the first 56 products have any.
 
+## The look
+
+In December 2026 the site got a new look called "Follow the floor line". It borrows the coloured tape you see on a supermarket floor: a light speckled floor, dark ink lettering, and each part of the store drawn as a coloured line (green for fresh food, blue for chilled, orange for drinks, and so on). On Home, the longer a category's line, the more products it has, and the page takes on the colour of the line you point at. The real PX Mart logo stays in the header next to an "Unofficial demo" label.
+
+Three short effects, all switched off when your device asks for reduced motion:
+
+- The store map is a drawn demo floor plan (plain SVG). A route draws from the entrance and the view glides to the aisle you need.
+- A product photo moves from the results into the product page (browsers with View Transitions; others simply open the page).
+- Home's colours follow the category you point at or open.
+
+The map is a demo layout, not the real floor plan of any branch, and it says so. Products without aisle data get no guessed aisle.
+
 ## Getting started
 
 ```bash
@@ -49,9 +61,10 @@ npx vite preview --port 5001
 - Get "Did you mean" suggestions when a search finds nothing.
 - Save products with the heart button. Saved products stay in your browser and match across open tabs.
 - Switch between the Wufeng branch and the two demo branches.
-- Open a demo store map that shows which aisle to head to.
+- Open the demo store map. It draws the route from the entrance to the aisle and lists every aisle that has data, so you can tap one to see where it is.
 - Use it in English or Traditional Chinese (繁體中文), in light or dark mode, on a phone as narrow as 320px or on a desktop.
 - Read the Terms of Use and Privacy Policy, which say plainly that PX Mart doesn't run or endorse the app.
+- Fonts come from the site itself, so nothing loads from Google.
 
 Accessibility and polish:
 
@@ -70,6 +83,7 @@ A few things under the hood:
 - If a page can't load, for example right after a new version goes live, the app reloads it once, then shows a message with a "Try again" button.
 - If saved settings in your browser get corrupted, the app falls back to its defaults instead of crashing.
 - Only what you type is matched loosely. Synonyms match as plain text, so "milk tea" runs one fuzzy search instead of five and finds milk teas, not batteries. On a slowed-down phone it went from about 11 seconds to 4.
+- The redesign made loading a little faster, mainly because the fonts no longer come from Google. On a phone setting with the processor slowed 4x and a 4G-like network (median of five): Home 1.74s to 1.48s, "milk tea" 3.06s to 2.78s, the Snacks category 2.53s to 2.25s, a product page 1.72s to 1.51s.
 - Typo tolerance is kept for longer words only. Words of up to 5 letters must match exactly, so "soda" finds 84 sodas instead of 600 products full of soap; "tootpaste" still finds toothpaste.
 
 ## Project structure
@@ -77,12 +91,15 @@ A few things under the hood:
 ```
 client/
   src/
-    components/    Layout, ProductCard, ProductImage, ErrorBoundary, LanguageToggle, ThemeToggle
+    components/    Layout, ProductCard, ProductImage, StorePlan (the SVG map), ErrorBoundary,
+                   LanguageToggle, ThemeToggle
     pages/         Home, Search, Category, Product, Saved, Store map, Terms, Privacy, 404
     lib/           data.ts, i18n.ts, storage.ts, favorites-provider.tsx, normalize.ts, seo.ts,
-                   go-back.ts, stale-chunk.ts, boot-error.ts
+                   go-back.ts, stale-chunk.ts, boot-error.ts, zones.ts (category colours),
+                   store-layout.ts (demo floor plan), photo-transition.ts
     data/          products.json, categories.json
   public/Images/   Product photos, grouped by category
+  public/fonts/    Atkinson Hyperlegible Next (self-hosted)
 script/            Build script, sitemap generator, image compressor
 server/            Express scaffold from the original template (not used)
 shared/            Shared types (not used)
@@ -97,7 +114,7 @@ shared/            Shared types (not used)
 - wouter for routing
 - use-debounce for the search box
 - Lucide icons
-- Rubik and Noto Sans TC from Google Fonts
+- Atkinson Hyperlegible Next by the Braille Institute (SIL Open Font License), served from the site itself; Chinese uses the system font (PingFang TC, Microsoft JhengHei or Noto Sans TC)
 
 ## Purpose
 
@@ -106,7 +123,7 @@ The project shows how good search and clear aisle data can save shoppers time in
 ## What's next
 
 - Real aisle data for the 5,028 products that don't have any yet, and for more branches
-- A drawn floor plan for the store map
+- Real floor plans for the store map, once there is real aisle data
 - Live stock levels
 - A backend and an admin page for editing products
 - A mobile app version

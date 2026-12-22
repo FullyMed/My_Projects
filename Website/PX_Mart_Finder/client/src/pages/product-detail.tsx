@@ -1,11 +1,10 @@
 import { useRoute, Link } from "wouter";
 import { useLanguage, useStore } from "@/lib/i18n";
 import { PRODUCTS, isInSubCategory } from "@/lib/data";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { ProductCard } from "@/components/product-card";
 import { ProductImage } from "@/components/product-image";
-import { MapPin, MapPinOff, Heart, Map as MapIcon } from "lucide-react";
+import { MapPinOff, Heart, Route } from "lucide-react";
+import { categoryOfProduct, zoneOfProduct, zoneStyle } from "@/lib/zones";
 import { useFavorites } from "@/lib/storage";
 import { usePageMeta } from "@/lib/seo";
 import NotFound from "@/pages/not-found";
@@ -75,119 +74,125 @@ export default function ProductDetail() {
     }, 100);
   };
 
+  const productCategory = categoryOfProduct(product);
+  // Only suggest another branch when one really has this product's aisle.
+  const otherBranchHasAisle = Object.keys(product.locationsByStore).some((id) => id !== selectedStore.id);
+  const mapHref = location
+    ? `/store-map?store=${selectedStore.id}&aisle=${encodeURIComponent(location.aisle)}&product=${encodeURIComponent(product.id)}`
+    : null;
+
   return (
-    <div className="flex flex-col flex-1 bg-background pb-8 lg:flex-row lg:items-start lg:gap-8 lg:p-8">
-      {/* Hero image: full-bleed square on mobile; on desktop a square panel that sticks while the
-          details scroll, so product shots aren't cropped by a tall column. */}
-      <div className="w-full aspect-square bg-muted relative overflow-hidden lg:w-2/5 lg:shrink-0 lg:rounded-3xl lg:border lg:border-border/60 lg:sticky lg:top-[calc(var(--px-header-h)+2rem)]">
-        <ProductImage
-          src={product.image_url}
-          alt={name}
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-background to-transparent lg:hidden" aria-hidden="true" />
+    <div
+      className="flex flex-col flex-1 px-4 min-[400px]:px-6 pt-5 pb-10 lg:p-8 lg:flex-row lg:items-start lg:gap-10"
+      style={zoneStyle(zoneOfProduct(product))}
+    >
+      {/* The photo: a white square well (most photos are packshots on white). On desktop it sticks
+          beside the details. data-hero-photo is where a card's photo lands (lib/photo-transition.ts). */}
+      <div
+        data-hero-photo
+        className="relative overflow-hidden w-full max-w-[17rem] sm:max-w-xs mx-auto aspect-square rounded-3xl bg-white border-[1.5px] border-border lg:mx-0 lg:max-w-none lg:w-2/5 lg:shrink-0 lg:sticky lg:top-[calc(var(--px-header-h)+2rem)]"
+      >
+        <ProductImage src={product.image_url} alt={name} className="w-full h-full object-contain" />
       </div>
 
-      {/* Content */}
-      <div className="px-6 -mt-6 relative z-10 lg:mt-0 lg:px-0 lg:flex-1 lg:z-auto min-w-0">
-        <div className="bg-card rounded-3xl shadow-lg lg:shadow-sm border border-border/60 p-6 mb-6">
-          <div className="flex justify-between items-start gap-3 mb-3">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 pt-1.5">
-              <Badge className="bg-primary/10 text-primary hover:bg-primary/10 border-0 px-3 py-1 rounded-full">
-                {category}
-              </Badge>
-              <span className="text-sm text-muted-foreground">{product.brand}</span>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(
-                "rounded-full shrink-0 -mr-2 -mt-1 active:scale-90",
-                favorited
-                  ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-600 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25 dark:hover:text-red-400"
-                  : "text-muted-foreground hover:text-red-500"
+      <div className="mt-5 lg:mt-0 lg:flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[26px] sm:text-3xl font-extrabold tracking-[-0.02em] leading-tight break-words">{name}</h1>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              <span>{product.brand}</span>
+              <span aria-hidden="true">·</span>
+              {productCategory ? (
+                <Link
+                  href={`/category/${productCategory.id}`}
+                  className="inline-flex items-center gap-1.5 min-h-8 rounded-md font-semibold text-foreground hover:underline underline-offset-4"
+                >
+                  <span className="tape block w-5 h-2" aria-hidden="true" />
+                  {category}
+                </Link>
+              ) : (
+                <span className="font-semibold text-foreground">{category}</span>
               )}
-              onClick={() => toggleFavorite(product.id)}
-              aria-label={favorited ? t("removeFromFavorites") : t("addToFavorites")}
-              aria-pressed={favorited}
-            >
-              <Heart className={cn("!w-5 !h-5 transition-transform duration-200 ease-out", favorited && "fill-current scale-110")} aria-hidden="true" />
-            </Button>
+            </p>
           </div>
+          <button
+            type="button"
+            className={cn(
+              "grid place-items-center w-11 h-11 rounded-full shrink-0 -mr-1.5 border-[1.5px] transition-[background-color,color,transform,border-color] duration-150 ease-out active:scale-90",
+              favorited
+                ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/30"
+                : "bg-card text-muted-foreground border-border hover:text-red-600 dark:hover:text-red-400"
+            )}
+            onClick={() => toggleFavorite(product.id)}
+            aria-label={favorited ? t("removeFromFavorites") : t("addToFavorites")}
+            aria-pressed={favorited}
+          >
+            <Heart className={cn("w-5 h-5 transition-transform duration-200 ease-out", favorited && "fill-current scale-110")} aria-hidden="true" />
+          </button>
+        </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground mb-6 leading-tight">
-            {name}
-          </h1>
-
-          {location ? (
-            <div className="space-y-4">
-              <div className="bg-muted/60 rounded-2xl p-5 border border-border/60 flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                  <MapPin className="w-6 h-6" aria-hidden="true" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-muted-foreground mb-0.5">
-                    {t("location")}
-                  </p>
-                  <p className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
-                    <span className="text-xl font-bold text-primary">
-                      {t("aisle")} {location.aisle}
-                    </span>
-                    <span className="text-lg font-semibold text-foreground">
-                      {t("shelf")} {location.shelf}
-                    </span>
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    {section}
-                  </p>
-                </div>
-              </div>
-
-              <Link
-                href={`/store-map?store=${selectedStore.id}&aisle=${encodeURIComponent(location.aisle)}`}
-                className={cn(buttonVariants(), "w-full h-12 rounded-xl font-semibold text-base gap-2")}
+        {location && mapHref ? (
+          <div className="mt-5 rounded-2xl bg-card border-[1.5px] border-foreground p-4">
+            <div className="flex items-center gap-4">
+              <span
+                className="tape-disc grid place-items-center w-16 h-16 rounded-full border-[2.5px] border-foreground text-[28px] font-extrabold shrink-0 tabular-nums"
+                aria-hidden="true"
               >
-                <MapIcon className="!w-5 !h-5" aria-hidden="true" />
-                {t("viewAisleMap")}
-              </Link>
+                {location.aisle}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm text-muted-foreground">{t("location")}</p>
+                <p className="text-xl font-extrabold tabular-nums leading-snug">
+                  {t("aisle")} {location.aisle} · {t("shelf")} {location.shelf}
+                </p>
+                {section && <p className="text-sm text-muted-foreground">{section}</p>}
+              </div>
             </div>
-          ) : (
-            // Missing aisle data isn't an error, so this uses a neutral panel, not destructive red.
-            <div className="bg-muted/60 rounded-2xl p-5 border border-border/60 flex flex-col items-center text-center gap-3">
-              <MapPinOff className="w-8 h-8 text-muted-foreground" aria-hidden="true" />
+            <Link
+              href={mapHref}
+              className="mt-4 flex items-center justify-center gap-2 h-12 rounded-xl bg-foreground text-background font-bold transition-transform duration-150 ease-out active:scale-[0.98]"
+            >
+              <Route className="w-5 h-5" aria-hidden="true" />
+              {t("viewAisleMap")}
+            </Link>
+          </div>
+        ) : (
+          // Missing aisle data isn't an error, so this is a neutral panel, not red.
+          <div className="mt-5 rounded-2xl bg-muted p-4">
+            <div className="flex items-start gap-3">
+              <MapPinOff className="w-6 h-6 text-muted-foreground shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-foreground">
-                  {language === 'en'
+                <p className="font-semibold">
+                  {language === "en"
                     ? `We don't have aisle info for ${selectedStore.nameEn} yet.`
                     : t("locationNotAvailable")}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {t("tryDifferentStore")}
+                  {otherBranchHasAisle ? t("tryDifferentStore") : t("noBranchHasAisle")}
                 </p>
               </div>
-              {hasSimilarWithLocation ? (
-                <Button
-                  variant="outline"
-                  className="mt-1 w-full min-h-11 border-primary/30 text-primary hover:bg-primary/5 hover:text-primary font-semibold"
-                  onClick={handleShowSimilar}
-                >
-                  {t("showSimilarWithLocation")}
-                </Button>
-              ) : (
-                <p className="text-sm text-muted-foreground">{t("noSimilarWithLocation")}</p>
-              )}
             </div>
-          )}
-        </div>
+            {hasSimilarWithLocation ? (
+              <button
+                type="button"
+                className="mt-4 w-full min-h-11 px-4 rounded-xl bg-card border-[1.5px] border-foreground font-semibold transition-transform duration-150 ease-out active:scale-[0.98]"
+                onClick={handleShowSimilar}
+              >
+                {t("showSimilarWithLocation")}
+              </button>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">{t("noSimilarWithLocation")}</p>
+            )}
+          </div>
+        )}
 
-        {/* Similar Products */}
         {similarProducts.length > 0 && (
           <section className="mt-8 scroll-mt-[calc(var(--px-header-h)+1rem)]" ref={similarSectionRef}>
-            <h2 className="font-bold text-lg mb-4 px-1">
+            <h2 className="font-extrabold text-lg mb-3">
               {showOnlyWithLocation ? t("availableSimilarItems") : t("similarProducts")}
             </h2>
-            <div className="space-y-4">
-              {similarProducts.map(p => (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1">
+              {similarProducts.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
             </div>

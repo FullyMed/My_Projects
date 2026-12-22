@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T00:00:00Z",
+  "title": "Design System: PX Mart Finder",
+  "extensions": {
+    "colorMeta": {
+      "floor": { "role": "neutral", "displayName": "Speckled Vinyl Floor", "canonical": "hsl(80 10% 95%)", "tonalRamp": ["#2B2D28", "#474A43", "#64685F", "#83877D", "#A3A79C", "#C3C6BD", "#DDDFD8", "#F3F4F1"] },
+      "ink": { "role": "primary", "displayName": "Floor Ink", "canonical": "hsl(214 14% 10%)", "tonalRamp": ["#16191D", "#2A2F36", "#40464F", "#575E69", "#727985", "#9198A2", "#B5BAC1", "#DDE0E4"] },
+      "card-white": { "role": "neutral", "displayName": "Card White", "canonical": "hsl(0 0% 100%)" },
+      "floor-muted": { "role": "neutral", "displayName": "Worn Floor", "canonical": "hsl(80 9% 90%)" },
+      "floor-border": { "role": "neutral", "displayName": "Floor Seam", "canonical": "hsl(84 9% 83%)" },
+      "ink-muted": { "role": "neutral", "displayName": "Faded Ink", "canonical": "hsl(219 10% 34%)" },
+      "speckle": { "role": "neutral", "displayName": "Vinyl Speckle", "canonical": "#D9DBD5" },
+      "floor-dark": { "role": "neutral", "displayName": "Dark Rubber Floor", "canonical": "hsl(210 14% 8%)" },
+      "ink-dark": { "role": "primary", "displayName": "Chalk Ink", "canonical": "hsl(80 13% 93%)" },
+      "card-dark": { "role": "neutral", "displayName": "Dark Card", "canonical": "hsl(213 14% 12.5%)" },
+      "floor-muted-dark": { "role": "neutral", "displayName": "Worn Rubber", "canonical": "hsl(213 13% 16%)" },
+      "floor-border-dark": { "role": "neutral", "displayName": "Rubber Seam", "canonical": "hsl(212 12% 21%)" },
+      "ink-muted-dark": { "role": "neutral", "displayName": "Faded Chalk", "canonical": "hsl(215 9% 69%)" },
+      "speckle-dark": { "role": "neutral", "displayName": "Rubber Speckle", "canonical": "#1E2227" },
+      "zone-fresh": { "role": "secondary", "displayName": "Fresh Tape Green", "canonical": "#1E9E5A", "tonalRamp": ["#0B3A21", "#105A33", "#167A46", "#1E9E5A", "#4DB97E", "#80CFA3", "#B5E4C9", "#E3F5EA"] },
+      "zone-meat": { "role": "secondary", "displayName": "Butcher Tape Red", "canonical": "#DB4A2B", "tonalRamp": ["#4D160A", "#7A2311", "#A8331A", "#DB4A2B", "#E7765C", "#EFA08E", "#F6C9BF", "#FCEDE9"] },
+      "zone-chilled": { "role": "secondary", "displayName": "Chiller Tape Blue", "canonical": "#2F80ED", "tonalRamp": ["#0C2A52", "#123F7C", "#1A5BB3", "#2F80ED", "#5E9EF2", "#8FBCF6", "#C0DAFA", "#EAF2FE"] },
+      "zone-drinks": { "role": "secondary", "displayName": "Drinks Tape Orange", "canonical": "#F08C00", "tonalRamp": ["#4D2D00", "#7A4700", "#B36800", "#F08C00", "#F5A533", "#F8BF6B", "#FBD9A6", "#FEF2DE"] },
+      "zone-pantry": { "role": "secondary", "displayName": "Pantry Tape Yellow", "canonical": "#F2C200", "tonalRamp": ["#4A3B00", "#755E00", "#A88700", "#F2C200", "#F5D033", "#F8DD6B", "#FBEAA6", "#FEF8DE"] },
+      "zone-snacks": { "role": "secondary", "displayName": "Snack Tape Rose", "canonical": "#D6336C", "tonalRamp": ["#4A0F24", "#761938", "#A62550", "#D6336C", "#E1638F", "#EA93B1", "#F3C3D4", "#FCECF2"] },
+      "zone-household": { "role": "secondary", "displayName": "Household Tape Teal", "canonical": "#0E9AA7", "tonalRamp": ["#04363A", "#08575E", "#0B7882", "#0E9AA7", "#40B4BE", "#78CBD2", "#B1E2E6", "#E3F5F6"] },
+      "zone-care": { "role": "secondary", "displayName": "Care Tape Violet", "canonical": "#7C5CFC", "tonalRamp": ["#251A57", "#3A2988", "#5940C4", "#7C5CFC", "#987FFD", "#B5A3FD", "#D3C8FE", "#F0ECFF"] },
+      "zone-more": { "role": "secondary", "displayName": "Kraft Tape", "canonical": "#A57A4A", "tonalRamp": ["#36271A", "#563E28", "#7A5937", "#A57A4A", "#BA9670", "#CEB398", "#E2D2C1", "#F5EFE8"] },
+      "zone-fresh-dark": { "role": "secondary", "displayName": "Fresh Tape Green (dark floor)", "canonical": "#3CC47E" },
+      "zone-meat-dark": { "role": "secondary", "displayName": "Butcher Tape Red (dark floor)", "canonical": "#F2704F" },
+      "zone-chilled-dark": { "role": "secondary", "displayName": "Chiller Tape Blue (dark floor)", "canonical": "#5C9DF5" },
+      "zone-drinks-dark": { "role": "secondary", "displayName": "Drinks Tape Orange (dark floor)", "canonical": "#FFA530" },
+      "zone-pantry-dark": { "role": "secondary", "displayName": "Pantry Tape Yellow (dark floor)", "canonical": "#F5CF33" },
+      "zone-snacks-dark": { "role": "secondary", "displayName": "Snack Tape Rose (dark floor)", "canonical": "#F0629A" },
+      "zone-household-dark": { "role": "secondary", "displayName": "Household Tape Teal (dark floor)", "canonical": "#2BBAC6" },
+      "zone-care-dark": { "role": "secondary", "displayName": "Care Tape Violet (dark floor)", "canonical": "#9D85FF" },
+      "zone-more-dark": { "role": "secondary", "displayName": "Kraft Tape (dark floor)", "canonical": "#C9A070" },
+      "zone-unset": { "role": "neutral", "displayName": "Unmarked Floor Grey", "canonical": "#8A9099" },
+      "saved-red": { "role": "tertiary", "displayName": "Saved Heart Red", "canonical": "#DC2626" },
+      "saved-red-dark": { "role": "tertiary", "displayName": "Saved Heart Red (dark floor)", "canonical": "#F87171" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Home's two-line h1 only; the second line takes the zone text colour." },
+      "headline": { "displayName": "Headline", "purpose": "Page h1s: store map, product name, category." },
+      "title": { "displayName": "Title", "purpose": "Section h2s and panel headings." },
+      "body": { "displayName": "Body", "purpose": "Category names, card product names, list rows." },
+      "body-small": { "displayName": "Body small", "purpose": "Captions and supporting sentences." },
+      "label": { "displayName": "Label", "purpose": "Chips, counts, meta lines, bottom-nav labels. Smallest size for words." },
+      "aisle-numeral": { "displayName": "Aisle numeral", "purpose": "The number on a zone aisle disc. Large only." }
+    },
+    "zoneMixes": [
+      { "name": "tape", "value": "var(--zone)", "purpose": "Full colour: the chosen line, swatches, the lit aisle, the route." },
+      { "name": "tape-quiet", "value": "color-mix(in oklab, var(--zone) 42%, hsl(var(--background)))", "purpose": "Lines at rest." },
+      { "name": "zone-wash", "value": "color-mix(in oklab, var(--zone) 16%, hsl(var(--background)))", "purpose": "The sticky search bar inside a category." },
+      { "name": "home-tint", "value": "linear-gradient(180deg, color-mix(in oklab, var(--zone) 26%, transparent) 0%, transparent 100%)", "purpose": "A 26rem band at the top of Home when a line is chosen." },
+      { "name": "zone-text", "value": "color-mix(in oklab, var(--zone) 58%, hsl(var(--foreground)))", "purpose": "Large lettering in a zone's colour." },
+      { "name": "plan-aisle", "value": "color-mix(in oklab, var(--zone) 30%, hsl(var(--card)))", "purpose": "A mapped, unselected aisle block on the floor plan." }
+    ],
+    "shadows": [
+      { "name": "search-lift", "value": "0 8px 20px -8px rgba(22,25,29,0.3)", "purpose": "Home's search box, the one resting element that lifts." },
+      { "name": "hover-lift", "value": "0 6px 18px -8px rgba(22,25,29,0.25)", "purpose": "Product cards on hover, hover-capable devices only." },
+      { "name": "floating-control", "value": "0 4px 12px rgba(22,25,29,0.12)", "purpose": "Controls over the floor plan (zoom toggle)." },
+      { "name": "floating-notice", "value": "0 6px 20px rgba(22,25,29,0.12)", "purpose": "The 'No map for this branch yet' notice over a faded plan." },
+      { "name": "nav-edge", "value": "0 -2px 12px rgba(22,25,29,0.06)", "purpose": "Top edge of the phone bottom nav." },
+      { "name": "zone-ring", "value": "0 0 0 3px var(--zone)", "purpose": "Ring around an ink number disc so small numbers can carry a zone." }
+    ],
+    "motion": [
+      { "name": "tape-down", "value": "scaleX(0.04 to 1) 560ms cubic-bezier(0.23, 1, 0.32, 1), 22ms stagger capped at 14", "purpose": "Home's lines taped down from the entrance wall, once per visit." },
+      { "name": "zone-fade", "value": "--zone 320ms ease", "purpose": "Page colour following the chosen line (registered @property --zone)." },
+      { "name": "route-draw", "value": "pathLength 0 to 1, 700ms cubic-bezier(0.77, 0, 0.175, 1), 100ms delay", "purpose": "The route line drawing from the entrance." },
+      { "name": "route-chevron-chase", "value": "opacity 0.45 to 1, 720ms linear infinite, 120ms offset per chevron in groups of 6", "purpose": "Chevrons brightening towards the aisle; static under reduced motion." },
+      { "name": "map-camera", "value": "transform 800ms cubic-bezier(0.77, 0, 0.175, 1) 150ms", "purpose": "The view gliding from the whole store to a frame of entrance and aisle, zoom at most 1.4." },
+      { "name": "photo-handoff", "value": "view-transition group 380ms cubic-bezier(0.23, 1, 0.32, 1); root cross-fade 160ms", "purpose": "A card's photo moving into the product page." },
+      { "name": "press", "value": "scale 0.97 (0.98 full-width, 0.90 heart), 150ms ease-out", "purpose": "Press feedback on buttons, chips and rows." },
+      { "name": "list-entry", "value": "opacity and 10px rise, spring 300/28, 45ms stagger capped at 8", "purpose": "Result and saved lists appearing." },
+      { "name": "ease-out-strong", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Default entrance curve." },
+      { "name": "ease-in-out-route", "value": "cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "Map route and camera only." }
+    ],
+    "breakpoints": [
+      { "name": "wordmark", "value": "420px" },
+      { "name": "gutter", "value": "400px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Home search box",
+      "kind": "input",
+      "refersTo": "search-box",
+      "description": "The first thing on Home: a 58px ink-bordered box with an ink Search button inside.",
+      "html": "<form class=\"ds-search\" role=\"search\"><svg class=\"ds-search-icon\" width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input class=\"ds-search-input\" type=\"search\" placeholder=\"Search 5,084 products\" aria-label=\"Search products\"><button class=\"ds-search-btn\" type=\"submit\">Search</button></form>",
+      "css": ".ds-search { --zone: #F08C00; display: flex; align-items: center; height: 58px; max-width: 520px; background: #FFFFFF; color: #16191D; border: 3px solid #16191D; border-radius: 16px; padding: 0 6px 0 16px; box-shadow: 0 8px 20px -8px rgba(22,25,29,0.3); font-family: 'Atkinson Hyperlegible Next', 'PingFang TC', 'Microsoft JhengHei', sans-serif; } .ds-search:focus-within { outline: 3px solid color-mix(in oklab, var(--zone) 70%, #16191D); outline-offset: 2px; } .ds-search-icon { flex-shrink: 0; } .ds-search-input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 12px; font: inherit; font-size: 17px; color: #16191D; outline: none; } .ds-search-input::placeholder { color: #4F5560; } .ds-search-btn { height: 42px; padding: 0 16px; border: 0; border-radius: 11px; background: #16191D; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 150ms ease-out; } .ds-search-btn:active { transform: scale(0.97); } .ds-search-btn:focus-visible { outline: 2px solid #16191D; outline-offset: 3px; }"
+    },
+    {
+      "name": "Ink button",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "The primary action: ink pill with floor-white text.",
+      "html": "<button class=\"ds-btn-ink\">See all 601 products</button>",
+      "css": ".ds-btn-ink { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border: 0; border-radius: 9999px; background: #16191D; color: #FFFFFF; font-family: 'Atkinson Hyperlegible Next', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform 150ms ease-out; } .ds-btn-ink:active { transform: scale(0.97); } .ds-btn-ink:focus-visible { outline: 2px solid #16191D; outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline button",
+      "kind": "button",
+      "refersTo": "button-outline-ink",
+      "description": "Secondary action: white pill with a 1.5px ink border.",
+      "html": "<button class=\"ds-btn-outline\">Show more (36 more)</button>",
+      "css": ".ds-btn-outline { min-height: 44px; padding: 0 24px; border: 1.5px solid #16191D; border-radius: 9999px; background: #FFFFFF; color: #16191D; font-family: 'Atkinson Hyperlegible Next', sans-serif; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: transform 150ms ease-out; } .ds-btn-outline:active { transform: scale(0.97); } .ds-btn-outline:focus-visible { outline: 2px solid #16191D; outline-offset: 2px; }"
+    },
+    {
+      "name": "Quiet chip and demo chip",
+      "kind": "chip",
+      "refersTo": "chip-quiet",
+      "description": "Recent-search chips with a floor border that turns ink on hover, and the ink-outlined demo chip from the header.",
+      "html": "<div class=\"ds-chips\"><a class=\"ds-chip\" href=\"#\">milk tea</a><a class=\"ds-chip\" href=\"#\">汽水</a><span class=\"ds-chip-demo\">Unofficial demo</span></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: 'Atkinson Hyperlegible Next', 'PingFang TC', sans-serif; } .ds-chip { display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border: 1.5px solid #D5D8D0; border-radius: 9999px; background: #FFFFFF; color: #16191D; font-size: 13px; font-weight: 600; text-decoration: none; transition: border-color 150ms ease-out, transform 150ms ease-out; } .ds-chip:hover { border-color: #16191D; } .ds-chip:active { transform: scale(0.97); } .ds-chip:focus-visible { outline: 2px solid #16191D; outline-offset: 2px; } .ds-chip-demo { padding: 2px 8px; border: 1.5px solid #16191D; border-radius: 9999px; color: #16191D; font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; }"
+    },
+    {
+      "name": "Category floor lines",
+      "kind": "custom",
+      "refersTo": "floor-line",
+      "description": "Categories as tape lines from an ink entrance wall; length is product count; the pointed or focused line goes full colour.",
+      "html": "<ul class=\"ds-lines\"><li class=\"ds-wall\" aria-hidden=\"true\"></li><li style=\"--zone:#1E9E5A\"><a class=\"ds-line\" href=\"#\"><span class=\"ds-tape\" style=\"width:40px\"></span><span class=\"ds-line-name\">Fresh Fruits</span><span class=\"ds-line-count\">79</span></a></li><li style=\"--zone:#2F80ED\"><a class=\"ds-line\" href=\"#\"><span class=\"ds-tape\" style=\"width:100px\"></span><span class=\"ds-line-name\">Dairy &amp; Eggs</span><span class=\"ds-line-count\">287</span></a></li><li style=\"--zone:#F2C200\"><a class=\"ds-line\" href=\"#\"><span class=\"ds-tape\" style=\"width:208px\"></span><span class=\"ds-line-name\">Oil &amp; Condiments</span><span class=\"ds-line-count\">601</span></a></li><li style=\"--zone:#D6336C\"><a class=\"ds-line\" href=\"#\"><span class=\"ds-tape\" style=\"width:150px\"></span><span class=\"ds-line-name\">Snacks &amp; Candies</span><span class=\"ds-line-count\">430</span></a></li></ul>",
+      "css": ".ds-lines { position: relative; list-style: none; margin: 0; padding: 0; background: #F3F4F1; font-family: 'Atkinson Hyperlegible Next', 'PingFang TC', sans-serif; font-variant-numeric: tabular-nums; } .ds-wall { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: #16191D; border-radius: 9999px; } .ds-line { display: flex; align-items: center; min-height: 44px; padding: 6px 12px 6px 8px; border-radius: 0 12px 12px 0; color: #16191D; text-decoration: none; transition: background-color 200ms ease-out; } .ds-tape { display: block; flex-shrink: 0; height: 14px; border-radius: 0 9999px 9999px 0; background: color-mix(in oklab, var(--zone) 42%, #F3F4F1); transform-origin: left; transition: transform 200ms ease-out, background-color 200ms ease-out; } .ds-line-name { margin-left: 10px; font-size: 15px; font-weight: 600; } .ds-line-count { margin-left: 6px; font-size: 12px; color: #4F5560; } .ds-line:hover, .ds-line:focus-visible { background: rgba(255,255,255,0.8); } .ds-line:hover .ds-tape, .ds-line:focus-visible .ds-tape { background: var(--zone); transform: scaleY(1.55); } .ds-line:hover .ds-line-name, .ds-line:focus-visible .ds-line-name { font-weight: 800; } .ds-line:focus-visible { outline: 2px solid #16191D; outline-offset: -2px; }"
+    },
+    {
+      "name": "Product card",
+      "kind": "card",
+      "refersTo": "product-card",
+      "description": "White card with a white photo well, name, 'Brand · Category' meta line, and an aisle pill or a plain 'No aisle info' line.",
+      "html": "<a class=\"ds-card\" href=\"#\" style=\"--zone:#F08C00\"><span class=\"ds-card-photo\"></span><span class=\"ds-card-body\"><span class=\"ds-card-name\">Uni-President Barley Milk Tea 330ml</span><span class=\"ds-card-meta\">Uni-President · <span class=\"ds-card-swatch\"></span> Beverages</span><span class=\"ds-card-aisle\"><span class=\"ds-card-dot\"></span>Aisle 4 · Shelf 2</span></span><span class=\"ds-card-heart\" aria-hidden=\"true\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/></svg></span></a>",
+      "css": ".ds-card { position: relative; display: flex; gap: 12px; max-width: 380px; padding: 8px 48px 8px 8px; border: 1.5px solid #D5D8D0; border-radius: 16px; background: #FFFFFF; color: #16191D; text-decoration: none; font-family: 'Atkinson Hyperlegible Next', 'PingFang TC', sans-serif; font-variant-numeric: tabular-nums; transition: border-color 200ms ease-out, box-shadow 200ms ease-out; } .ds-card:hover { border-color: #16191D; box-shadow: 0 6px 18px -8px rgba(22,25,29,0.25); } .ds-card:active { transform: scale(0.985); } .ds-card:focus-visible { outline: 2px solid #16191D; outline-offset: 2px; } .ds-card-photo { width: 96px; height: 96px; flex-shrink: 0; border-radius: 12px; background: #FFFFFF; border: 1px dashed #D5D8D0; } .ds-card-body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 4px 0; } .ds-card-name { font-size: 15px; font-weight: 600; line-height: 1.35; } .ds-card-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: #4F5560; } .ds-card-swatch { display: inline-block; width: 14px; height: 6px; background: var(--zone); border-radius: 0 9999px 9999px 0; } .ds-card-aisle { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin-top: auto; height: 24px; padding: 0 8px 0 4px; border: 1.5px solid #16191D; border-radius: 9999px; font-size: 12px; font-weight: 800; } .ds-card-dot { width: 16px; height: 16px; border-radius: 9999px; background: var(--zone); } .ds-card-heart { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9999px; color: #4F5560; transition: color 150ms ease-out, background-color 150ms ease-out; } .ds-card:hover .ds-card-heart { color: #DC2626; }"
+    },
+    {
+      "name": "Location panel with aisle disc",
+      "kind": "custom",
+      "refersTo": "location-panel",
+      "description": "The answer: a big zone disc with the aisle number, 'Aisle X · Shelf Y', and the ink 'View aisle map' button.",
+      "html": "<div class=\"ds-loc\" style=\"--zone:#F08C00\"><div class=\"ds-loc-row\"><span class=\"ds-loc-disc\" aria-hidden=\"true\">4</span><div><p class=\"ds-loc-label\">Location</p><p class=\"ds-loc-main\">Aisle 4 · Shelf 2</p><p class=\"ds-loc-label\">Drinks</p></div></div><a class=\"ds-loc-btn\" href=\"#\">View aisle map</a></div>",
+      "css": ".ds-loc { max-width: 380px; padding: 16px; border: 1.5px solid #16191D; border-radius: 16px; background: #FFFFFF; color: #16191D; font-family: 'Atkinson Hyperlegible Next', 'PingFang TC', sans-serif; font-variant-numeric: tabular-nums; } .ds-loc-row { display: flex; align-items: center; gap: 16px; } .ds-loc-disc { display: grid; place-items: center; width: 64px; height: 64px; flex-shrink: 0; border: 2.5px solid #16191D; border-radius: 9999px; background: var(--zone); color: #16191D; font-size: 28px; font-weight: 800; } .ds-loc p { margin: 0; } .ds-loc-label { font-size: 14px; color: #4F5560; } .ds-loc-main { font-size: 20px; font-weight: 800; line-height: 1.35; } .ds-loc-btn { display: flex; align-items: center; justify-content: center; height: 48px; margin-top: 16px; border-radius: 12px; background: #16191D; color: #FFFFFF; font-weight: 700; text-decoration: none; transition: transform 150ms ease-out; } .ds-loc-btn:active { transform: scale(0.98); } .ds-loc-btn:focus-visible { outline: 2px solid #16191D; outline-offset: 2px; }"
+    },
+    {
+      "name": "Mapped aisle row",
+      "kind": "custom",
+      "refersTo": "aisle-disc",
+      "description": "Aisle list buttons: small numbers on a zone never sit on the zone fill; a white disc with a zone border at rest, an ink disc with a zone ring when selected.",
+      "html": "<div class=\"ds-aisles\"><button class=\"ds-aisle\" style=\"--zone:#1E9E5A\" aria-pressed=\"false\"><span class=\"ds-aisle-num\">1</span><span><span class=\"ds-aisle-name\">Fruits</span><span class=\"ds-aisle-count\">34 items</span></span></button><button class=\"ds-aisle\" style=\"--zone:#F08C00\" aria-pressed=\"true\"><span class=\"ds-aisle-num\">4</span><span><span class=\"ds-aisle-name\">Drinks</span><span class=\"ds-aisle-count\">2 items</span></span></button></div>",
+      "css": ".ds-aisles { display: flex; flex-direction: column; gap: 6px; max-width: 360px; font-family: 'Atkinson Hyperlegible Next', 'PingFang TC', sans-serif; font-variant-numeric: tabular-nums; } .ds-aisle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px 8px 8px; border: 1.5px solid transparent; border-radius: 12px; background: transparent; color: #16191D; text-align: left; font: inherit; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out; } .ds-aisle:hover { background: #FFFFFF; border-color: #D5D8D0; } .ds-aisle:active { transform: scale(0.99); } .ds-aisle:focus-visible { outline: 2px solid #16191D; outline-offset: 2px; } .ds-aisle[aria-pressed=\"true\"] { background: #FFFFFF; border-color: #16191D; } .ds-aisle-num { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border: 2px solid var(--zone); border-radius: 9999px; background: #FFFFFF; font-size: 14px; font-weight: 800; } .ds-aisle[aria-pressed=\"true\"] .ds-aisle-num { background: #16191D; color: #F3F4F1; border-color: #16191D; box-shadow: 0 0 0 3px var(--zone); } .ds-aisle-name { display: block; font-size: 15px; font-weight: 600; } .ds-aisle-count { display: block; font-size: 12px; color: #4F5560; }"
+    },
+    {
+      "name": "Bottom navigation",
+      "kind": "nav",
+      "description": "Phone nav: four equal items; the current one is ink with a 3px ink bar on its top edge.",
+      "html": "<nav class=\"ds-bnav\"><a class=\"ds-bnav-item\" aria-current=\"page\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg><span>Home</span></a><a class=\"ds-bnav-item\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><span>Search</span></a><a class=\"ds-bnav-item\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/></svg><span>Saved</span></a><a class=\"ds-bnav-item\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.1 5.9 9 3 3 6v15l6-3 6 3 6-3V3z\"/><path d=\"M9 3v15M15 6v15\"/></svg><span>Map</span></a></nav>",
+      "css": ".ds-bnav { display: flex; height: 64px; max-width: 400px; background: #FFFFFF; border-top: 1px solid #D5D8D0; box-shadow: 0 -2px 12px rgba(22,25,29,0.06); font-family: 'Atkinson Hyperlegible Next', sans-serif; } .ds-bnav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #4F5560; font-size: 12px; font-weight: 500; text-decoration: none; transition: color 150ms ease-out; } .ds-bnav-item[aria-current=\"page\"] { color: #16191D; font-weight: 600; box-shadow: inset 0 3px 0 #16191D; } .ds-bnav-item:hover { color: #16191D; } .ds-bnav-item:focus-visible { outline: 2px solid #16191D; outline-offset: -4px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Follow the floor line",
+    "overview": "Every category is a coloured line taped to the store floor, and finding something means following its line. The page is the floor itself: light speckled vinyl in light mode, dark rubber in dark mode, with ink lettering on top. Nine zone colours stand for the store's areas. At rest they are pale tints; the one you choose goes full colour and tints the page around it. The answer to every search is a place, so the strongest moments are a big aisle number in its zone colour and a route drawn from the entrance to that aisle on a demo floor plan.\n\nThe system is dense and practical, built for a phone held one-handed under fluorescent light. Ink is the action colour: buttons, the search box border and focus rings are ink, never a brand blue. Surfaces are flat white cards with thin borders; a heavier ink border marks the thing you act on. Type is one family, Atkinson Hyperlegible Next, heavy for headings and tabular for numbers, with the system Traditional Chinese sans behind it.\n\nThe world is honest about what it is. The header carries the real PX Mart logo (kept at the owner's request) next to \"PX Mart Finder\" and a \"Demo\" / \"Unofficial demo\" chip, so the site never passes for PX Mart's own. The floor plan is always labelled a demo layout, and a product with no aisle data says so plainly in a neutral panel instead of guessing.",
+    "keyCharacteristics": [
+      "A speckled floor background and ink lettering in both themes.",
+      "Nine zone colours, shown as rounded floor-tape lines that grow from an ink entrance wall.",
+      "One chosen line at a time goes full colour; the rest stay pale.",
+      "Ink for every action; red only for saved products.",
+      "Flat white cards, 1.5px borders, ink borders on the thing you act on.",
+      "Big tabular aisle numbers on zone discs.",
+      "Motion limited to lines drawing in, the map route and camera, the photo hand-off and the zone colour fade."
+    ],
+    "rules": [
+      { "name": "The One Lit Line Rule", "body": "Only one zone line is at full colour at a time: the one under the pointer or focus, or the category last opened this visit. Every other line rests at the quiet tint.", "section": "colors" },
+      { "name": "The Red Means Saved Rule", "body": "Red appears only on saved products. Missing aisle data, empty states and notices are neutral muted panels, never red.", "section": "colors" },
+      { "name": "The Large Zone Text Rule", "body": "Zone-mixed text and ink numbers on a full zone disc are for large text only (the hero line, aisle numbers 24px and up). Pantry yellow gives about 3.6:1, so small text never sits on a zone colour. Small numbers on a zone use an ink disc with a 3px zone ring, or a white disc with a 2px zone border.", "section": "colors" },
+      { "name": "The Ink Is Action Rule", "body": "Buttons and the search box are ink. There is no blue brand slab anywhere; --primary and --brand both resolve to ink.", "section": "colors" },
+      { "name": "The Sentence Case Rule", "body": "Every heading, button and label is sentence case. No uppercase with wide tracking, and no small label above a heading.", "section": "typography" },
+      { "name": "The Tabular Rule", "body": "font-variant-numeric: tabular-nums is set on the body, so every count, aisle and shelf number aligns.", "section": "typography" },
+      { "name": "The Border Before Shadow Rule", "body": "A card is separated by its 1.5px border, not a shadow. Weight goes up with intent: 1.5px floor border at rest, 1.5px ink border for the selected or actionable panel, 2.5 to 3px ink for search boxes and aisle discs.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do set `--zone` on the element (or an ancestor) and use the tape, tape-quiet, wash, tint and zone-text mixes; never hard-code a zone hex into a component.",
+      "Do keep one line lit at a time and rest every other line at the 42% quiet tint.",
+      "Do use ink for every button, the search box border and focus rings.",
+      "Do put a product's place first: a big aisle disc and \"Aisle X · Shelf Y\", or a neutral \"No aisle info\" panel.",
+      "Do label the floor plan \"Demo layout, not the real floor plan\" wherever it appears, and keep the demo chip in the header.",
+      "Do keep text at WCAG AA in both themes, 12px minimum for words, sentence case everywhere.",
+      "Do keep motion to the four signature moves (lines taping down, the map route and camera, the photo hand-off at 380ms `cubic-bezier(0.23,1,0.32,1)`, the 320ms zone colour fade), plus 150ms press scales and list fades staggered at most 8 items, and turn movement off under `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "Don't put small text on a zone colour; use an ink disc with a zone ring.",
+      "Don't use red for anything but saved products.",
+      "Don't draw a chevron-marked line anywhere but the route to an aisle.",
+      "Don't guess an aisle or draw a product on the plan without real aisle data for that branch.",
+      "Don't bring back blue retailer slabs, an icon-tile category grid, or anything that makes the site look like an official PX Mart page.",
+      "Don't load fonts from another site; the font is self-hosted and the CSP allows `font-src 'self'` only.",
+      "Don't fade text with opacity; ink muted is the lightest text colour."
+    ]
+  }
+}

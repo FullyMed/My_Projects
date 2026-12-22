@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b62da" />
+    <meta name="theme-color" content="#F3F4F1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121518" media="(prefers-color-scheme: dark)" />
     <title>PX Mart</title>
     <meta name="description" content="Search products at PX Mart's Wufeng branch and see which aisle and shelf they're on. An unofficial demo in English and Traditional Chinese." />
 
@@ -23,8 +24,8 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon_io/favicon-16x16.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/favicon_io/apple-touch-icon.png">
     <link rel="manifest" href="/favicon_io/site.webmanifest">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- The one font file (Latin, every weight). Chinese uses the system's Traditional Chinese sans. -->
+    <link rel="preload" href="/fonts/atkinson-hyperlegible-next-latin.woff2" as="font" type="font/woff2" crossorigin>
 
     <style>
       #app-boot-loader {
@@ -34,7 +35,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #f7f9fb;
+        background: #F3F4F1;
         transition: opacity 0.25s ease;
       }
       #app-boot-loader.hide {
@@ -44,8 +45,8 @@
       #app-boot-loader .spinner {
         width: 40px;
         height: 40px;
-        border: 3px solid hsl(215 90% 45% / 0.15);
-        border-top-color: hsl(215 90% 45%);
+        border: 3px solid rgb(22 25 29 / 0.12);
+        border-top-color: #16191D;
         border-radius: 50%;
         animation: app-boot-spin 0.7s linear infinite;
       }
@@ -60,12 +61,12 @@
         font-family: system-ui, sans-serif;
         font-size: 0.875rem;
         line-height: 1.6;
-        color: #334155;
+        color: #4F5560;
       }
       .boot-error h1 {
         margin: 0 0 0.5rem;
         font-size: 1.25rem;
-        color: #0f172a;
+        color: #16191D;
       }
       .boot-error p { margin: 0 0 1.5rem; }
       .boot-error button {
@@ -73,18 +74,20 @@
         padding: 0 1.5rem;
         border: 0;
         border-radius: 999px;
-        background: #0b5cd0;
+        background: #16191D;
         color: #fff;
         font: inherit;
         font-weight: 600;
         cursor: pointer;
       }
-      .boot-error button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; outline-color: #0b5cd0; }
+      .boot-error button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; outline-color: #16191D; }
       @media (prefers-color-scheme: dark) {
-        #app-boot-loader { background: #0b1220; }
-        .boot-error { color: #cbd5e1; }
-        .boot-error h1 { color: #f8fafc; }
-        .boot-error button:focus-visible { outline-color: #93c5fd; }
+        #app-boot-loader { background: #121518; }
+        #app-boot-loader .spinner { border-color: rgb(238 240 234 / 0.15); border-top-color: #EEF0EA; }
+        .boot-error { color: #A9AFB8; }
+        .boot-error h1 { color: #EEF0EA; }
+        .boot-error button { background: #EEF0EA; color: #16191D; }
+        .boot-error button:focus-visible { outline-color: #EEF0EA; }
       }
     </style>
 

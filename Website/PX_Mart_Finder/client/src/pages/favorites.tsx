@@ -6,47 +6,47 @@ import { usePageMeta } from "@/lib/seo";
 import { motion } from "framer-motion";
 import { Heart, Search } from "lucide-react";
 import { Link } from "wouter";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 export default function Favorites() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { favorites } = useFavorites();
 
   usePageMeta(t("metaFavoritesTitle"), t("metaFavoritesDesc"));
 
-  const favoriteProducts = PRODUCTS.filter(p => favorites.includes(p.id));
+  const favoriteProducts = PRODUCTS.filter((p) => favorites.includes(p.id));
+  const count = favoriteProducts.length;
 
   return (
-    <div className="flex flex-col flex-1 bg-muted/30 min-h-screen p-6 lg:p-8">
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-        className="flex items-center gap-3 mb-8"
-      >
-        <div className="w-10 h-10 rounded-2xl bg-red-50 dark:bg-red-500/15 text-red-500 dark:text-red-400 flex items-center justify-center">
-          <Heart className="w-5 h-5 fill-current" aria-hidden="true" />
-        </div>
-        <h1 className="text-2xl font-bold text-foreground">{t("favorites")}</h1>
-      </motion.div>
-
-      {favoriteProducts.length === 0 ? (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-          className="flex flex-col items-center justify-center py-16 text-center"
-        >
-          <div className="w-24 h-24 rounded-full bg-red-50 dark:bg-red-500/10 flex items-center justify-center mb-6">
-            <Heart className="w-10 h-10 text-red-300 dark:text-red-400/60" aria-hidden="true" />
-          </div>
-          <h2 className="font-bold text-lg text-foreground mb-2">{t("noFavorites")}</h2>
-          <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
-            {t("favoritesHint")}
+    <div className="flex flex-col flex-1 min-h-screen px-4 min-[400px]:px-6 lg:px-8 pt-6 pb-10">
+      <header className="mb-6">
+        <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
+          <Heart className="w-6 h-6 text-red-600 dark:text-red-400 fill-current shrink-0" aria-hidden="true" />
+          {t("favorites")}
+        </h1>
+        {count > 0 && (
+          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+            {language === "en"
+              ? `${count} ${count === 1 ? "product" : "products"} saved on this device`
+              : `這台裝置收藏了 ${count} 件商品`}
           </p>
-          <Link href="/search" className={cn(buttonVariants(), "mt-6 rounded-full px-6 min-h-11")}>
-            <Search className="w-4 h-4" aria-hidden="true" />
+        )}
+      </header>
+
+      {count === 0 ? (
+        <motion.div
+          initial={{ opacity: 0, transform: "translateY(6px)" }}
+          animate={{ opacity: 1, transform: "translateY(0px)" }}
+          transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+          className="max-w-md rounded-2xl bg-card border-[1.5px] border-border p-6"
+        >
+          <span className="block h-3 w-24 rounded-r-full border-2 border-dashed border-border mb-5" aria-hidden="true" />
+          <h2 className="font-bold text-lg text-foreground mb-1.5">{t("noFavorites")}</h2>
+          <p className="text-sm text-muted-foreground leading-relaxed">{t("favoritesHint")}</p>
+          <Link
+            href="/search"
+            className="mt-5 inline-flex items-center gap-2 min-h-11 px-5 rounded-full bg-foreground text-background text-sm font-semibold transition-transform duration-150 ease-out active:scale-[0.97]"
+          >
+            <Search className="w-4 h-4" strokeWidth={2.6} aria-hidden="true" />
             {t("searchProducts")}
           </Link>
         </motion.div>
@@ -55,14 +55,9 @@ export default function Favorites() {
           {favoriteProducts.map((product, index) => (
             <motion.div
               key={product.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                delay: Math.min(index, 8) * 0.05,
-                type: "spring",
-                stiffness: 300,
-                damping: 28,
-              }}
+              initial={{ opacity: 0, transform: "translateY(8px)" }}
+              animate={{ opacity: 1, transform: "translateY(0px)" }}
+              transition={{ delay: Math.min(index, 8) * 0.045, duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
             >
               <ProductCard product={product} />
             </motion.div>
