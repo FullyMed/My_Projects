@@ -15,7 +15,7 @@ import theme
 
 st.set_page_config(
     page_title="Analytics · Board Game Discovery Engine",
-    page_icon="📊",
+    page_icon=theme.FAVICON,
     layout="wide",
 )
 theme.set_meta_description(
@@ -23,10 +23,7 @@ theme.set_meta_description(
     "top games, common mechanics and categories, and releases per year."
 )
 
-st.sidebar.title("Settings")
-selected_theme = theme.sidebar_theme()
-theme.apply_theme(selected_theme)
-colors = theme.chart_colors(selected_theme)
+colors = theme.chart_colors(theme.sidebar("Data charts"))
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 RAW_PATH = PROJECT_ROOT / "Dataset" / "Raw"
@@ -105,7 +102,7 @@ def top_values(raw_series: pd.Series, n: int = 20) -> pd.Series:
 # ~5px labels.) theme=None keeps Streamlit's OS-driven chart theme from overriding
 # these colours, which follow the app's own Light/Dark toggle.
 # ─────────────────────────────────────────────────────────────────
-CHART_FONT = '"Source Sans", "Source Sans Pro", sans-serif'
+CHART_FONT = "Rubik, sans-serif"
 
 
 def show_chart(chart, height, right_padding=5):
@@ -127,7 +124,9 @@ def show_chart(chart, height, right_padding=5):
 
 
 def hbar_chart(data, label_col, value_col, color, value_title, value_format=",.0f", title="", zero=True):
-    """Horizontal bars, longest at the top, each labelled with its value."""
+    """Horizontal bars, longest at the top, each labelled with its value.
+
+    zero=False draws dots instead: a bar has to start at 0, or its length exaggerates the gap."""
     domain = None
     if not zero:
         # Ratings bunch together (e.g. 8.0 to 8.6), so start the axis just below the lowest bar
@@ -135,7 +134,7 @@ def hbar_chart(data, label_col, value_col, color, value_title, value_format=",.0
         pad = max((hi - lo) * 0.15, 0.05)
         domain = [lo - pad, hi + pad]
     base = alt.Chart(data, title=title).encode(
-        y=alt.Y(f"{label_col}:N", sort="-x", title=None, axis=alt.Axis(labelLimit=170)),
+        y=alt.Y(f"{label_col}:N", sort="-x", title=None, axis=alt.Axis(labelLimit=170, grid=not zero)),
         x=alt.X(
             f"{value_col}:Q", title=value_title,
             scale=alt.Scale(zero=zero, domain=domain) if domain else alt.Scale(zero=zero),
@@ -148,18 +147,13 @@ def hbar_chart(data, label_col, value_col, color, value_title, value_format=",.0
             alt.Tooltip(f"{value_col}:Q", title=value_title, format=value_format),
         ],
     )
-    bars = base.mark_bar(color=color, cornerRadiusEnd=3)
-    if domain:
-        # Vega-Lite draws bars from 0 even on a non-zero axis (they came out 0px wide),
-        # so start them at the axis minimum. No clip=True: with several charts on one
-        # page the SVG clip-path ids can collide and hide another chart's bars.
-        bars = bars.encode(x2=alt.datum(domain[0]))
-    values = base.mark_text(align="left", dx=4, color=colors["text"], fontSize=11, font=CHART_FONT).encode(
+    marks = base.mark_bar(color=color, cornerRadiusEnd=3) if zero else base.mark_circle(color=color, size=130, opacity=1)
+    values = base.mark_text(align="left", dx=4 if zero else 11, color=colors["text"], fontSize=11, font=CHART_FONT).encode(
         text=alt.Text(f"{value_col}:Q", format=value_format)
     )
     # Room for the value beside the longest bar; it was cut off ("109,00") at the chart's edge
     longest = max(len(format(v, value_format.lstrip("~"))) for v in data[value_col])
-    show_chart(bars + values, height=max(220, 24 * len(data)), right_padding=8 + 7 * longest)
+    show_chart(marks + values, height=max(220, 24 * len(data)), right_padding=8 + 7 * longest)
 
 
 def histogram_chart(values, bins, color, value_title, title="", mean_label=None):
@@ -194,57 +188,45 @@ def histogram_chart(values, bins, color, value_title, title="", mean_label=None)
 df = load_games()
 sent_df = load_sentiment()
 
-# ─────────────────────────────────────────────────────────────────
-# Sidebar filters
-# ─────────────────────────────────────────────────────────────────
-st.sidebar.markdown("---")
-st.sidebar.markdown("**Chart filters**")
 
-min_votes = st.sidebar.slider("Minimum ratings", 100, 5000, 500, step=100, help="Hides games with fewer user ratings from the rating and complexity charts.")
+def figures(items, css_class=""):
+    """A few numbers with their names, as a definition list."""
+    rows = "".join(f'<div><dt>{name}</dt><dd class="num">{value}</dd></div>' for name, value in items)
+    theme.block(f'<dl class="figures {css_class}">{rows}</dl>')
+
+
+# ─────────────────────────────────────────────────────────────────
+# Header and filters
+# ─────────────────────────────────────────────────────────────────
+theme.page_title("The data behind it", f"The {len(df):,} BoardGameGeek games the recommender searches, in charts.")
 
 year_min_raw = int(df["yearpublished"].dropna().clip(1900, 2030).min())
 year_max_raw = min(int(df["yearpublished"].dropna().clip(1900, 2030).max()), 2025)
-year_range = st.sidebar.slider(
-    "Years shown",
-    year_min_raw, year_max_raw,
-    (1970, year_max_raw),
-)
-
-top_n_bars = st.sidebar.slider("Bars per chart", 10, 25, 15, step=5)
+with st.container(key="panel_filters"):
+    f1, f2, f3 = st.columns(3, gap="large")
+    with f1:
+        min_votes = st.slider(
+            "Minimum ratings", 100, 5000, 500, step=100,
+            help="Hides games with fewer user ratings from the rating and complexity charts.",
+        )
+    with f2:
+        year_range = st.slider("Years shown", year_min_raw, year_max_raw, (1970, year_max_raw))
+    with f3:
+        top_n_bars = st.slider("Rows per chart", 10, 25, 15, step=5)
 
 df_rated = df[df["usersrated"].fillna(0) >= min_votes].copy()
 
-# ─────────────────────────────────────────────────────────────────
-# Header
-# ─────────────────────────────────────────────────────────────────
-st.markdown('<div class="main-title" role="heading" aria-level="1">The data behind it</div>', unsafe_allow_html=True)
-st.markdown(
-    f'<div class="subtitle">The {len(df):,} BoardGameGeek games the recommender searches, in charts.</div>',
-    unsafe_allow_html=True,
-)
-st.markdown("---")
-
-# ─────────────────────────────────────────────────────────────────
-# Overview metric cards
-# ─────────────────────────────────────────────────────────────────
-m1, m2, m3, m4 = st.columns(4)
-with m1:
-    st.metric("Games", f"{len(df):,}")
-with m2:
-    avg_r = df_rated["bayesaverage"].mean()
-    st.metric("Average BGG rating", f"{avg_r:.2f}" if not np.isnan(avg_r) else "—")
-with m3:
-    avg_w = df_rated["averageweight"].mean()
-    st.metric("Average complexity (1 to 5)", f"{avg_w:.2f}" if not np.isnan(avg_w) else "—")
-with m4:
-    st.metric(f"Games with {min_votes:,}+ ratings", f"{len(df_rated):,}")
-
-st.markdown("---")
+avg_r, avg_w = df_rated["bayesaverage"].mean(), df_rated["averageweight"].mean()
+figures([
+    (f"Games with {min_votes:,}+ ratings", f"{len(df_rated):,}"),
+    ("Their average BGG rating", f"{avg_r:.2f}" if not np.isnan(avg_r) else "—"),
+    ("Their average complexity (1 to 5)", f"{avg_w:.2f}" if not np.isnan(avg_w) else "—"),
+])
 
 # ─────────────────────────────────────────────────────────────────
 # Row 1 — Rating distribution + Complexity distribution
 # ─────────────────────────────────────────────────────────────────
-st.markdown('<div class="section-title" role="heading" aria-level="2">Ratings and complexity</div>', unsafe_allow_html=True)
+theme.section_title("Ratings and complexity")
 d1, d2 = st.columns(2)
 
 with d1:
@@ -255,15 +237,10 @@ with d2:
     histogram_chart(df_rated["averageweight"], 30, colors["secondary"], "Complexity (1 = light, 5 = heavy)",
                     title="Complexity")
 
-st.markdown("---")
-
 # ─────────────────────────────────────────────────────────────────
 # Row 2 — Top-rated games
 # ─────────────────────────────────────────────────────────────────
-st.markdown(
-    f'<div class="section-title" role="heading" aria-level="2">Top {top_n_bars} highest-rated games (at least {min_votes:,} ratings)</div>',
-    unsafe_allow_html=True,
-)
+theme.section_title(f"Top {top_n_bars} highest-rated games (at least {min_votes:,} ratings)")
 top_rated = df_rated.nlargest(top_n_bars, "bayesaverage")[["game_name", "bayesaverage"]].copy()
 if top_rated.empty:
     st.info("No games have that many ratings. Lower the **Minimum ratings** slider.")
@@ -271,27 +248,17 @@ else:
     hbar_chart(top_rated, "game_name", "bayesaverage", colors["primary"], "BGG rating (Bayes average)",
                value_format=".2f", zero=False)
 
-st.markdown("---")
-
 # ─────────────────────────────────────────────────────────────────
 # Row 3 — Most-rated games (by number of user ratings)
 # ─────────────────────────────────────────────────────────────────
-st.markdown(
-    f'<div class="section-title" role="heading" aria-level="2">Top {top_n_bars} most-rated games</div>',
-    unsafe_allow_html=True,
-)
+theme.section_title(f"Top {top_n_bars} most-rated games")
 top_reviewed = df.nlargest(top_n_bars, "usersrated")[["game_name", "usersrated"]].copy()
 hbar_chart(top_reviewed, "game_name", "usersrated", colors["accent"], "User ratings")
-
-st.markdown("---")
 
 # ─────────────────────────────────────────────────────────────────
 # Row 4 — Mechanics + Categories (side by side)
 # ─────────────────────────────────────────────────────────────────
-st.markdown(
-    f'<div class="section-title" role="heading" aria-level="2">Top {top_n_bars} mechanics and categories</div>',
-    unsafe_allow_html=True,
-)
+theme.section_title(f"Top {top_n_bars} mechanics and categories")
 mc1, mc2 = st.columns(2)
 
 with mc1:
@@ -306,15 +273,10 @@ with mc2:
         hbar_chart(top_cats.rename_axis("category").reset_index(name="games"), "category", "games",
                    colors["secondary"], "Games", title="Categories")
 
-st.markdown("---")
-
 # ─────────────────────────────────────────────────────────────────
 # Row 5 — Publication year trend
 # ─────────────────────────────────────────────────────────────────
-st.markdown(
-    f'<div class="section-title" role="heading" aria-level="2">Games released per year, {year_range[0]} to {year_range[1]}</div>',
-    unsafe_allow_html=True,
-)
+theme.section_title(f"Games released per year, {year_range[0]} to {year_range[1]}")
 year_df = (
     df[df["yearpublished"].between(year_range[0], year_range[1])]
     .groupby("yearpublished")
@@ -334,19 +296,16 @@ show_chart(
     height=280,
 )
 
-st.markdown("---")
-
 # ─────────────────────────────────────────────────────────────────
 # Row 6 — Sentiment (optional, only if data exists)
 # ─────────────────────────────────────────────────────────────────
 if not sent_df.empty and "avg_sentiment_score" in sent_df.columns:
-    st.markdown('<div class="section-title" role="heading" aria-level="2">How positive the reviews sound</div>', unsafe_allow_html=True)
-    st.caption(
+    theme.section_title(
+        "How positive the reviews sound",
         "A DistilBERT model read up to 10 random review comments per game and estimated how likely "
         "each one is to be positive. Each game's score is the average. Games with fewer than 3 comments "
-        "aren't shown, and the recommender gives them the overall average."
+        "aren't shown, and the recommender gives them the overall average.",
     )
-
     sent_scores = sent_df["avg_sentiment_score"].dropna()
     s1, s2 = st.columns([3, 1])
 
@@ -355,12 +314,11 @@ if not sent_df.empty and "avg_sentiment_score" in sent_df.columns:
                         mean_label=f"Mean {sent_scores.mean():.3f}")
 
     with s2:
-        st.metric("Games scored", f"{len(sent_scores):,}")
-        st.metric("Mean", f"{sent_scores.mean():.3f}")
-        st.metric("Median", f"{sent_scores.median():.3f}")
-        pct_pos = (sent_scores >= 0.5).mean() * 100
-        st.metric("Games leaning positive", f"{pct_pos:.1f}%")
+        figures([
+            ("Games scored", f"{len(sent_scores):,}"),
+            ("Mean", f"{sent_scores.mean():.3f}"),
+            ("Median", f"{sent_scores.median():.3f}"),
+            ("Games leaning positive", f"{(sent_scores >= 0.5).mean() * 100:.1f}%"),
+        ], "stacked")
 
-    st.markdown("---")
-
-st.caption("BoardGames Analyzer · board game recommendations with reasons · built with Streamlit")
+theme.footer()

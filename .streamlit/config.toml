@@ -10,18 +10,47 @@
 [server]
 enableXsrfProtection = true
 enableCORS = true
+# App/static: the typeface and the tab icon
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
 
 [client]
 showErrorDetails = false
+# theme.sidebar() draws the page links; Streamlit's own list can only show file names
+showSidebarNavigation = false
 
-# Accent colour for Streamlit's own widgets (radio dots, slider, focus rings, checkboxes).
-# Without it they use Streamlit's default red, which clashes with the indigo theme in App/theme.py.
-# Set per base theme so Streamlit still follows the visitor's OS light/dark setting.
+# Look. theme.py draws the app's own parts; these reach what it can't, such as the results table
+# (a canvas) and pop-up lists. Set per base theme so Streamlit still follows the visitor's OS
+# light/dark setting, and never set a top-level "base". Keep the colours in step with App/theme.py.
+[theme]
+font = "Rubik, sans-serif"
+baseRadius = "8px"
+
+# Served from App/static, so the visitor's browser asks no font service for anything
+[[theme.fontFaces]]
+family = "Rubik"
+url = "app/static/rubik-latin.woff2"
+weight = "300 900"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+
+[[theme.fontFaces]]
+family = "Rubik"
+url = "app/static/rubik-latin-ext.woff2"
+weight = "300 900"
+unicodeRange = "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF"
+
 [theme.light]
-primaryColor = "#4f46e5"
+primaryColor = "#8a1c45"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#e2e5ea"
+textColor = "#1f1720"
+borderColor = "#cfd3da"
 
 [theme.dark]
-primaryColor = "#818cf8"
+primaryColor = "#f5b82e"
+backgroundColor = "#241c23"
+secondaryBackgroundColor = "#332831"
+textColor = "#f6f0f4"
+borderColor = "#43373f"

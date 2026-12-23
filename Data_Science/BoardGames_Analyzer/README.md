@@ -9,12 +9,12 @@ You can start from games you already like, from traits you want (co-op, tile pla
 ## What's in the app
 
 - Three ways to search: Title-Based, Trait-Based and Combined.
-- A reason on every result, plus the component scores. The page also shows which catalog game each typed title matched, so a typo can't quietly pick the wrong seed.
+- A reason on every result, plus the component scores. The page also shows how far apart the scores are, and which catalog game each typed title matched, so a typo can't quietly pick the wrong seed.
 - A review-sentiment signal: DistilBERT SST-2 scored up to 10 random review comments per game.
-- An Analytics page with interactive Altair charts of the data (ratings, complexity, top games, common mechanics and categories, releases per year). They stay readable on a phone and show details on hover.
-- Light and dark themes, a layout that works on phones, tablets and desktops, and loading spinners for the slow steps.
-- Keyboard friendly: a skip link on every page and a visible focus ring on every control. Every page passes a WCAG AA contrast check in both themes, whether your computer is in light or dark mode.
-- A themed 404 page, a distinct title and meta description on every page, and Terms of use and Privacy policy pages linked from the home page.
+- A Data charts page with interactive Altair charts of the data (ratings, complexity, top games, common mechanics and categories, releases per year). They stay readable on a phone and show details on hover.
+- Light and dark themes (it starts in your computer's own mode), a layout that works on phones, tablets and desktops, and loading spinners for the slow steps.
+- Keyboard friendly: a skip link on every page and a visible outline on every control. Every page passes a WCAG AA contrast check in both themes, whether your computer is in light or dark mode.
+- A themed 404 page, a distinct title and meta description on every page, and Terms of use and Privacy policy pages linked from the sidebar.
 
 ---
 
@@ -47,7 +47,8 @@ BoardGames_Analyzer/
 ├── App/                            ← Multi-page Streamlit app (main)
 │   ├── app.py                      ← Home / landing page
 │   ├── recommender.py              ← BoardGameDiscoveryEngine class
-│   ├── theme.py                    ← Shared CSS, responsive design, chart colors
+│   ├── theme.py                    ← The look: colors, CSS, sidebar, score track, chart colors
+│   ├── static/                     ← Rubik font files with their license, tab icon
 │   └── pages/
 │       ├── 1_Recommendation.py     ← Recommendation page
 │       ├── 2_Analytics.py         ← Data charts
@@ -132,7 +133,7 @@ Then open `http://localhost:8501` in your browser.
 python -m unittest discover tests
 ```
 
-There are 29 tests. They load the real data files and take about 15 seconds. They cover the search box handling, every page of the app, and a few project rules: both engine copies are the same, both config files match, and every app package is pinned.
+There are 34 tests. They load the real data files and take about 30 seconds. They cover the search box handling, every page of the app, the example on Home (it has to match what the engine returns), and a few project rules: both engine copies are the same, both config files match, the font files are there, and every app package is pinned.
 
 GitHub Actions runs the same tests on Linux after every push that touches this project (`.github/workflows/boardgames-analyzer.yml` in the repository root). It installs only `App/requirements.txt`, the way Streamlit Cloud does, so a package that breaks the app fails there too.
 
@@ -142,7 +143,7 @@ GitHub Actions runs the same tests on Linux after every push that touches this p
 
 The live app is at https://boardgamediscovery.streamlit.app/. It runs on Streamlit Community Cloud from `App/app.py` in this repository.
 
-Cloud starts the app from the root of the repository, so it only reads a `.streamlit/config.toml` placed there. That's why the repository root has a copy of this project's `.streamlit/config.toml` (the indigo accent and the security settings). The copy in this folder is for local runs. The two files need to stay the same, so change both together.
+Cloud starts the app from the root of the repository, so it only reads a `.streamlit/config.toml` placed there. That's why the repository root has a copy of this project's `.streamlit/config.toml` (the colors, the font and the security settings). The copy in this folder is for local runs. The two files need to stay the same, so change both together.
 
 Streamlit Cloud installs the packages in `App/requirements.txt`. Every package is pinned to an exact version, including the ones that other packages pull in, so a rebuild installs the same set every time. That matters: until December 23, 2026 only the main seven were pinned. Cloud rebuilt the app with a newer pyarrow that needs numpy 2, and every search on the live app failed. The pinned numpy (1.26.4) doesn't support Python 3.13, so the app needs Python 3.11 or 3.12 on Cloud. The three precomputed similarity matrices (`desc_topk_csr.joblib`, `content_topk_csr.joblib`, `emb_topk_csr.joblib`) are in the repository, and the app loads them at startup, so there's no build step.
 
@@ -218,15 +219,17 @@ The same-series cap allows at most 2 results from any BGG series a seed game bel
 ## App pages
 
 ### Home
-An overview, a few stats, and links to the other pages.
+A board with a real search on it: two games you might like, and the three best matches standing on a score track. Below it are the parts of a score and the size of the dataset.
 
-### Recommendation
-Type one or more games (comma-separated), traits, or both. Accents and punctuation don't matter ("orleans", "brass birmingham"), and BGG's alternate names work too. Then pick a mode: Title-Based, Trait-Based or Combined. You can also set a difficulty. The page shows which game each typed title matched and warns you about titles or traits it couldn't find, with the closest match. If a trait is in the wrong box, the page tells you which box to try. Boxes the chosen mode doesn't use are grayed out and keep their text.
+### Find games
+Pick how to search (Combined, Title-Based or Trait-Based) and a difficulty, then type one or more games (comma-separated), traits, or both. Accents and punctuation don't matter ("orleans", "brass birmingham"), and BGG's alternate names work too. Boxes the chosen mode doesn't use are grayed out and keep their text. Press Enter or "Get recommendations" to search.
 
-Press Enter or "Get recommendations" to search. You get cards for the top 5, with the year, players, playing time, weight, the reason and a BoardGameGeek link, and then a ranked table. The results stay on the page when you change the number of results or visit another page. A search with no results shows a "No matches" card with ideas for widening it.
+The page shows which game each typed title matched and warns you about titles or traits it couldn't find, with the closest match. If a trait is in the wrong box, the page tells you which box to try.
 
-### Analytics
-Charts of the dataset, with sidebar controls for the minimum number of ratings, the years shown and the bars per chart:
+The score track shows every result as a piece on the square of its match score, so you can see if the first pick is far ahead or the top five are nearly tied. Below it are the top 5 with the year, players, playing time, weight, the traits they share with your search and a BoardGameGeek link, and then a ranked table. Your search and settings are still there after you visit another page. A search with no results shows a "No matches" message with ideas for widening it.
+
+### Data charts
+Charts of the dataset, with controls for the minimum number of ratings, the years shown and the rows per chart:
 
 - Rating and complexity distributions
 - Top N highest-rated and most-rated games
@@ -235,10 +238,10 @@ Charts of the dataset, with sidebar controls for the minimum number of ratings, 
 - How positive the reviews sound, per game
 
 ### Not found
-A themed 404 page with links back to Home, Recommendation and Analytics. Streamlit's router still shows its own "Page not found" banner for unknown URLs before it falls back to Home, and the app can't change that. This page covers "not found" states inside the app.
+A themed 404 page with links back to the other pages. Streamlit's router still shows its own "Page not found" banner for unknown URLs before it falls back to Home, and the app can't change that. This page covers "not found" states inside the app.
 
 ### Terms of use and privacy policy
-Plain-language pages about what the app does with your input: no accounts, and what you type is kept only for your current session. They also say the project has no connection to BGG. The home page footer links to both, and they link to each other.
+Plain-language pages about what the app does with your input: no accounts, and what you type is kept only for your current session. They also say the project has no connection to BGG. The sidebar links to both.
 
 ---
 
@@ -302,10 +305,10 @@ The paper describes the three modes and how each one scores games, then tests th
 - The paper and the code matched up again on 2026-10-01: real per-mode formulas, baselines, an ablation, a long-tail analysis, and the system's own explanations.
 - The paper's Figure 1 is now drawn in TikZ (`Reports/images/architecture.tex`), and the paper cites both Kaggle datasets and has a data and code availability section.
 - The evaluation was redone on 2026-11-27: 2,000 random users, liked games (rated 7+) as hits, confidence intervals, and coverage, novelty and diversity.
-- The results table follows your computer's light or dark mode, not the app's theme switch. Streamlit draws it on a canvas, so the app's styles can't reach it.
+- The results table keeps your computer's light or dark mode when you use the app's theme switch. Streamlit draws it on a canvas, so the app's styles can't reach it.
 - Suggested next steps, not yet approved: embed descriptions only, and add a user study or a collaborative filtering baseline. See `CLAUDE.md` Section 12.
 - The root single-page app (`app.py` / `recommender.py`) is a reference copy. It doesn't have the 404 page, meta tags or loading spinners that `App/` has.
-- Image compression was considered and skipped: the app has no static images, since every chart is drawn live. See `CLAUDE.md`.
+- Image compression was considered and skipped: the app's only image is its small tab icon, since every chart is drawn live. See `CLAUDE.md`.
 
 ---
 
@@ -315,4 +318,4 @@ An undergraduate recommender-systems project that covers the whole pipeline: raw
 
 ---
 
-*Built with Python and Streamlit · Data from BoardGameGeek*
+*Built with Python and Streamlit · Data from BoardGameGeek · Set in [Rubik](https://github.com/googlefonts/rubik) (SIL Open Font License)*

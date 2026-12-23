@@ -14,7 +14,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "App"))
 from recommender import BoardGameDiscoveryEngine  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-PAGE = str(PROJECT_ROOT / "App" / "pages" / "1_Recommendation.py")
+HOME = str(PROJECT_ROOT / "App" / "app.py")
 
 
 class EngineInputTests(unittest.TestCase):
@@ -131,7 +131,9 @@ class EngineInputTests(unittest.TestCase):
 
 class RecommendationPageTests(unittest.TestCase):
     def setUp(self):
-        self.page = AppTest.from_file(PAGE, default_timeout=120).run()
+        # Opened from Home, like a visitor does: the page's links only work inside the whole app
+        home = AppTest.from_file(HOME, default_timeout=120).run()
+        self.page = home.switch_page("pages/1_Recommendation.py").run()
 
     def field(self, label):
         return next(w for w in self.page.text_input if w.label == label)
@@ -142,7 +144,7 @@ class RecommendationPageTests(unittest.TestCase):
         The boxes are in a form, so what's typed only reaches the page when it's submitted.
         """
         if mode:
-            next(s for s in self.page.selectbox if s.label == "Search by").set_value(mode).run()
+            next(r for r in self.page.radio if r.label == "Search by").set_value(mode).run()
         for box, text in typed.items():
             next(w for w in self.page.text_input if w.label.startswith(box)).set_value(text)
         next(b for b in self.page.button if b.label == "Get recommendations").click().run()
@@ -155,9 +157,9 @@ class RecommendationPageTests(unittest.TestCase):
 
     def cards(self):
         text = " ".join(m.value for m in self.page.markdown)
-        return re.findall(r'class="card-title"[^>]*>([^<]*)<', text)
+        return re.findall(r'<article class="pick">.*?class="card-title"[^>]*>([^<]*)<', text)
 
-    def test_results_stay_after_a_sidebar_change(self):
+    def test_results_stay_after_a_changed_setting(self):
         self.search(Games="Catan")
         before = self.cards()
         self.assertEqual(len(before), 5)
@@ -166,7 +168,7 @@ class RecommendationPageTests(unittest.TestCase):
         next(s for s in self.page.slider if s.label == "Number of results").set_value(7).run()
         self.assertEqual(self.cards(), before)
         self.assertEqual(len(self.page.dataframe[0].value), 7)
-        # The filters apply to the search on screen without pressing the button again
+        # The difficulty applies to the search on screen without pressing the button again
         next(s for s in self.page.selectbox if s.label == "Difficulty").set_value("high").run()
         self.assertEqual(len(self.cards()), 5)
         self.assertNotEqual(self.cards(), before)
@@ -176,10 +178,10 @@ class RecommendationPageTests(unittest.TestCase):
             return [w.label for w in self.page.text_input if w.disabled]
         self.assertEqual(disabled(), [])
         self.search(Games="Catan")
-        next(s for s in self.page.selectbox if s.label == "Search by").set_value("Trait-Based").run()
+        next(r for r in self.page.radio if r.label == "Search by").set_value("Trait-Based").run()
         self.assertEqual(disabled(), ["Games you like"])
         self.assertEqual(self.field("Games you like").value, "Catan")
-        next(s for s in self.page.selectbox if s.label == "Search by").set_value("Title-Based").run()
+        next(r for r in self.page.radio if r.label == "Search by").set_value("Title-Based").run()
         self.assertEqual(
             disabled(), ["Categories", "Mechanics", "Families (optional)", "Publishers (optional)"]
         )
@@ -190,7 +192,7 @@ class RecommendationPageTests(unittest.TestCase):
 
     def test_summary_names_every_trait_that_was_searched(self):
         text = self.search("Trait-Based", Publishers="asmodee", Families="Components: Miniatures")
-        summary = text[text.index("What we searched for"):text.index("Top picks")]
+        summary = re.search(r'<dl class="summary">(.*?)</dl>', text)[1]
         self.assertIn("Asmodee", summary)
         self.assertIn("Components: Miniatures", summary)
 
@@ -205,6 +207,12 @@ class RecommendationPageTests(unittest.TestCase):
         for text in ["Catan", "Catan, Azul", "Splendor", "Root"]:
             self.search(Games=text)
             self.assertEqual(self.field("Games you like").value, text)
+
+    def test_the_score_track_has_a_piece_for_every_result(self):
+        text = self.search(Games="Catan")
+        track = text[text.index('<div class="track"'):text.index('<div class="picks">')]
+        self.assertEqual(len(re.findall(r'class="track-piece"', track)), 10)
+        self.assertEqual(sorted(re.findall(r'class="piece piece-(\d)"', track)), list("12345"))
 
     def test_example_then_search(self):
         next(b for b in self.page.button if b.label == "Try an example").click().run()

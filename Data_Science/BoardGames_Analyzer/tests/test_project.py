@@ -2,6 +2,7 @@
 
 Run from the project folder: .venv\\Scripts\\python.exe -m unittest discover tests
 """
+import html
 import re
 import sys
 import tomllib
@@ -13,6 +14,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "App"))
 
 from streamlit.testing.v1 import AppTest  # noqa: E402
+
+import theme  # noqa: E402
+from recommender import BoardGameDiscoveryEngine  # noqa: E402
 
 
 def pins(path):
@@ -50,6 +54,25 @@ class ConfigTests(unittest.TestCase):
         own = tomllib.loads((PROJECT_ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
         self.assertEqual(tomllib.loads(root_copy.read_text(encoding="utf-8")), own)
 
+    def test_the_font_and_icon_files_exist(self):
+        config = tomllib.loads((PROJECT_ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
+        self.assertTrue(config["server"]["enableStaticServing"])  # without it the font files are 404s
+        for face in config["theme"]["fontFaces"]:
+            self.assertTrue((PROJECT_ROOT / "App" / face["url"].replace("app/static/", "static/")).is_file(), face["url"])
+        self.assertTrue(Path(theme.FAVICON).is_file())
+
+
+class ScoreTrackTests(unittest.TestCase):
+    def test_every_score_has_a_square(self):
+        for scores in [[0.7, 0.3], [0.5], [1.0, 0.0], [0.29, 0.30], [0.577, 0.575, 0.574], [0.9, 0.1, 0.05], [0.0], [1.0]]:
+            with self.subTest(scores=scores):
+                size, first, count = theme.track_squares(scores)
+                squares = [int(round(s / size, 6)) for s in scores]
+                self.assertGreaterEqual(min(squares), first)
+                self.assertLess(max(squares), first + count)
+                self.assertGreaterEqual(first, 0)
+                self.assertTrue(theme.MIN_SQUARES <= count <= theme.MAX_SQUARES, count)
+
 
 class PageTests(unittest.TestCase):
     def open_app(self):
@@ -63,6 +86,30 @@ class PageTests(unittest.TestCase):
                     next(r for r in app.radio if r.label == "Theme").set_value(theme).run()
                     self.assertEqual(len(app.exception), 0, app.exception)
                     self.assertEqual(len(app.error), 0)
+
+    def test_home_shows_a_real_search(self):
+        """The example on Home is fixed text, so the page opens without loading the engine."""
+        home = self.open_app()
+        shown = " ".join(m.value for m in home.markdown)
+        engine = BoardGameDiscoveryEngine(base_path=str(PROJECT_ROOT))
+        results = engine.discover(query_titles=["Splendor", "Azul"], top_n=3)
+        found = re.findall(r'<b>([^<]*)</b><span class="num">([^<]*)</span><span class="why">Shares ([^<]*)</span>', shown)
+        self.assertEqual(len(found), 3)
+        for (name, score, shares), (_, row) in zip(found, results.iterrows()):
+            self.assertEqual(html.unescape(name), row["name"])
+            self.assertEqual(score, f"{row['final_score']:.3f}")
+            shared = engine.to_list_safe(row["matched_categories"]) + engine.to_list_safe(row["matched_mechanics"])
+            for trait in re.split(r", | and ", html.unescape(shares)):
+                self.assertIn(trait, shared)
+
+    def test_choices_are_kept_after_visiting_another_page(self):
+        app = self.open_app().switch_page("pages/1_Recommendation.py").run()
+        next(r for r in app.radio if r.label == "Search by").set_value("Trait-Based").run()
+        next(s for s in app.selectbox if s.label == "Difficulty").set_value("medium").run()
+        app.switch_page("pages/4_Terms_of_Use.py").run()
+        app.switch_page("pages/1_Recommendation.py").run()
+        self.assertEqual(next(r for r in app.radio if r.label == "Search by").value, "Trait-Based")
+        self.assertEqual(next(s for s in app.selectbox if s.label == "Difficulty").value, "medium")
 
     def test_a_search_is_still_there_after_visiting_another_page(self):
         app = self.open_app().switch_page("pages/1_Recommendation.py").run()

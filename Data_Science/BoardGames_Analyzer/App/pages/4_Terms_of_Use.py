@@ -8,7 +8,7 @@ import theme
 
 st.set_page_config(
     page_title="Terms of use · Board Game Discovery Engine",
-    page_icon="📜",
+    page_icon=theme.FAVICON,
     layout="wide",
 )
 theme.set_meta_description(
@@ -16,19 +16,10 @@ theme.set_meta_description(
     "that recommends board games."
 )
 
-st.sidebar.title("Settings")
-selected_theme = theme.sidebar_theme()
-theme.apply_theme(selected_theme)
-st.sidebar.markdown("---")
-st.sidebar.caption("Board Game Discovery Engine, a student research project.")
+theme.sidebar("Terms of use")
 
-st.markdown('<div class="main-title" role="heading" aria-level="1">Terms of use</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="subtitle">The ground rules for using BoardGames Analyzer.</div>',
-    unsafe_allow_html=True,
-)
+theme.page_title("Terms of use", "The ground rules for using BoardGames Analyzer.")
 st.caption("Last updated: October 15, 2026")
-st.markdown("---")
 
 sections = [
     (
@@ -78,16 +69,14 @@ sections = [
     ),
 ]
 
-for title, body in sections:
-    st.markdown(f'<div class="section-title" role="heading" aria-level="2">{title}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="info-box">{body}</div>', unsafe_allow_html=True)
+text = "".join(
+    f'<div class="section-title" role="heading" aria-level="2">{title}</div><div class="lead">{body}</div>'
+    for title, body in sections
+)
+theme.block(f'<div class="legal">{text}</div>')
 
-st.markdown("---")
-c1, c2 = st.columns(2)
-with c1:
+with st.container(horizontal=True):
     st.page_link("app.py", label="Home", icon=":material/home:")
-with c2:
     st.page_link("pages/5_Privacy_Policy.py", label="Privacy policy", icon=":material/lock:")
 
-st.markdown("---")
-st.caption("BoardGames Analyzer · board game recommendations with reasons · built with Streamlit")
+theme.footer()

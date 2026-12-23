@@ -8,7 +8,7 @@ import theme
 
 st.set_page_config(
     page_title="Privacy policy · Board Game Discovery Engine",
-    page_icon="🔒",
+    page_icon=theme.FAVICON,
     layout="wide",
 )
 theme.set_meta_description(
@@ -16,19 +16,10 @@ theme.set_meta_description(
     "no accounts, and nothing you type gets saved."
 )
 
-st.sidebar.title("Settings")
-selected_theme = theme.sidebar_theme()
-theme.apply_theme(selected_theme)
-st.sidebar.markdown("---")
-st.sidebar.caption("Board Game Discovery Engine, a student research project.")
+theme.sidebar("Privacy policy")
 
-st.markdown('<div class="main-title" role="heading" aria-level="1">Privacy policy</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="subtitle">What BoardGames Analyzer does and doesn\'t collect when you use it.</div>',
-    unsafe_allow_html=True,
-)
+theme.page_title("Privacy policy", "What BoardGames Analyzer does and doesn't collect when you use it.")
 st.caption("Last updated: December 23, 2026")
-st.markdown("---")
 
 sections = [
     (
@@ -39,7 +30,7 @@ sections = [
     (
         "2. What the app doesn't collect",
         "The app never asks for your name, email address, payment details, or anything else that "
-        "identifies you. The game titles, traits and filters you type on the Recommendation page stay "
+        "identifies you. The game titles, traits and filters you type on the Find games page stay "
         "in your current browser session (Streamlit's session state), so your search is still there "
         "when you switch pages. They're gone once that session ends. The app's own code doesn't save them to a database, keep them in permanent logs, or "
         "share them with anyone.",
@@ -80,16 +71,14 @@ sections = [
     ),
 ]
 
-for title, body in sections:
-    st.markdown(f'<div class="section-title" role="heading" aria-level="2">{title}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="info-box">{body}</div>', unsafe_allow_html=True)
+text = "".join(
+    f'<div class="section-title" role="heading" aria-level="2">{title}</div><div class="lead">{body}</div>'
+    for title, body in sections
+)
+theme.block(f'<div class="legal">{text}</div>')
 
-st.markdown("---")
-c1, c2 = st.columns(2)
-with c1:
+with st.container(horizontal=True):
     st.page_link("app.py", label="Home", icon=":material/home:")
-with c2:
     st.page_link("pages/4_Terms_of_Use.py", label="Terms of use", icon=":material/description:")
 
-st.markdown("---")
-st.caption("BoardGames Analyzer · board game recommendations with reasons · built with Streamlit")
+theme.footer()

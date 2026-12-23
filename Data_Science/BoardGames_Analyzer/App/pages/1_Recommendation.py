@@ -15,7 +15,7 @@ MAX_RESULTS = 20
 
 st.set_page_config(
     page_title="Recommendations · Board Game Discovery Engine",
-    page_icon="🎲",
+    page_icon=theme.FAVICON,
     layout="wide",
 )
 theme.set_meta_description(
@@ -23,17 +23,9 @@ theme.set_meta_description(
     "with the reason behind each one."
 )
 
-# Sidebar
-st.sidebar.title("Settings")
-selected_theme = theme.sidebar_theme()
-theme.apply_theme(selected_theme)
+theme.sidebar("Find games")
 
-mode = st.sidebar.selectbox(
-    "Search by",
-    ["Combined", "Title-Based", "Trait-Based"],
-)
-
-top_n = st.sidebar.slider("Number of results", min_value=5, max_value=MAX_RESULTS, value=10, step=1)
+MODES = ["Combined", "Title-Based", "Trait-Based"]
 
 # The values are what the engine expects; format_func only changes what the user reads
 DIFFICULTY_LABELS = {
@@ -42,16 +34,6 @@ DIFFICULTY_LABELS = {
     "medium": "Medium (2 to 3)",
     "high": "Heavy (over 3)",
 }
-difficulty_label = st.sidebar.selectbox(
-    "Difficulty",
-    list(DIFFICULTY_LABELS),
-    format_func=DIFFICULTY_LABELS.get,
-)
-if difficulty_label == "Any":
-    difficulty_label = None
-
-st.sidebar.markdown("---")
-st.sidebar.caption("Board Game Discovery Engine, a student research project.")
 
 # Engine
 PROJECT_ROOT = Path(__file__).parent.parent.parent
@@ -89,6 +71,30 @@ def remembered_text_input(key, label, placeholder, disabled=False):
     )
     st.session_state[key] = text
     return text
+
+
+def keep_choice(key, default):
+    """Give a widget the value it had before the visitor opened another page.
+
+    Streamlit forgets a widget's value once its page is left. Call this before the widget,
+    and save_choice() after it.
+    """
+    if f"{key}_widget" not in st.session_state:
+        st.session_state[f"{key}_widget"] = st.session_state.get(key, default)
+    return f"{key}_widget"
+
+
+def save_choice(key, value):
+    st.session_state[key] = value
+    return value
+
+
+def fill_example():
+    """Runs before the page is drawn again, so the text boxes pick the new text up."""
+    example = {"title_input": "Splendor, Azul", "category_input": "Strategy, Family"}
+    for key in INPUT_KEYS:
+        st.session_state[key] = st.session_state[f"{key}_widget"] = example.get(key, "")
+    st.session_state.pop("last_search", None)  # those results don't belong to the new text
 
 
 def quote_title(typed):
@@ -178,94 +184,80 @@ def number_range(low, high, unit):
 
 
 def game_facts(gid):
-    """Year, players, time and weight in one line, leaving out whatever BGG doesn't know."""
+    """Year, players, time and weight as HTML, leaving out whatever BGG doesn't know."""
     game = engine.df_meta_clean.loc[gid]
     year = game["yearpublished"]
     weight = game["complexity"]
-    shortest = game["minplaytime"] or game["playingtime"]
-    longest = game["maxplaytime"] or game["playingtime"]
-    facts = [
-        str(int(year)) if pd.notna(year) and year > 0 else None,
-        number_range(game["minplayers"], game["maxplayers"], "player"),
-        number_range(shortest, longest, "min"),
-        f"Weight {weight:.1f} of 5" if pd.notna(weight) else None,
-    ]
-    return " · ".join(f for f in facts if f)
+    players = number_range(game["minplayers"], game["maxplayers"], "player")
+    minutes = number_range(
+        game["minplaytime"] or game["playingtime"], game["maxplaytime"] or game["playingtime"], "min"
+    )
+    facts = []
+    if pd.notna(year) and year > 0:
+        facts.append(str(int(year)))
+    if players:
+        facts.append(theme.icon("players") + players)
+    if minutes:
+        facts.append(theme.icon("time") + minutes)
+    if pd.notna(weight):
+        pips = "".join(f'<i{" class=on" if n < round(weight) else ""}></i>' for n in range(5))
+        facts.append(f'<span class="pips" aria-hidden="true">{pips}</span>Weight {weight:.1f} of 5')
+    return "".join(f'<span class="fact">{fact}</span>' for fact in facts)
 
 
-def card_reason(row):
-    """The engine's reason, with a long publisher list cut to two names plus a count."""
-    row = row.copy()
-    publishers = row["matched_publishers"]
-    if len(publishers) > 3:
-        row["matched_publishers"] = publishers[:2] + [f"and {len(publishers) - 2} more"]
-    return engine.make_reason(row)
+def reason_html(row):
+    """The traits a game shares with the search, one line per kind. The same facts as
+    engine.make_reason(), which the table shows; a long publisher list is cut to two names."""
+    lines = ""
+    for kind in ["Categories", "Mechanics", "Families", "Publishers"]:
+        names = [html.escape(str(name)) for name in engine.to_list_safe(row[f"matched_{kind.lower()}"])]
+        more = ""
+        if kind == "Publishers" and len(names) > 3:
+            names, more = names[:2], f"<span>and {len(names) - 2} more</span>"
+        if names:
+            tags = "".join(f'<span class="tag">{name}</span>' for name in names)
+            lines += f'<span class="why-row"><span class="why-kind">{kind}</span><span class="tags">{tags}{more}</span></span>'
+    return lines or html.escape(engine.make_reason(row))
 
 
 def bgg_url(gid):
     return f"https://boardgamegeek.com/boardgame/{int(gid)}"
 
 
-def info_box(title, body_html):
-    st.markdown(f'<div class="info-box"><b>{title}</b><br>{body_html}</div>', unsafe_allow_html=True)
-
-
 def show_summary(search, difficulty_label):
     """What the search understood, so a wrong match is easy to spot."""
-    def listed(col):
-        return html.escape(", ".join(search["wanted"][col])) or "—"
-
-    st.markdown("---")
-    st.markdown('<div class="section-title" role="heading" aria-level="2">What we searched for</div>', unsafe_allow_html=True)
-    seed_lines = "<br>".join(
+    seeds = "<br>".join(
         f'{html.escape(typed)} → {html.escape(name) if name else "<i>no match</i>"}'
         for typed, name in search["seed_matches"]
     )
-    c1, c2 = st.columns(2)
-    with c1:
-        info_box("Your games (what you typed → what we matched):", seed_lines or "—")
-    with c2:
-        info_box("Difficulty:", html.escape(DIFFICULTY_LABELS[difficulty_label or "Any"]))
-    c3, c4 = st.columns(2)
-    with c3:
-        info_box("Categories we searched (broad words expand to related BGG terms):", listed(engine.THEME_COL))
-    with c4:
-        info_box("Mechanics we searched:", listed(engine.MECH_COL))
-    if search["wanted"][engine.FAMILY_COL] or search["wanted"][engine.PUB_COL]:
-        c5, c6 = st.columns(2)
-        with c5:
-            info_box("Families we searched:", listed(engine.FAMILY_COL))
-        with c6:
-            info_box("Publishers we searched:", listed(engine.PUB_COL))
+    rows = [("Your games", seeds)]
+    rows += [(TRAIT_BOXES[col], html.escape(", ".join(search["wanted"][col]))) for col in TRAIT_BOXES]
+    rows.append(("Difficulty", html.escape(DIFFICULTY_LABELS[difficulty_label or "Any"])))
+    expanded = search["wanted"][engine.THEME_COL] or search["wanted"][engine.MECH_COL]
+    theme.section_title(
+        "What we searched for", "Broad words also search the related BoardGameGeek terms." if expanded else ""
+    )
+    theme.block('<dl class="summary">' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows if v) + "</dl>")
 
 
-def show_card(rank, row):
-    # Each st.markdown call is its own element, so an opening/closing <div> pair
-    # can't wrap widgets; a keyed container can (theme.py styles .st-key-result_card_*)
-    with st.container(key=f"result_card_{rank}"):
-        st.markdown(
-            f'<div class="card-title" role="heading" aria-level="3">{html.escape(str(row["name"]))}</div>'
-            f'<div class="card-facts">{html.escape(game_facts(row["id"]))}</div>',
-            unsafe_allow_html=True,
-        )
-
-        # 3 equal columns — on mobile the CSS stacks them vertically
-        mc1, mc2, mc3 = st.columns(3)
-        with mc1:
-            st.metric("Match score", f'{row["final_score"]:.3f}')
-        with mc2:
-            rating = row["avg_rating"]  # BGG stores 0 for games it hasn't ranked
-            st.metric("BGG rating", f"{rating:.2f}" if pd.notna(rating) and rating > 0 else "—")
-        with mc3:
-            votes = row["num_votes"]
-            st.metric("Ratings", f"{int(votes):,}" if pd.notna(votes) and votes > 0 else "—")
-
-        st.markdown(
-            f'<div class="card-reason"><b>Why this game:</b> {html.escape(card_reason(row))}</div>'
-            f'<div class="card-link"><a href="{bgg_url(row["id"])}" target="_blank" rel="noopener noreferrer">'
-            f'See {html.escape(str(row["name"]))} on BoardGameGeek</a></div>',
-            unsafe_allow_html=True,
-        )
+def card_html(rank, row):
+    name = html.escape(str(row["name"]))
+    rating, votes = row["avg_rating"], row["num_votes"]  # BGG stores 0 for games it hasn't ranked
+    rated = f"BGG rating {rating:.2f}" if pd.notna(rating) and rating > 0 else "No BGG rating yet"
+    if pd.notna(votes) and votes > 0:
+        rated += f", {int(votes):,} ratings"
+    return f'''
+    <article class="pick">
+        <div class="pick-head">
+            <span class="piece piece-{rank}">{rank}</span>
+            <div class="card-title" role="heading" aria-level="3">{name}</div>
+            <div class="pick-score"><span class="num">{row["final_score"]:.3f}</span><span class="unit">match score</span></div>
+            <div class="card-facts">{game_facts(row["id"])}</div>
+        </div>
+        <div class="card-reason"><b>Why this game:</b>{reason_html(row)}</div>
+        <div class="card-foot"><span>{rated}</span>
+            <a href="{bgg_url(row["id"])}" target="_blank" rel="noopener noreferrer" aria-label="See {name} on BoardGameGeek">See it on BoardGameGeek</a></div>
+    </article>'''
 
 
 def show_table(results):
@@ -304,64 +296,56 @@ for key in INPUT_KEYS:
     if key not in st.session_state:
         st.session_state[key] = ""
 
-# Header
-st.markdown('<div class="main-title" role="heading" aria-level="1">Find your next game</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="subtitle">Start from games you already like, from traits you want, or from both.</div>',
-    unsafe_allow_html=True,
-)
+theme.page_title("Find your next game", "Start from games you already like, from traits you want, or from both.")
 
-# Mode description
 mode_descriptions = {
     "Title-Based": "Name a few games you like. You'll get games with similar descriptions, mechanics and themes, nudged toward titles lots of people have rated.",
     "Trait-Based": "No favorites in mind? Pick categories, mechanics, families or publishers, and the games that match the most of them come first.",
     "Combined": "Give both: games you like and traits you want. Games that are similar to your picks and match your traits rank highest.",
 }
-st.markdown(
-    f'<div class="info-box">{mode_descriptions[mode]}</div>',
-    unsafe_allow_html=True,
-)
 
-# Example button
-ex_col, caption_col = st.columns([1, 3], vertical_alignment="center")
-with ex_col:
-    if st.button("Try an example", key="try_example"):
-        example = {"title_input": "Splendor, Azul", "category_input": "Strategy, Family"}
-        for key in INPUT_KEYS:
-            st.session_state[key] = st.session_state[f"{key}_widget"] = example.get(key, "")
-        st.session_state.pop("last_search", None)  # those results don't belong to the new text
-with caption_col:
-    st.caption("Fills in Splendor and Azul with Strategy and Family so you can see how it works.")
-
-# Input fields: a form, so pressing Enter in any box searches too. Boxes the chosen mode
-# doesn't use are disabled; they keep their text for when the mode changes back.
-no_titles = mode == "Trait-Based"
-no_traits = mode == "Title-Based"
-with st.form("search_form", border=False):
-    col1, col2 = st.columns(2)
-    with col1:
-        remembered_text_input("title_input", "Games you like", "e.g. Splendor, Azul", no_titles)
-    with col2:
-        remembered_text_input("category_input", "Categories", "e.g. Strategy, Family, Horror", no_traits)
-
-    col3, col4 = st.columns(2)
-    with col3:
-        remembered_text_input("mechanic_input", "Mechanics", "e.g. Cooperative Game, Tile Placement", no_traits)
-    with col4:
-        # Families are exact BGG family names ("Group: Name"), so the example must be a real one
-        remembered_text_input(
-            "family_input", "Families (optional)", "e.g. Components: Miniatures, Crowdfunding: Kickstarter", no_traits
+with st.container(key="panel_search"):
+    mode_col, difficulty_col = st.columns([3, 2], gap="medium")
+    with mode_col, st.container(key="search_by"):
+        mode = st.radio("Search by", MODES, horizontal=True, key=keep_choice("mode", "Combined"))
+        save_choice("mode", mode)
+    with difficulty_col:
+        difficulty_label = st.selectbox(
+            "Difficulty", list(DIFFICULTY_LABELS), format_func=DIFFICULTY_LABELS.get, key=keep_choice("difficulty", "Any")
         )
+        save_choice("difficulty", difficulty_label)
+        if difficulty_label == "Any":
+            difficulty_label = None
 
-    remembered_text_input(
-        "publisher_input", "Publishers (optional)", "e.g. Asmodee, CMON Global Limited", no_traits
-    )
+    about_col, example_col = st.columns([3, 1], gap="medium", vertical_alignment="center")
+    with about_col:
+        theme.block(f'<div class="lead">{mode_descriptions[mode]}</div>')
+    with example_col, st.container(key="example_row", horizontal=True, horizontal_alignment="right"):
+        st.button("Try an example", key="try_example", on_click=fill_example)
 
-    st.markdown("---")
-    if st.form_submit_button("Get recommendations", width='stretch'):
-        st.session_state["last_search"] = {key: st.session_state[key] for key in INPUT_KEYS}
+    # A form, so pressing Enter in any box searches too. Boxes the chosen mode doesn't use are
+    # disabled; they keep their text for when the mode changes back.
+    no_titles = mode == "Trait-Based"
+    no_traits = mode == "Title-Based"
+    with st.form("search_form", border=False):
+        remembered_text_input("title_input", "Games you like", "e.g. Splendor, Azul", no_titles)
+        # Two rows of two, so a phone shows them in this order: the optional boxes come last
+        col1, col2 = st.columns(2)
+        with col1:
+            remembered_text_input("category_input", "Categories", "e.g. Strategy, Family, Horror", no_traits)
+        with col2:
+            remembered_text_input("mechanic_input", "Mechanics", "e.g. Cooperative Game, Tile Placement", no_traits)
+        col3, col4 = st.columns(2)
+        with col3:
+            # Families are exact BGG family names ("Group: Name"), so the example must be a real one
+            remembered_text_input("family_input", "Families (optional)", "e.g. Components: Miniatures", no_traits)
+        with col4:
+            remembered_text_input("publisher_input", "Publishers (optional)", "e.g. Asmodee, CMON Global Limited", no_traits)
 
-# Results. They belong to the last search, not to the button press: every sidebar change reruns
+        if st.form_submit_button("Get recommendations"):
+            st.session_state["last_search"] = {key: st.session_state[key] for key in INPUT_KEYS}
+
+# Results. They belong to the last search, not to the button press: every changed setting reruns
 # this page, and results drawn only on the press disappeared each time.
 if "last_search" in st.session_state:
     try:
@@ -391,23 +375,33 @@ if "last_search" in st.session_state:
 
         results = search["results"]
         if results is not None and len(results) > 0:
-            results = results.head(top_n)
             show_summary(search, difficulty_label)
 
-            st.markdown("---")
-            st.markdown('<div class="section-title" role="heading" aria-level="2">Top picks</div>', unsafe_allow_html=True)
-            for rank, (_, row) in enumerate(results.head(5).iterrows()):
-                show_card(rank, row)
+            # The slider sits lower down, beside the table it changes, but the track needs its value
+            top_n = st.session_state[keep_choice("top_n", 10)]
+            shown = results.head(top_n)
+            theme.section_title(
+                "Top picks", "Each piece stands on its match score. The gray ones are the results after the top five."
+            )
+            theme.score_track(shown["name"].tolist(), shown["final_score"].tolist())
+            theme.block(
+                '<div class="picks">'
+                + "".join(card_html(rank, row) for rank, (_, row) in enumerate(shown.head(5).iterrows(), 1))
+                + "</div>"
+            )
 
-            st.markdown("---")
-            st.markdown('<div class="section-title" role="heading" aria-level="2">All results</div>', unsafe_allow_html=True)
-            show_table(results)
+            with st.container(key="results_head"):
+                title_col, slider_col = st.columns([3, 2], gap="medium", vertical_alignment="bottom")
+                with title_col:
+                    theme.section_title("All results")
+                with slider_col:
+                    save_choice("top_n", st.slider("Number of results", 5, MAX_RESULTS, step=1, key="top_n_widget"))
+            show_table(shown)
 
         elif results is not None:
             theme.render_not_found(
                 title="No matches",
                 message="Nothing matched that search. Try fewer traits, a different difficulty, or another game title.",
-                icon="search",
             )
 
     except Exception as e:
@@ -420,5 +414,4 @@ if "last_search" in st.session_state:
         st.session_state.pop("last_search", None)
         st.error("Something went wrong on our side. Try a different search.")
 
-st.markdown("---")
-st.caption("BoardGames Analyzer · board game recommendations with reasons · built with Streamlit")
+theme.footer()

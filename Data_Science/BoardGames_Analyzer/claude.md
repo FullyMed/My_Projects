@@ -99,9 +99,10 @@ Instead, it focuses on:
 BoardGames_Analyzer/
 │
 ├── App/                            ← Multi-page Streamlit app (MAIN APP)
-│   ├── app.py                      ← Home / landing page (the sidebar labels it "app"; see "Deployment" in Section 4)
+│   ├── app.py                      ← Home / landing page (don't rename it; see "Deployment" in Section 4)
 │   ├── recommender.py              ← Self-contained copy of the engine
-│   ├── theme.py                    ← Shared CSS (light/dark) + chart color helpers
+│   ├── theme.py                    ← The whole look: colors, CSS, sidebar, score track, icons, chart colors
+│   ├── static/                     ← Rubik font files and their license (OFL.txt), tab icon (icon.png)
 │   ├── requirements.txt            ← What Streamlit Cloud installs: every package pinned, indirect ones too
 │   └── pages/
 │       ├── 1_Recommendation.py     ← Recommendation engine UI
@@ -173,30 +174,29 @@ BoardGames_Analyzer/
 ## Important files
 
 ### `App/app.py`
-Home / landing page of the multi-page Streamlit app. Streamlit's `pages/` convention labels the main page after its filename, so the sidebar shows "app". Renaming it (e.g. to `Home.py`) was considered on 2026-10-01 and declined: see "Deployment" in Section 4.
+Home / landing page of the multi-page Streamlit app. Renaming it (e.g. to `Home.py`) was considered on 2026-10-01 and declined: see "Deployment" in Section 4. The sidebar is our own since 2026-12-23, so it says "Home", not "app".
 
 Displays:
-- Project title and description
-- Navigation cards to Recommendation and Analytics pages
-- Key project stats (21K+ games, 18.7M ratings, 3 modes, 21.5K games with review sentiment). The fourth box used to show "20.3% Recall@10 (Title Mode)"; that number came from the 20-game data bug (Bugs 14–15) and was replaced on 2026-10-01
-- "How It Works" explainer for the three hybrid signals
+- Title, one sentence and two buttons (Find games, See the charts)
+- The board: a real Title-Based search (Splendor + Azul) with its three best results standing on a 50-square score track. The names, scores and shared traits are fixed text (`EXAMPLE_PICKS`), so Home opens without loading the engine. **If the engine or its data changes, `test_home_shows_a_real_search` fails until the text is updated**
+- "What goes into a score": the four Title-Based weights, one cube per 5%
+- "The data behind it": the size of the dataset
 
 ### `App/theme.py`
-Shared design system for all pages.
+The whole look of the app, shared by all pages. Rewritten in the 2026-12-23 redesign (see "Design rules" in Section 5).
 
-Contains:
-- `_BASE_CSS`: responsive layout CSS with breakpoints for mobile (≤640px), tablet (641–1024px), desktop (≥1025px)
-- `_DARK_CSS`: dark theme colour definitions
-- `_LIGHT_CSS`: light theme (indigo/lavender background gradient, gradient text titles, indigo accent borders on cards)
-- Both theme blocks **pin every colour Streamlit would otherwise take from its own base theme** (alerts, widget labels, captions, links, metric values, slider ticks, sidebar icons, and the `help=` tooltip icon; that last one was added 2026-10-15 after the Analytics slider gained a tooltip and it came out dark-on-navy). Streamlit's base theme follows the visitor's OS light/dark setting, not this app's toggle, so anything left unpinned becomes unreadable in the mismatched combination (see Bug 13). If you add a new native widget, check it in both themes with the OS in both modes.
-- Result cards are `st.container(key="result_card_N")`, styled via `[class*="st-key-result_card_"]` alongside `.result-card`, because a `st.markdown('<div class="result-card">')` / `st.markdown('</div>')` pair can't wrap widgets (see Bug 11)
-- Widget selectors were rewritten for Streamlit 1.68 on 2026-12-23. There is no `data-baseweb` any more: text boxes are `stTextInputRootElement`, dropdowns `stSelectbox [role="group"]`, radio options `stRadioOption`, and slider thumbs the `div` around `input[type="range"]`. **After a Streamlit upgrade, check these in the browser**: a selector that stops matching fails silently
-- `sidebar_theme()`: renders the theme toggle and returns selected mode
-- `apply_theme(mode)`: injects both base + theme CSS
-- `chart_colors(mode)`: returns the Altair chart palette (text, grid, three bar colours) for the active theme
-- `ICONS` / `icon_svg(name, css_class)`: inline stroke SVG icons (dice, search, chart, compass) used instead of emoji
-- `render_not_found(title, message, icon, show_links)`: themed "not found" card (see Section 6, "Custom 404 / not found"). Escapes `title`/`message` and collapses whitespace, because the 404 page feeds it the user-controllable `?reason=` query param (see Bug 12)
-- `set_meta_description(description)`: injects `<meta name="description">` into the real document head per page (see Section 6, "Per-page meta title / description")
+- `_TOKENS`: the colors as CSS variables, once for Light and once for Dark. `_CSS` is one stylesheet that uses only those variables. Change a color in `_TOKENS`, never in a rule
+- `_CSS` **pins every color Streamlit would otherwise take from its own base theme** (alerts, widget labels, captions, links, slider ticks, dropdown list, `help=` icon). Streamlit follows the visitor's OS light/dark setting, not this app's switch, so anything left unpinned becomes unreadable when the two differ (see Bug 13). If you add a new native widget, check it in both themes with the OS in both modes
+- Widget selectors are written for Streamlit 1.68. There is no `data-baseweb` any more: text boxes are `stTextInputRootElement`, dropdowns `stSelectbox [role="group"]`, radio options `stRadioOption`, and slider thumbs the `div` around `input[type="range"]`. **After a Streamlit upgrade, check these in the browser**: a selector that stops matching fails silently
+- `sidebar(current)`: brand, page links, theme switch and legal links, on every page. It applies the theme and returns its name. `current` is the label of the open page, which is drawn as text with `aria-current="page"`. It also closes the menu after a tap on a phone, which Streamlit only does for its own page list. A new page needs a line here
+- `_theme_switch()`: starts in the visitor's own light or dark mode, then keeps their choice for the session
+- `block(html)`: shows HTML through `st.markdown` on one line, because Markdown reads indented lines as code
+- `page_title()`, `section_title()`, `footer()`: headings carry `role="heading"` and a level
+- `track_squares()` / `score_track()`: the track above the results, one piece per result on the square of its match score. It picks a step (0.01 to 0.1) that needs 16 squares or fewer, so it fits a 320px phone
+- `score_board()`: the board on Home
+- `chart_colors(mode)`: the Altair colors for the active theme
+- `render_not_found(title, message, show_links)`: the "nothing here" message (see Section 6, "Custom 404 / not found"). Escapes `title`/`message` and collapses whitespace, because the 404 page feeds it the user-controllable `?reason=` query param (see Bug 12)
+- `set_meta_description(description)`: adds `<meta name="description">` to the document head per page (see Section 6, "Per-page meta title / description")
 
 ### `App/recommender.py`
 Self-contained copy of the core `BoardGameDiscoveryEngine` class.
@@ -211,25 +211,27 @@ Full recommendation UI page.
 
 Features:
 - Three modes: Title-Based, Trait-Based, Combined
-- Sidebar: theme, mode, top-N slider, difficulty filter
+- The search box holds everything: "Search by" (the mode, a radio drawn as three tiles), Difficulty and the text boxes. "Number of results" sits beside the table it changes
+- `keep_choice()` / `save_choice()` keep the mode, difficulty and number of results when the visitor opens another page (Streamlit forgets widget values there)
 - "Try an example" button pre-fills a Splendor/Azul query
 - The text boxes are in `st.form("search_form")`, so Enter searches. Text typed but not submitted is lost on a page change; submitted text is kept
-- The last search lives in `st.session_state` (`last_search`, `search_key`, `search`), so results survive sidebar changes and page visits. It always computes 20 results and shows the first N. Never move this to `st.cache_data`: that cache is shared between visitors
+- The last search lives in `st.session_state` (`last_search`, `search_key`, `search`), so results survive changed settings and page visits. It always computes 20 results and shows the first N. Never move this to `st.cache_data`: that cache is shared between visitors
 - Boxes the chosen mode ignores are disabled and keep their text
 - A trait typed in the wrong box gets a hint (`engine.locate_trait()`): `"Cooperative Game" (try it under Mechanics)`
-- Cards show year, players, time, weight and a BGG link; publishers past the first few become "and N more" (the engine's own reasons are not shortened)
+- The score track shows how far apart the results are; the top five pieces have the same number and color as their cards
+- Each of the five cards is a full-width row: game, year, players, time, weight and BGG link on the left, the shared traits by kind on the right. Publishers past the first two become "and N more" (the engine's own reasons are not shortened)
 - Errors log the exception type and traceback frames, never the message, because it could quote what a visitor typed
 - The "What we searched for" section shows which catalog game each typed title matched ("catan → Catan") plus expanded categories/mechanics; a warning lists any title that matched nothing
 - Input placeholders are real BGG values that return results (families are "Group: Name" strings such as `Components: Miniatures`; the publisher is `CMON Global Limited`, not `CMON`)
-- Full results dataframe + top-5 result cards ("Top picks") with a "Why this game" reason
+- Top five cards ("Top picks") with a "Why this game" reason, then the full results table
 
 ### `App/pages/2_Analytics.py`
 EDA / analytics dashboard page.
 
 Six chart sections:
-1. Overview metrics (total games, avg rating, avg complexity, filtered count)
+1. A few numbers (games after the filter, their average rating and complexity), under a panel with the three filters
 2. Rating distribution + Complexity distribution (histograms)
-3. Top N highest-rated games (horizontal bar, min-vote threshold)
+3. Top N highest-rated games (dots, not bars: the axis starts near 8, and a bar that doesn't start at 0 exaggerates the gaps)
 4. Top N most-rated games (horizontal bar, by `usersrated`)
 5. Top N mechanics + categories (side by side)
 6. Games published per year (line chart with area fill)
@@ -238,10 +240,10 @@ Six chart sections:
 All charts are Altair (since 2026-10-20; they were matplotlib images, whose labels shrank to about 5px on a phone), use `width='stretch'` and `theme=None`, and are drawn by the `show_chart()` / `hbar_chart()` / `histogram_chart()` helpers. Row 1 also shows a `help=` tooltip on the "Minimum ratings" slider.
 
 ### `App/pages/3_Not_Found.py`
-Standalone, themed "404 / Not Found" page. Appears in the sidebar nav like any other page (Streamlit's `pages/` convention auto-lists every file there, and it cannot be hidden without switching the whole app off the `pages/` convention onto `st.navigation`, which this project intentionally does not do; see "Custom 404 / not found" in Section 6). Reads an optional `?reason=` query param to customize its message, and renders `theme.render_not_found(..., show_links=True)` with `st.page_link` buttons back to Home / Recommendation / Analytics.
+Standalone, themed "404 / Not Found" page. It isn't in the sidebar any more (since 2026-12-23), but its URL works. Reads an optional `?reason=` query param to customize its message, and renders `theme.render_not_found(..., show_links=True)` with links back to Home, Find games and Data charts.
 
 ### `App/pages/4_Terms_of_Use.py` / `App/pages/5_Privacy_Policy.py`
-Static legal pages, styled with the existing `.section-title` / `.info-box` theme classes (no new CSS). Content is deliberately scoped to what's actually true for this project. See "Legal pages" in Section 6 below for why, and for what must be kept in sync if the app's data handling ever changes.
+Static legal pages in one readable column (`.legal`). Content is deliberately scoped to what's actually true for this project. See "Legal pages" in Section 6 below for why, and for what must be kept in sync if the app's data handling ever changes.
 
 ### `Notebooks/08_Discovery_Engine.ipynb`
 Main recommendation system notebook.
@@ -269,7 +271,7 @@ Original single-page Streamlit app, kept for reference. Run with `streamlit run 
 # Run the full multi-page App (recommended)
 streamlit run App/app.py
 
-# Run the tests (about 15 s)
+# Run the tests (about 30 s)
 .venv\Scripts\python.exe -m unittest discover tests
 
 # Run the original single-page app (root)
@@ -295,7 +297,7 @@ In Claude Code's desktop app, the `boardgames-analyzer` entry in `.claude/launch
 **New laptop check (2026-12-11):** every gitignored data file came across (the large review and rating CSVs, the `*.npy` similarity and embedding caches, the 02b sentiment parquets and the NB09 checkpoint with all 2,000 users), the three `*_topk_csr.joblib` matrices load at 21,631 × 21,631, `pip check` is clean, and Jupyter and `scikit-surprise` import. The App runs locally: Splendor + Azul returns the same five top picks as the 2026-10-26 live check, and Analytics draws 8 charts with no errors (21,510 games with sentiment, mean 0.584). The live app was up the same day. The same day MiKTeX 25.12 (per-user, `%LOCALAPPDATA%\Programs\MiKTeX`, on the user PATH) and Strawberry Perl 5.42 (`C:\Strawberry`, needed by MiKTeX's `latexmk`) were installed with winget, and MiKTeX's on-the-fly package install was set to "always" (`initexmf --set-config-value=[MPM]AutoInstall=1`). A test build of `paper.tex` in a scratch folder matched the committed build: 7 pages, an identical `paper.bbl`, and the same few Underfull warnings with no Overfull boxes. The committed `Reports/` files were left as they were. Open a new terminal before running `latexmk` so it picks up the new PATH. MiKTeX prints "you have not checked for MiKTeX updates" until an update check is run once in MiKTeX Console; it's harmless.
 
 ## Deployment (Streamlit Community Cloud)
-The live app is https://boardgamediscovery.streamlit.app/, and its entrypoint is `Data_Science/BoardGames_Analyzer/App/app.py` in the `FullyMed/My_Projects` repo. Cloud runs it from the **repo root**, so it reads `.streamlit/config.toml` only at the repo root (`My Projects/.streamlit/config.toml`), never this project's copy. Since 2026-10-26 the repo root has a copy for the live app, and this project's copy stays for local runs from this folder. **Keep the two files identical** (the root one only adds a header comment); change both whenever you change one. See "Live app check" in Section 12. **Community Cloud cannot change an existing app's entrypoint path**: it identifies an app by repo + branch + entrypoint, so renaming or moving `App/app.py` and pushing leaves the live app broken and "view-only". The documented procedure is delete the app → push the change → redeploy, and the docs don't guarantee the same `*.streamlit.app` URL. That's why the sidebar's "app" label was kept (2026-10-01). Dependencies come from `App/requirements.txt`, and **every** package in it is pinned, indirect ones too (Bug 26 shows what happens otherwise). To update packages: change the versions there, `pip install -r App/requirements.txt` in the `.venv`, run the tests, look at the app in a browser in both themes, then copy the versions into `Requirements.txt` (a test compares the two). Cloud redeploys on its own after a push. The deployed data files are the git-tracked ones: `games_detailed_info.csv`, the three `*_topk_csr.joblib` matrices and `sentiment_summary.csv`.
+The live app is https://boardgamediscovery.streamlit.app/, and its entrypoint is `Data_Science/BoardGames_Analyzer/App/app.py` in the `FullyMed/My_Projects` repo. Cloud runs it from the **repo root**, so it reads `.streamlit/config.toml` only at the repo root (`My Projects/.streamlit/config.toml`), never this project's copy. Since 2026-10-26 the repo root has a copy for the live app, and this project's copy stays for local runs from this folder. **Keep the two files identical** (the root one only adds a header comment); change both whenever you change one. See "Live app check" in Section 12. **Community Cloud cannot change an existing app's entrypoint path**: it identifies an app by repo + branch + entrypoint, so renaming or moving `App/app.py` and pushing leaves the live app broken and "view-only". The documented procedure is delete the app → push the change → redeploy, and the docs don't guarantee the same `*.streamlit.app` URL. So never rename or move it. Dependencies come from `App/requirements.txt`, and **every** package in it is pinned, indirect ones too (Bug 26 shows what happens otherwise). To update packages: change the versions there, `pip install -r App/requirements.txt` in the `.venv`, run the tests, look at the app in a browser in both themes, then copy the versions into `Requirements.txt` (a test compares the two). Cloud redeploys on its own after a push. The deployed data files are the git-tracked ones: `games_detailed_info.csv`, the three `*_topk_csr.joblib` matrices and `sentiment_summary.csv`.
 
 ---
 
@@ -328,7 +330,7 @@ GOOD: recommender.py, evaluation_utils.py
 ```
 
 ## Writing style (added 2026-10-15)
-All user-facing text went through the Humanizer and Stop Slop skills on 2026-10-15: the app's on-screen text, both legal pages, `README.md`, this file and the paper. Keep new text in the same style. The sidebar page names ("Terms of Use", "Privacy Policy", "Not Found") still come from the filenames in `pages/`; renaming those files would change the page URLs, so they were left as they are.
+All user-facing text went through the Humanizer and Stop Slop skills on 2026-10-15: the app's on-screen text, both legal pages, `README.md`, this file and the paper. Keep new text in the same style. The page URLs come from the filenames in `pages/`, so don't rename those files; the names in the sidebar are set in `theme.sidebar()`.
 
 **App text** (`App/app.py`, `App/pages/*.py`): plain and friendly, talking to a board gamer as "you". Short sentences. Be honest about what the system can't do (the Home page says popularity means "big hits show up more often than hidden gems"). Specific rules:
 - No em dashes in anything a user reads. Page titles use `Page · Board Game Discovery Engine`. The `—` in data cells and metric fallbacks is an empty-value placeholder, which is fine.
@@ -344,17 +346,19 @@ All user-facing text went through the Humanizer and Stop Slop skills on 2026-10-
 
 **README.md / CLAUDE.md**: plain sentences, sentence-case headings, no em dashes, no bold-label bullet lists in the README. CLAUDE.md keeps its structured "What was wrong / Fix" bug entries, because those are reference fields rather than prose.
 
-## Design rules (added 2026-10-20)
-A design pass on 2026-10-20 used the UI/UX Pro Max, taste-skill (redesign-existing-projects), Frontend Design and Emil Kowalski design-engineering skills. It fixed what was wrong and kept the look (indigo palette, gradient titles and buttons, light/dark themes); it was not a redesign. Keep these rules:
+## Design rules (redesigned 2026-12-23)
+The look is "the score track", the numbered path around a board game's board. It replaced the indigo and violet look from before. Keep these rules:
 
-- **Contrast**: every page passes WCAG AA (4.5:1 for normal text, 3:1 for large text and non-text marks like icons and chevrons) in all four combinations of app theme × OS light/dark. Light theme grey text on the lavender page is `#475569`; `#64748b` only reached 4.26:1. Check new text with a contrast audit, not by eye, and count CSS `opacity` too: Streamlit draws captions at 60% opacity, which an audit of `color` alone misses (Bug 30).
-- **Accent**: `.streamlit/config.toml` sets `primaryColor` in `[theme.light]` (`#4f46e5`) and `[theme.dark]` (`#818cf8`). Without it Streamlit's own radio dots, slider and focus colours were its default red. Use the per-theme sections, never a top-level `[theme] base`, so Streamlit keeps following the visitor's OS. The live app reads the repo-root copy of this file, so edit both (see "Deployment" in Section 4).
-- **Keyboard**: a "Skip to main content" link is the first tab stop on every page (injected by `set_meta_description()`). Inputs and selects show a 2px `--focus-ring` outline via `:focus-within`, because the themes' `!important` borders hid Streamlit's focus border; buttons, links and the slider use `:focus-visible`.
-- **Icons**: no emoji in headings, cards or links. Page links use Material icons (`icon=":material/home:"`), and the Home brand mark and card icons are inline stroke SVGs from `theme.ICONS` via `theme.icon_svg()`, coloured by the theme accent. Browser-tab favicons (`page_icon`) still use emoji, which is fine.
-- **Cards**: anything with widgets inside is a keyed `st.container` styled through `[class*="st-key-…"]` (result cards, Home cards). The Home cards contain real `st.page_link`s, stretch to equal height, and pin their link to the bottom.
-- **Motion**: buttons scale to 0.97 on press over 160ms with a strong ease-out, hover effects only apply with a mouse (`@media (hover: hover) and (pointer: fine)`), and `prefers-reduced-motion` drops the movement but keeps colour changes. Don't add entrance animations to page sections.
-- **Charts** (`pages/2_Analytics.py`): Altair, drawn with `st.altair_chart(..., width="stretch", theme=None)`. `theme=None` matters: Streamlit's chart theme follows the OS, so it would override the app's toggle. Text is 12px at every width, histograms are binned in pandas first, long names truncate (full name in the tooltip), big counts use `~s` on the axis. Bars on a non-zero axis need `x2=alt.datum(axis_min)`, and don't use `clip=True` (clip-path ids can collide across charts on one page).
-- **Layout**: the main column is capped at 1180px, headings use `text-wrap: balance`, numbers use `tabular-nums`, touch screens get 44px page-link targets, and Windows High Contrast mode gets a solid-colour fallback for the gradient-clipped titles.
+- **Colors**: a burgundy board (`#4a1029`, also the sidebar in both themes), cool gray pages with white panels in Light, plum black with a marigold accent in Dark. The five piece colors (red, blue, yellow, green, off-white) stand for rank 1 to 5; on Home they also mark the parts of a score. Don't use them for anything else. No gradients, no gradient text, no glass effects.
+- **Type**: one typeface, Rubik, served by the app itself from `App/static` (`enableStaticServing`, `[[theme.fontFaces]]`). Nothing is loaded from Google Fonts. Its license (`OFL.txt`) has to stay beside the files.
+- **Contrast**: every page passes WCAG AA (4.5:1 for normal text, 3:1 for large text and marks) in all four combinations of app theme × OS light/dark. Check new text with a contrast audit, not by eye, and count CSS `opacity` too: Streamlit draws captions at 60% opacity, which an audit of `color` alone misses (Bug 30).
+- **Config**: `.streamlit/config.toml` holds the palette per theme, the font and `showSidebarNavigation = false`. Use the per-theme sections, never a top-level `[theme] base`, so Streamlit keeps following the visitor's OS. The live app reads the repo-root copy, so edit both (see "Deployment" in Section 4).
+- **Keyboard**: Streamlit 1.68 has its own "Skip to main content" link; we only style it (`stSkipToContent`). Don't add a second one. Every control shows a 2px outline.
+- **Icons**: no emoji. Page links use Material icons (`icon=":material/home:"`), the cards use the small SVGs in `theme._ICONS`, and the tab icon is `App/static/icon.png`.
+- **Containers**: anything with widgets inside is a keyed `st.container`, styled through `[class*="st-key-…"]`. `panel_…` keys get the white panel. Settings go beside what they change, not in the sidebar.
+- **Motion**: pieces travel along the track to their score, the squares on Home light up in turn and the pieces land, and buttons scale to 0.97 on press. Hover effects only apply with a mouse. `prefers-reduced-motion` turns the movement off. Don't add entrance animations to page sections.
+- **Charts** (`pages/2_Analytics.py`): Altair, drawn with `st.altair_chart(..., width="stretch", theme=None)`. `theme=None` matters: Streamlit's chart theme follows the OS, so it would override the app's switch. Text is 12px at every width, histograms are binned in pandas first, long names truncate (full name in the tooltip), big counts use `~s` on the axis. Bars always start at 0; use dots (`hbar_chart(..., zero=False)`) when the axis can't.
+- **Layout**: the main column is capped at 1160px. Below 1200px the Home board moves under the intro, below 1024px a card's reasons move under the game, and below 640px all columns stack. Fields that stack have to stay in a sensible order, so put them in rows of `st.columns`, not in long columns. Touch targets are 44px. Windows High Contrast mode gets borders on the pieces and squares.
 
 ## Python formatting
 - 4 spaces indentation
@@ -411,15 +415,14 @@ The App/ Streamlit app supports:
 - Laptop / Desktop (≥1025px): full layout
 
 ## Light / dark theme
-- Dark: navy gradient background, glass-effect cards
-- Light: indigo-lavender gradient page background (so white cards stand out), gradient text on titles and stat numbers, indigo left-border accent on section titles and result cards
+The app starts in the visitor's own light or dark mode and has a switch in the sidebar. Both themes share every CSS rule and differ only in `theme._TOKENS`. The colors are under "Design rules" in Section 5.
 
 ## Custom 404 / not found
 Streamlit's `pages/`-folder multi-page routing has a hard constraint: visiting an unrecognized URL always triggers Streamlit's own built-in banner ("Page not found. ... Running the app's main page.") before falling back to the Home page. Streamlit's router generates it itself, before any app code runs, and there is no public API (checked with Streamlit 1.52) to intercept or replace it for arbitrary unknown URLs without abandoning the `pages/` convention for `st.navigation` + manual routing (a much larger architecture change this project deliberately avoids, per "Prioritize simplicity").
 
 Given that constraint, the app instead ships a **themed "Not Found" experience for in-app bad states**, not a router-level interceptor:
-- `theme.render_not_found(title, message, icon, show_links)`: a reusable themed card component (styled like `.result-card`), optionally with `st.page_link` buttons back to Home/Recommendation/Analytics
-- `App/pages/3_Not_Found.py`: a real, standalone page using that component in full-page form (reachable from the sidebar nav like any other page)
+- `theme.render_not_found(title, message, show_links)`: a drawing of a track with a square missing and a message, optionally with links to the other pages
+- `App/pages/3_Not_Found.py`: a real, standalone page using that component in full-page form (not in the sidebar)
 - `App/pages/1_Recommendation.py`: the zero-results empty state uses the same component inline instead of a plain `st.info()`
 
 ## Per-page meta title / description
@@ -446,7 +449,7 @@ If a new slow operation (cached loader, heavy compute) is added, give it an expl
 - No fabricated legal claims: no specific open-source license is asserted (none is published in this repo), no compliance certifications, no invented contact email or entity name
 - Both explicitly disclaim BGG affiliation and note recommendations are algorithmic, not advice
 - Both link to the actual public GitHub repo (`github.com/FullyMed/My_Projects`) as the contact method, since no other public contact channel exists
-- Both are linked from the Home page footer (`st.page_link`) and cross-link each other
+- Both are linked from the sidebar on every page
 
 **If the app's actual data handling changes** (e.g. a database, user accounts, or third-party analytics/cookies are added), both pages **must** be updated to match. The whole point is that they stay true to the code, not that they sound reassuring.
 
@@ -673,6 +676,7 @@ Found by a WCAG AA contrast audit (all pages, both themes, OS in both modes), ke
 - **Analytics charts unreadable on phones** (matplotlib images at 24% scale, ~5px labels): rebuilt in Altair (Felix chose this over tuning matplotlib). `App/requirements.txt` now lists `altair` explicitly and no longer lists `matplotlib`.
 - **Home cards looked clickable but weren't**: they're now keyed containers with real page links, equal height, links aligned.
 - **Emoji used as icons** in titles, cards, result cards and page links: replaced with SVG / Material icons.
+- (The 2026-12-23 redesign replaced the look these fixes were made for.)
 - **"Try an example" wrapped onto two lines** in its narrow column: the button now sizes to its label.
 - **Results order and table**: "Top picks" cards now come before the full table, which uses plain column names ("Match score", "BGG rating", "Why") with number formats and no index column.
 - Smaller polish: 1180px max content width, `tabular-nums`, `text-wrap: balance`, press feedback with reduced-motion support, mouse-only hover, a forced-colors fallback for gradient text, 44px touch targets for page links.
@@ -696,7 +700,7 @@ The engine's output is unchanged for exact titles: 180 reference searches gave b
 - Analytics logged a traceback on every run because Streamlit can't hash a column of lists; `top_values()` now takes the raw column.
 - Added `tests/test_search.py` (13 tests for the engine's input handling and the page): `.venv\Scripts\python.exe -m unittest discover tests`. Run it after any change to `recommender.py` or `1_Recommendation.py`; it also checks that the two engine copies are identical.
 
-## 2026-12-23 fix pass (bugs 26-37, not committed yet)
+## 2026-12-23 fix pass (bugs 26-37, committed and pushed)
 The engine's rankings are unchanged for exact titles: 60 reference searches gave the same ids, scores and reasons before and after, and 120 saved Notebook 09 lists (40 users in 3 modes) came out identical, so the paper's numbers still hold. The tests went from 13 to 29, and the new ones failed on the old code first.
 
 - **Bug 26: every search on the live app failed** ("Something went wrong on our side" instead of the results; confirmed live on 2026-12-23). `App/requirements.txt` pinned seven packages but not the ones they pull in. A Cloud rebuild installed pyarrow 27, which needs numpy 2, next to the pinned numpy 1.26.4. **Fix:** every package is pinned, pyarrow at 25.0.1, and a test fails if a line isn't pinned.
@@ -713,6 +717,22 @@ The engine's rankings are unchanged for exact titles: 60 reference searches gave
 - **Bug 37: `Requirements.txt` didn't match the environment** (numpy 2.3.5, a wrong `surprise` package, a Windows-only package with no marker), and the root `app.py` only worked from its own folder. **Fix:** both.
 
 Improvements in the same pass: result cards with year, players, time, weight and a BGG link; a BGG link column in the table; headings that screen readers recognize; less memory (the engine and Analytics read only the columns they use, about 120 MB less for the game data); 60 fixed searches went from 59 s to 24 s, because reasons are written only for the games returned; and a GitHub Actions workflow that installs the Cloud packages and runs the tests (repo root, `.github/workflows/boardgames-analyzer.yml`).
+
+## 2026-12-23 redesign (not committed yet)
+Felix asked for better designs, right after the fix pass. All six pages got a new look (Impeccable, taste-skill and Emil Kowalski skills; rules under "Design rules" in Section 5). The engine, the rankings, the page URLs and what the app does with data didn't change, so the paper still holds.
+
+What's new for a visitor: a board on Home with a real search on it, a score track above the results that shows how close the scores are, one search box instead of settings in the sidebar, reasons grouped by kind, and a sidebar with proper names and the open page marked.
+
+Problems it fixed on the way:
+- The sidebar called Home "app" and listed "Not Found" as a page.
+- The app started in Light for everybody. It now starts in the visitor's own mode, which also makes the results table match.
+- The mode, difficulty and number of results were lost after a visit to another page.
+- On phones the optional Families box came before Mechanics.
+- The highest-rated chart used bars on an axis that starts near 8, so 8.51 looked several times as big as 8.01. It uses dots now.
+- Keyboard users got two "Skip to main content" links, ours and Streamlit's.
+- At 320px, "Press Enter to submit form" covered the text in the box.
+
+Checks: 34 tests; a contrast audit of five pages (Terms and Privacy share one layout) in all four theme and OS combinations, with the dropdown list and tooltip open; keyboard; reduced motion; 320, 375, 768, 1024 and 1920px; and a run from the repo root, the way Cloud starts the app. Not tried on a real phone, and Windows High Contrast wasn't tested.
 
 ---
 
@@ -793,13 +813,13 @@ The project intentionally prioritizes transparency and interpretability over raw
 
 # 12. Open items / notes for next session
 
-## First thing to do (2026-12-23)
-**The live app can't search until the 2026-12-23 pass is committed and pushed** (Bug 26). After the push:
-1. Wait for Streamlit Cloud to rebuild, then run one search on https://boardgamediscovery.streamlit.app/. If the results table still fails, reboot the app from the Community Cloud dashboard so it reinstalls the packages.
-2. Check that the new "BoardGames Analyzer" run under the repo's Actions tab is green. The workflow has never run on GitHub yet.
+## First thing to do
+The 2026-12-23 fix pass is live: a search on https://boardgamediscovery.streamlit.app/ worked the same day. The redesign from that day isn't committed yet. After the push:
+1. Open the live app and check that the text is in Rubik (round corners on the letters). If it isn't, the repo-root `.streamlit/config.toml` wasn't picked up; reboot the app from the Community Cloud dashboard.
+2. Check that the "BoardGames Analyzer" run under the repo's Actions tab is green.
 
 Known and left alone:
-- The results table follows the visitor's OS theme, not the app's toggle, because Streamlit draws it on a canvas.
+- The results table follows the visitor's OS theme, because Streamlit draws it on a canvas. The app starts in the same mode, so they only differ after someone uses the switch.
 - Pillow 13.0.0 has one advisory with no fixed release yet (CVE-2026-137940). The app never opens an image from a visitor. Update Pillow when a fix is out.
 - The app hasn't been tried on a real phone, only at phone widths in a desktop browser.
 
@@ -820,7 +840,7 @@ The page reads an optional `?reason=` query param to customize its message, but 
 The legacy single-page `app.py` / `recommender.py` at the project root do **not** have: the 404 page, `set_meta_description`, or loading-state spinners. Only `recommender.py`'s logic is required to stay synced with `App/recommender.py` (Section 10). If UI parity there is ever wanted, those three features would need to be ported manually; this was a deliberate scope decision each time, not an oversight.
 
 ## Image compression: considered and declined (2026-09-29)
-The app has no static images at all (every chart is drawn live, with Altair since 2026-10-20). The only PNGs in the repo are `Reports/images/architecture.png` (468K, no longer used since Fig. 1 became TikZ on 2026-11-27) and `performance_chart.png` (116K), used solely in the LaTeX paper build, together under 600K with zero effect on the deployed app. Don't re-suggest this unless static images are actually added to the app later.
+The app's only image is its small tab icon, `App/static/icon.png` (every chart is drawn live, with Altair since 2026-10-20). The only PNGs in the repo are `Reports/images/architecture.png` (468K, no longer used since Fig. 1 became TikZ on 2026-11-27) and `performance_chart.png` (116K), used solely in the LaTeX paper build, together under 600K with zero effect on the deployed app. Don't re-suggest this unless static images are actually added to the app later.
 
 ## Suggested next improvements (offered to Felix 2026-10-01, not yet approved)
 1. ~~Pin `App/requirements.txt`~~: **done 2026-10-24** (see "Pinned versions" in Section 10).
