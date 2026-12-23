@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 
-const SITE_NAME = "PX Mart";
+const SITE_NAME = "PX Mart Finder";
 const SITE_URL = "https://px-mart-finder.netlify.app";
 
 /** Finds the tag in <head>, or adds it, and sets one attribute. Null removes the tag. */

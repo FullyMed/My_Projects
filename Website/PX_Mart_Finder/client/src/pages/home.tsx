@@ -1,6 +1,7 @@
 import { StorePlan } from "@/components/store-plan";
 import { countProducts, PRODUCTS, type Category } from "@/lib/data";
 import { useLanguage, useStore } from "@/lib/i18n";
+import { MAX_QUERY_LENGTH } from "@/lib/normalize";
 import { useRecentSearches } from "@/lib/storage";
 import { usePageMeta } from "@/lib/seo";
 import { aislesForStore } from "@/lib/store-layout";
@@ -14,6 +15,9 @@ import { Link, useLocation } from "wouter";
 const COUNTS = new Map(CATEGORIES_BY_ZONE.map((c) => [c.id, countProducts(c)]));
 const MAX_COUNT = Math.max(...COUNTS.values());
 
+/** Enough for two short rows on a phone, so the lines stay in view. */
+const RECENT_SHOWN = 5;
+
 // The lines are taped down once per visit. Home is the page people come back to most, so the
 // animation doesn't replay every time they return to it.
 let tapedDown = false;
@@ -21,7 +25,7 @@ let tapedDown = false;
 export default function Home() {
   const { t, language } = useLanguage();
   const { selectedStore } = useStore();
-  const { recent, addSearch } = useRecentSearches();
+  const { recent, addSearch, clearSearches } = useRecentSearches();
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
   const [pointed, setPointed] = useState<Category | null>(null);
@@ -79,11 +83,12 @@ export default function Home() {
               <Search className="w-[22px] h-[22px] shrink-0" strokeWidth={2.6} aria-hidden="true" />
               <input
                 type="search"
-                aria-label={t("searchPlaceholder")}
+                aria-label={t("searchProducts")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={language === "en" ? `Search ${total} products` : `搜尋 ${total} 項商品`}
                 enterKeyHint="search"
+                maxLength={MAX_QUERY_LENGTH}
                 className="flex-1 min-w-0 h-full bg-transparent px-3 text-[17px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
               <button
@@ -95,18 +100,25 @@ export default function Home() {
             </form>
 
             {recent.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 mt-3 max-h-[5.25rem] overflow-hidden">
+              <div role="group" aria-label={t("recentSearches")} className="flex flex-wrap items-center gap-2 mt-3">
                 <Clock className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                <span className="sr-only">{t("recentSearches")}</span>
-                {recent.map((q) => (
+                {recent.slice(0, RECENT_SHOWN).map((q) => (
                   <Link
                     key={q}
                     href={`/search?q=${encodeURIComponent(q)}`}
-                    className="h-9 inline-flex items-center px-3 rounded-full bg-card border-[1.5px] border-border text-[13px] font-semibold transition-[border-color,transform] duration-150 ease-out hover:border-foreground active:scale-[0.97]"
+                    className="h-10 max-w-[14rem] inline-flex items-center px-3 rounded-full bg-card border-[1.5px] border-border text-[13px] font-semibold transition-[border-color,transform] duration-150 ease-out hover:border-foreground active:scale-[0.97]"
                   >
-                    {q}
+                    <span className="truncate">{q}</span>
                   </Link>
                 ))}
+                <button
+                  type="button"
+                  onClick={clearSearches}
+                  aria-label={t("clearRecentLabel")}
+                  className="h-10 px-2.5 rounded-full text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
+                >
+                  {t("clearRecent")}
+                </button>
               </div>
             )}
           </section>

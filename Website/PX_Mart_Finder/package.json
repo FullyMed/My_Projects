@@ -1,5 +1,5 @@
 {
-  "name": "rest-express",
+  "name": "px-mart-finder",
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,10 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
-    "compress-images": "tsx script/compress-images.ts"
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser/run.mjs",
+    "compress-images": "tsx script/compress-images.ts",
+    "og-image": "node script/og-image.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -67,8 +70,7 @@
     "vaul": "^1.1.2",
     "wouter": "^3.3.5",
     "ws": "^8.18.0",
-    "zod": "^3.25.76",
-    "zod-validation-error": "^3.4.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@replit/vite-plugin-cartographer": "^0.4.4",

@@ -21,7 +21,8 @@ Live site: https://px-mart-finder.netlify.app/ (see [Deployment](#deployment)).
 - wouter for routing
 - Fuse.js for fuzzy search, use-debounce for the search box
 - Atkinson Hyperlegible Next (Latin, self-hosted in `client/public/fonts`, SIL Open Font License) and the system Traditional Chinese sans (PingFang TC, Microsoft JhengHei, Noto Sans TC). No Google Fonts since 2026-12-22.
-- npm. `sharp` is a devDependency used only by `script/compress-images.ts`, so it never reaches the client bundle.
+- npm. `sharp` is a devDependency used by `script/compress-images.ts`, so it never reaches the client bundle.
+- Tests run on Node's own test runner. The browser checks use `playwright-core`, which is on purpose not in `package.json` (see [Tests](#tests)).
 
 ## Technical decisions to keep
 
@@ -39,8 +40,8 @@ framer-motion attaches native `pointerdown` listeners to each element. If a `mot
 ### Favorites live in one shared context
 `useFavorites()` reads from `FavoritesContext`. Never turn it back into a hook with its own `useState`. That was the original design, and it gave each `ProductCard` its own copy of the list, so toggling two products made the second card overwrite the first card's localStorage write. `FavoritesProvider` (`favorites-provider.tsx`) now holds the only `useState`, and every component shares it. Copy the `LanguageContext` pattern for any other app-wide state.
 
-### Read query params with wouter's `useSearch()`, never `window.location.search`
-wouter's `useLocation()` re-renders only when the **pathname** changes. When only the query string changes (`/search?sort=name` to `/search?sort=aisle`, or back and forward between two searches), a component that reads `window.location.search` while rendering doesn't update. That's why the sort and brand dropdowns did nothing until 2026-09-30: the URL changed and the list didn't. `search-results.tsx` and `store-map.tsx` read params with `useSearch()`. Reading `window.location.search` inside an event handler, to build the next URL as `updateParam` does, is fine.
+### Read query params with `useQueryParams()`
+wouter's `useLocation()` re-renders only when the **pathname** changes, so a component that reads `window.location.search` while rendering misses a change of sort, brand or search. wouter's own `useSearch()` does re-render, but it decodes the address before you parse it: a search for "50%" or "M&M" came back cut or broken. Use `useQueryString()` / `useQueryParams()` from `lib/query-string.ts`, which re-render and keep the raw text. Reading `window.location.search` inside an event handler, to build the next URL as `updateParam` does, is fine.
 
 ### Route-level code-splitting
 `App.tsx` imports `Home` and `NotFound` directly and every other page with `React.lazy()`, inside one `<Suspense>` (a small spinner) wrapped by `Layout`, so the header and nav never flash. That took the main chunk from 629 KB to about 506 KB (162 KB gzipped). The foodpanda products then grew it, because `products.json` was bundled into it: about 1,483 KB (320 KB gzipped) at 2,126 products, until the data moved out (next section).
@@ -67,7 +68,8 @@ Every deploy renames the page files, so a tab that was open before it asks for f
 
 ```
 client/     the React app
-script/     build script, sitemap generator, image compressor
+script/     build script, sitemap generator, image compressor, link preview image
+tests/      unit tests and browser checks (see Tests)
 server/     Express scaffold from the original template (not used)
 shared/     shared types (not used)
 dist/       build output, don't edit by hand
@@ -78,6 +80,7 @@ dist/       build output, don't edit by hand
 - `product-card.tsx`: a product in a list, with its location pill, a tap scale, and the photo hand-off to the product page (`lib/photo-transition.ts`).
 - `store-plan.tsx`: `<StorePlan>`, the SVG demo floor plan: walls, checkouts, aisle blocks in zone colours, the drawn route and the camera that glides to the aisle. Used by the store map and Home's side panel on wide screens.
 - `product-image.tsx`: `<ProductImage>`. Shows a `Skeleton` while the image loads, fades it in, and shows an `ImageOff` icon if it fails. Used by `product-card.tsx` and the hero image on `product-detail.tsx`.
+- `brand-picker.tsx`: `<BrandPicker>`, the searchable brand list on the search page, with a product count per brand. It draws at most 60 rows; typing narrows them.
 - `error-boundary.tsx`: the "This page didn't load" message for a page that can't load or crashes.
 - `language-toggle.tsx`: the EN / 繁中 switch.
 - `theme-toggle.tsx`: the light / dark switch.
@@ -101,8 +104,10 @@ dist/       build output, don't edit by hand
 | File | Purpose |
 |------|---------|
 | `data.ts` | Products, categories and stores, with their types. `isInCategory`, `isInSubCategory` and `countProducts` are the only place category matching happens; the search filters and the count badges both use them |
+| `search.ts` | The search itself: `createSearch(products)` returns `match(query)` and `suggest(query, nameKey)`. Also the `SYNONYMS` map. No React in it, so the tests can load it |
+| `query-string.ts` | `useQueryString()` and `useQueryParams()` (see section 2) |
 | `i18n.ts` | Every UI string in English and Chinese, plus the language and store contexts |
-| `normalize.ts` | Turns aisle and shelf values into numbers for sorting; `normalizeSearchText` tidies full-width letters, accents, case and spaces |
+| `normalize.ts` | Turns aisle and shelf values into numbers for sorting; `normalizeSearchText` tidies full-width letters, accents, apostrophes, 臺/台, case and spaces; `shelfLabel()` writes a shelf the way people say it: "Shelf 2", "Fridge", "Freezer 1" (貨架 2, 冷藏櫃, 冷凍櫃 1); `MAX_QUERY_LENGTH` (100) |
 | `go-back.ts` | `useGoBack()`: back inside the app, or Home when the page was opened directly |
 | `stale-chunk.ts` | Reloads once when a page file is missing after a deploy |
 | `boot-error.ts` | The message shown when `products.json` can't load |
@@ -226,10 +231,12 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 
 ## Search
 - Fuse.js fuzzy search across name, brand, category, subcategory and keywords, with `threshold: 0.19` and `ignoreLocation: true`. Words of up to 5 letters must match exactly; longer words may have one typo ("tootpaste", "biscut", "cocacola" work). Two typos ("noodels", "detergnet") find nothing and fall through to "Did you mean", which still suggests the right products. Don't raise the threshold back to 0.3: one wrong letter in a short word then counts as a match, so "soda" found soap and "beer" found 600 products. `ignoreLocation` keeps a word from scoring worse just because it sits late in a long name.
-- Synonyms from `SYNONYMS` in `data.ts` ("soda" also searches 可樂 and 汽水). Only the typed query is fuzzy; synonyms match as plain text (`searchableText` in `search-results.tsx`). Don't send synonyms through Fuse again: it made "milk tea" take 11s on a slowed phone and matched junk ("latte" found every "battery").
+- Synonyms from `SYNONYMS` in `lib/search.ts` ("soda" also searches 可樂 and 汽水). Only the typed query is fuzzy; synonyms match as plain text (`searchableText` in `lib/search.ts`). Don't send synonyms through Fuse again: it made "milk tea" take 11s on a slowed phone and matched junk ("latte" found every "battery").
 - Fuse reads the query as one phrase, so `findAllWords` also looks for products that have every typed word, in any order and any field. Those come first, then the other fuzzy matches, then synonyms. Latin words match from the start of a word. A Chinese query of 4 or more characters that no product contains is also tried as two halves ("統一泡麵" is a brand plus a product), since people type Chinese without spaces.
 - The `Fuse` index is built once per page load at module level, and one `queryMatches` memo feeds both the result list and the brand list, so a sort or brand change never searches again.
-- Debounced input, synced to the URL.
+- Debounced input, synced to the URL. A search is cut at 100 characters, and the fuzzy part runs only up to 32, because Fuse gets very slow on long text. While someone is still typing Zhuyin (ㄋㄧㄡ), the page waits instead of showing "nothing found".
+- When the filters hide every match, the page says so and offers "Show N matches from the whole store", which drops the category and brand.
+- After "Show more", focus moves to the first new product, so a keyboard or screen-reader user carries on from there.
 - When nothing matches: fuzzy "Did you mean" suggestions and shortcuts to non-empty categories.
 - Sorting by best match (default), name A-Z, or aisle order (numeric aisle, then shelf).
 - Results render 40 at a time (`PAGE_SIZE` in `search-results.tsx`), with a "Show more (N more)" button (`showMore` in `i18n.ts`; Chinese "顯示更多（還有 N 筆）") under the grid. Big categories have 200+ products, and drawing every card at once made those pages take 3 to 5 seconds on a slow phone. The shown count is stored together with the list it belongs to (`{ key, count }`, key = the URL search), so a new search, filter or sort starts at 40 on the same render. The stagger delay uses `index % PAGE_SIZE`, so each new batch animates in like the first. `lastShown` remembers the count outside the component, so Back from a product returns to the same spot. A new search, filter or sort scrolls to the top; Back and forward don't. No virtualization (see section 2).
@@ -243,21 +250,23 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 - Photo in a white well, the name, then "Brand · Category" (the category links to its page, with its zone swatch).
 - Location panel: a big aisle disc, "Aisle X · Shelf Y", the section, and "View aisle map", which links to `/store-map?store=..&aisle=..&product=<id>`.
 - Two columns on desktop.
+- "See all N in <subcategory>" links to the full list.
 - Two similar products: same subcategory first, then the rest of the category, starting with the ones listed after this product, so pages don't all suggest the same two.
-- If the chosen branch has no location for the product, a neutral panel says so. The "Show similar items with aisle info" button appears only when such items exist; otherwise the panel shows the `noSimilarWithLocation` message.
+- If the chosen branch has no location for the product, a neutral panel says so. The "Show similar items with aisle info" button appears only when such items exist; otherwise the panel stays short.
 - `showOnlyWithLocation` resets on every `/product/:id` change, because wouter keeps the component mounted.
 - An unknown product or category ID renders the branded `<NotFound />`, and the page still sets its own "not found" title.
 
 ## Saved products
 - Heart button on `ProductCard` and on the product page.
 - One shared state in `FavoritesContext` (see the rule in section 2), saved to localStorage in `useFavoritesState()`.
+- The Saved page lists the newest first.
 
 ## Store map
 - A drawn demo floor plan (`StorePlan`) with a "Demo layout, not the real floor plan" caption. Aisles 1 and 2 are produce islands, 3 to 8 gondolas, 9 the right wall, 10 and 11 the back wall (`store-layout.ts`). Aisles with no data are hatched.
-- From a product page it draws the route from the entrance to the aisle and zooms in; "Show whole store" / "Zoom to the aisle" toggles the view. `?aisle=` only counts if a product in that branch has that aisle, and `?product=` only if that product is in that aisle.
+- From a product page it draws the route from the entrance to the aisle and zooms in; "Show whole store" / "Zoom to the aisle", a button under the plan, toggles the view. `?aisle=` only counts if a product in that branch has that aisle, and `?product=` only if that product is in that aisle.
 - "Mapped aisles" lists every aisle with data as `aria-pressed` buttons; picking one replaces the URL and scrolls the map into view on phones. A note says how many products have aisle info for the branch (56 of 5,084 for Wufeng) and links to Search.
 - Kaohsiung has no aisle data, so it shows a faded plan with "No map for this branch yet" and a button to the Wufeng map.
-- The `?store=` param is applied once per link (the effect depends on `storeId` only). If you then switch branch in the header, the switch sticks and the aisle hides, since that aisle belongs to the linked branch.
+- The `?store=` param is applied once per link. If you then switch branch in the header, `?store=` and the aisle leave the address, so a reload keeps your branch.
 
 ## 404 page
 - `not-found.tsx` has an icon, a big "404", a heading and description, "Search products" and "Back to home" buttons, and a "Go back" link (`useGoBack()`, like the header's back arrow).
@@ -265,7 +274,7 @@ On 2026-10-23 the owner had all user-facing text, the legal pages and both docs 
 - It renders inside the normal `Layout`, as the catch-all `<Route>` in `App.tsx`.
 
 ## Page titles and descriptions
-- `usePageMeta(title, description)` in `lib/seo.ts` sets `document.title` to `"<title> | PX Mart"` and updates `<meta name="description">` in a `useEffect`. No react-helmet and no SSR.
+- `usePageMeta(title, description)` in `lib/seo.ts` sets `document.title` to `"<title> | PX Mart Finder"` and updates `<meta name="description">` in a `useEffect`. No react-helmet and no SSR.
 - Every page passes text for the current language, so switching language updates the tab title live:
   - `home.tsx` and `favorites.tsx` use fixed `i18n.ts` keys; `store-map.tsx` builds its description from the branch name.
   - `category-detail.tsx` uses the category name and its subcategory count.
@@ -285,7 +294,7 @@ The data is static and renders at once, so there's no fetching state. Loading in
 ## Legal pages
 - `terms.tsx` (`/terms`) and `privacy.tsx` (`/privacy`) share a sticky title bar and a prose column (`max-w-2xl`, about 70 characters a line). Their text is in `i18n.ts` (`termsSection1-6Title/Body`, `privacySection1-5Title/Body`, `legalLastUpdated`), and each page calls `usePageMeta`.
 - Both say plainly that the app is an independent, unofficial portfolio project that PX Mart (全聯福利中心) doesn't own, run, endorse or sponsor. That matters because the app uses a real retailer's name and colors.
-- The Privacy Policy describes what the app really does: it keeps everything in localStorage (`px-lang`, `px-store`, `px-favorites`, `px-recent-searches`, `vite-ui-theme`), has no backend, accounts, analytics or tracking, and loads some images from Unsplash.
+- The Privacy Policy describes what the app really does (including the Clear button for recent searches): it keeps everything in localStorage (`px-lang`, `px-store`, `px-favorites`, `px-recent-searches`, `vite-ui-theme`), has no backend, accounts, analytics or tracking, and loads some images from Unsplash.
 - Links to them sit at the bottom of the desktop sidebar (`mt-auto` in `layout.tsx`) and in the `<footer>` on `home.tsx`. They aren't in `NAV_ITEMS` or the bottom nav, since they're not main navigation. Home got the footer because it's the one page with normal page flow and no inner scroll area.
 
 ---
@@ -293,7 +302,7 @@ The data is static and renders at once, so there's no fetching state. Loading in
 # 9. Progress
 
 ## Redesign (2026-12-22)
-**Not committed yet.** At the owner's request (taste-skill, Impeccable, Emil Kowalski and UI/UX Pro Max skills) the site got a new look. The owner picked "Follow the floor line" out of three ideas, approved Home and the store map, then asked for the real PX Mart logo back in the header. Summary:
+Committed on 2026-12-22 (`91cc0c5`) and live. At the owner's request (taste-skill, Impeccable, Emil Kowalski and UI/UX Pro Max skills) the site got a new look. The owner picked "Follow the floor line" out of three ideas, approved Home and the store map, then asked for the real PX Mart logo back in the header. Summary:
 - **Look.** Light speckled floor, ink lettering, nine zone colours, self-hosted Atkinson Hyperlegible Next (section 5). Google Fonts, its CSP entries (`netlify.toml` now has `font-src 'self'`) and the Privacy Policy line about it are gone; privacy section 3 is now "Images from other sites".
 - **Pages.** Home (search box first, then the category lines, a mini map beside them from `xl`), the store map (drawn plan, route, camera, mapped-aisle list), search (ink search box, zone-washed bar in a category, line rows in the empty state), category (branch lines), product (white photo well, location panel), Saved (count line, empty state with a dashed line), 404 (a line that stops short). The header has the PX logo, the Demo chip and a Map nav item.
 - **Effects.** The three in section 5: map route and camera, the photo hand-off, zone colours.
@@ -390,16 +399,43 @@ All of these are fixed. Since the change, tsc and the build pass, the console is
 - **Packages**: `npm audit fix` (lockfile only) took the advisories from 12 to 2. The two left, `zod` and `zod-validation-error`, need a major version and aren't in the app (only the unused `shared/` scaffold imports zod).
 - Checked: tsc, the build, 13 pages at 320, 375 and 1280px in both languages and themes with no console messages, no sideways scroll and no text below WCAG AA.
 
+**2026-12-23 check and improvement pass** (at the owner's request; not committed yet). Every file was read, bugs were reproduced on the production build, then fixed:
+- **Opening a product froze the page for about 4 seconds** in some browsers while the photo hand-off waited for an animation frame that never came. It now takes about half a second (`photo-transition.ts`).
+- **Search text with %, & or + broke** when it came from a link or Back (see `useQueryParams()` in section 2). Very long text froze the page.
+- **Good searches found nothing or too little**: words with an apostrophe or hyphen, 臺 for 台, brands typed without punctuation, and everyday words such as coke, nappies, garbage bags, prawns, shower gel, 垃圾袋, 薯片, 青菜, 番茄 and 起司. Results of about 40 common searches were compared with the live version and didn't change otherwise.
+- **Dead end with filters**: a search inside a category or brand said "no results" although the store had matches. It now offers them.
+- **Map**: after switching branch, a reload jumped back to the linked branch. The zoom button covered part of the plan.
+- **Shelf names** read "Shelf Refrigerated" and "Shelf Freezer 1", in English even on the Chinese pages. They now read "Fridge" and "Freezer 1" (冷藏櫃, 冷凍櫃 1).
+- **Menus** used Tailwind v3 syntax for their size, so a long list could run off the screen (eight files in `components/ui/`).
+- **Phones**: content could sit under the notch or home bar, `min-h-screen` pages scrolled for no reason, the browser bar followed the device's theme instead of the app's, and in landscape the search bar took half the screen.
+- **Builds on Windows** failed when the terminal opened the folder as `d:\` instead of `D:\` (`vite.config.ts`).
+- **Data**: "Coca Cola" and "Coca-Cola", and "Dr. P" and "Dr.P", were split into two brands each.
+- **Security**: `npm audit` went from 2 high to 0 (`zod` 4; `zod-validation-error` removed, nothing used it).
+
+Improved: a searchable brand list with counts, a Clear button for recent searches, one-line "No aisle info yet" cards with room for longer names, 40px controls on the search page, focus moves to the new page after a link, a new link preview image in the current look (`npm run og-image` rebuilds `client/public/og-image.png`), one-week caching for photos and the font, real 404s for missing photos, the tests and the GitHub Actions workflow (see [Tests](#tests)).
+
+Speed on a 4x-slowed CPU, live version vs this one (median): Home 0.98s to 1.07s, "milk" 2.61 to 2.34, "milk tea" 2.74 to 2.79, all products 2.56 to 2.18. No real change overall. Not tried on a real phone.
+
 ## Build status
-- `npx tsc --noEmit`: 0 errors.
-- `npm run build`: no warnings at Vite's default 500 KB chunk limit. Main chunk about 484 KB (161 KB gzipped); the product data is a separate, minified, preloaded JSON file, about 2,423 KB (392 KB gzipped); the other pages load on demand. The sitemap has 5,112 URLs.
+- `npx tsc --noEmit`: 0 errors. `npm audit`: 0 problems.
+- `npm run build`: no warnings at Vite's default 500 KB chunk limit. Main chunk about 485 KB (162 KB gzipped); the product data is a separate, minified, preloaded JSON file, about 2,423 KB (392 KB gzipped); the other pages load on demand. The sitemap has 5,112 URLs.
 - `npm run dev:client`: serves on port 5000, with zero console errors or warnings across all routes (apart from the dev-only data validation log, which passes).
 - `.claude/launch.json` has `px-mart-prod-preview`, which runs `vite preview` on port 5001 and serves `dist/public`. Run `npm run build` first.
+
+## Tests
+Three commands, all run from the project folder:
+- `npm test`: 19 unit tests (`tests/search.test.mjs`, `tests/data.test.mjs`), a few seconds. The search tests check real queries against the real catalog; the data tests check IDs, categories, photos on disk, and that English and Chinese have the same strings.
+- `npm run build`, then `npm run test:browser`: 27 behavior checks, plus a look at 107 screens (phone to desktop, both languages, light and dark) for sideways scroll, text below WCAG AA, small touch targets and console errors. It serves `dist/public` with the headers from `netlify.toml` and drives the installed Chrome. Add `behavior` or `looks` to run one half (about a minute each).
+- The browser checks need `playwright-core`. Run `npm install --no-save playwright-core` first, or point `PLAYWRIGHT_CORE` at a copy.
+
+GitHub Actions (`.github/workflows/px-mart-finder.yml`, at the repo root) runs the type-check, the unit tests and the build on every push or pull request that touches this project. It has no secrets and doesn't deploy; Netlify does that on its own.
+
+Add a check when you fix a bug. When you add a synonym, compare the results before and after: "washing powder" first matched a whole category of 325 products.
 
 ## Still to do
 
 ### Next steps (agreed 2026-10-23)
-Everything up to `9341e68` is committed, pushed and live, and the owner considers the current state finished. These are the open items, in order:
+These are the open items, in order (the 2026-12-23 pass above still has to be committed and pushed by the owner):
 1. ~~**Confirm that a push deploys on its own.**~~ **Done 2026-10-24:** a push to `main` deploys on its own. See [Deployment](#deployment).
 2. **Test on a real phone** (iPhone Safari, Android Chrome). Mobile has only been checked in browser emulation at 375px and 320px.
 3. **Optional content**, in whatever order the owner picks:
@@ -407,7 +443,8 @@ Everything up to `9341e68` is committed, pushed and live, and the owner consider
    - Aisle data for the demo branches (Taipei 7 products, Kaohsiung none).
    - ~~A drawn floor plan for the store map.~~ **Done 2026-12-22** in the redesign (a demo layout, not a real plan).
 4. ~~**Slow multi-word searches (found 2026-11-02).**~~ **Fixed 2026-11-12:** synonyms now match as plain text, so "milk tea" went from about 11s to 4s on a 4x-slowed CPU (see "2026-11-12 search fix" under Fix history).
-5. **Left on purpose:** a brief dark flash of the boot spinner when the OS is dark and the app is set to light. Fixing it needs an inline script, which the CSP (`script-src 'self'`) blocks.
+5. **Unused starter files.** `server/`, `shared/`, `drizzle.config.ts`, `.replit`, `lib/queryClient.ts`, two files in `hooks/`, 48 files in `components/ui/` and their packages aren't used by the app. They don't reach visitors. Deleting them needs the owner's yes (asked 2026-12-23).
+6. **Left on purpose:** a brief dark flash of the boot spinner when the OS is dark and the app is set to light. Fixing it needs an inline script, which the CSP (`script-src 'self'`) blocks.
 
 ### Data
 - 5,084 products. Only the original 56 have aisle data; the 5,028 foodpanda products have an empty `locationsByStore` and show "No aisle info for this branch yet". `validateData.ts` counts these instead of reporting an error.
@@ -460,7 +497,7 @@ To check a deploy: `curl -s https://px-mart-finder.netlify.app/ | grep -c app-bo
 - The server answers 200 for every URL, so `usePageMeta` marks not-found pages `noindex`. The canonical link leaves out the query string.
 - `client/public/robots.txt` allows everything and has a `Sitemap:` line.
 - `sitemap.xml` is **generated, not committed**. `writeSitemap` in `script/sitemap.ts` runs inside `script/build.ts` after the Vite build and writes `dist/public/sitemap.xml` from `products.json` and `categories.json`: 5 static routes, every `/category/<id>` and every `/product/<id>` (5,112 URLs as of 2026-11-12). It can't drift from the data. If the domain changes, update `SITE_URL` there and in `client/src/lib/seo.ts`, the structured data in `index.html`, the `Sitemap:` line in `robots.txt`, and the absolute `og:image` / `twitter:image` in `index.html`. `/favorites` is left out on purpose, since it's per-device localStorage and always empty for a crawler. `npx vite build` alone skips the sitemap, so use `npm run build`.
-- The `og:title`, `og:description` and `og:image` in `index.html` are the same on every page. Link-preview bots don't run JavaScript, so per-page cards would need SSR or prerendering, which is out of scope.
+- The `og:title`, `og:description` and `og:image` (`/og-image.png`, 1200 x 630) in `index.html` are the same on every page. Link-preview bots don't run JavaScript, so per-page cards would need SSR or prerendering, which is out of scope.
 
 ---
 

@@ -80,21 +80,6 @@ export type Product = {
   keywords: string[];
 };
 
-export const SYNONYMS: Record<string, string[]> = {
-  "tissue": ["toilet paper", "napkin", "facial tissue", "衛生紙", "面紙", "紙巾"],
-  "衛生紙": ["面紙", "紙巾", "tissue", "toilet paper"],
-  "milk tea": ["latte", "tea with milk", "奶茶", "鮮奶茶"],
-  "奶茶": ["鮮奶茶", "milk tea"],
-  "soda": ["coke", "soft drink", "carbonated", "汽水", "可樂"],
-  "汽水": ["可樂", "soda", "coke"],
-  "noodles": ["ramen", "pasta", "instant noodles", "麵", "泡麵", "拉麵"],
-  "麵": ["泡麵", "拉麵", "noodles"],
-  "snacks": ["chips", "cookies", "crackers", "零食", "餅乾"],
-  "零食": ["餅乾", "snacks"],
-  "fruit": ["banana", "apple", "strawberry", "水果"],
-  "水果": ["fruit"]
-};
-
 export type SubCategory = {
   en: string;
   zh: string;

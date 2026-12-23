@@ -1,6 +1,7 @@
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { realpathSync } from "fs";
 import path from "path";
 import { defineConfig, type Plugin } from "vite";
 import { metaImagesPlugin } from "./vite-plugin-meta-images";
@@ -12,6 +13,10 @@ import { metaImagesPlugin } from "./vite-plugin-meta-images";
 function isProductsJson(fileName: string): boolean {
   return fileName.startsWith("assets/products-") && fileName.endsWith(".json");
 }
+
+// The folder's real spelling. Started from "d:\\..." instead of "D:\\..." (VS Code's terminal does
+// that), Vite saw two different paths for one file and the build failed.
+const ROOT = realpathSync.native(import.meta.dirname);
 
 function productsJsonFile(): Plugin {
   return {
@@ -56,9 +61,9 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": path.resolve(import.meta.dirname, "client", "src"),
-      "@shared": path.resolve(import.meta.dirname, "shared"),
-      "@assets": path.resolve(import.meta.dirname, "attached_assets"),
+      "@": path.resolve(ROOT, "client", "src"),
+      "@shared": path.resolve(ROOT, "shared"),
+      "@assets": path.resolve(ROOT, "attached_assets"),
     },
   },
   css: {
@@ -66,9 +71,9 @@ export default defineConfig({
       plugins: [],
     },
   },
-  root: path.resolve(import.meta.dirname, "client"),
+  root: path.resolve(ROOT, "client"),
   build: {
-    outDir: path.resolve(import.meta.dirname, "dist/public"),
+    outDir: path.resolve(ROOT, "dist/public"),
     emptyOutDir: true,
     // Routes are lazy-loaded (App.tsx) and products.json is fetched as a separate file (data.ts),
     // so the main chunk is only app code, about 480KB, and doesn't grow with the catalog.

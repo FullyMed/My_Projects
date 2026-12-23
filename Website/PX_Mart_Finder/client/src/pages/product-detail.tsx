@@ -1,11 +1,12 @@
 import { useRoute, Link } from "wouter";
 import { useLanguage, useStore } from "@/lib/i18n";
-import { PRODUCTS, isInSubCategory } from "@/lib/data";
+import { PRODUCTS, countProducts, isInSubCategory } from "@/lib/data";
 import { ProductCard } from "@/components/product-card";
 import { ProductImage } from "@/components/product-image";
-import { MapPinOff, Heart, Route } from "lucide-react";
+import { ArrowRight, MapPinOff, Heart, Route } from "lucide-react";
 import { categoryOfProduct, zoneOfProduct, zoneStyle } from "@/lib/zones";
 import { useFavorites } from "@/lib/storage";
+import { shelfLabel } from "@/lib/normalize";
 import { usePageMeta } from "@/lib/seo";
 import NotFound from "@/pages/not-found";
 import { cn } from "@/lib/utils";
@@ -33,8 +34,8 @@ export default function ProductDetail() {
       ? (() => {
           const loc = product.locationsByStore[selectedStore.id];
           return language === "en"
-            ? `${product.brand} ${product.product_name_en} at PX Mart${loc ? `: aisle ${loc.aisle}, shelf ${loc.shelf}` : ""}.`
-            : `全聯「${product.product_name_zh}」（${product.brand}）${loc ? `：走道 ${loc.aisle}、貨架 ${loc.shelf}` : ""}。`;
+            ? `${product.brand} ${product.product_name_en} at PX Mart${loc ? `: aisle ${loc.aisle}, ${shelfLabel(loc.shelf, "en").toLowerCase()}` : ""}.`
+            : `全聯「${product.product_name_zh}」（${product.brand}）${loc ? `：走道 ${loc.aisle}、${shelfLabel(loc.shelf, "zh")}` : ""}。`;
         })()
       : t("productNotFound"),
     { notFound: !product }
@@ -75,6 +76,8 @@ export default function ProductDetail() {
   };
 
   const productCategory = categoryOfProduct(product);
+  const subCategory = productCategory?.subCategories.find((s) => s.en === product.sub_category_en);
+  const subCategoryCount = productCategory && subCategory ? countProducts(productCategory, subCategory) : 0;
   // Only suggest another branch when one really has this product's aisle.
   const otherBranchHasAisle = Object.keys(product.locationsByStore).some((id) => id !== selectedStore.id);
   const mapHref = location
@@ -92,7 +95,7 @@ export default function ProductDetail() {
         data-hero-photo
         className="relative overflow-hidden w-full max-w-[17rem] sm:max-w-xs mx-auto aspect-square rounded-3xl bg-white border-[1.5px] border-border lg:mx-0 lg:max-w-none lg:w-2/5 lg:shrink-0 lg:sticky lg:top-[calc(var(--px-header-h)+2rem)]"
       >
-        <ProductImage src={product.image_url} alt={name} className="w-full h-full object-contain" />
+        <ProductImage src={product.image_url} alt={name} priority className="w-full h-full object-contain" />
       </div>
 
       <div className="mt-5 lg:mt-0 lg:flex-1 min-w-0">
@@ -143,7 +146,7 @@ export default function ProductDetail() {
               <div className="min-w-0">
                 <p className="text-sm text-muted-foreground">{t("location")}</p>
                 <p className="text-xl font-extrabold tabular-nums leading-snug">
-                  {t("aisle")} {location.aisle} · {t("shelf")} {location.shelf}
+                  {t("aisle")} {location.aisle} · {shelfLabel(location.shelf, language)}
                 </p>
                 {section && <p className="text-sm text-muted-foreground">{section}</p>}
               </div>
@@ -164,15 +167,15 @@ export default function ProductDetail() {
               <div className="space-y-1">
                 <p className="font-semibold">
                   {language === "en"
-                    ? `We don't have aisle info for ${selectedStore.nameEn} yet.`
-                    : t("locationNotAvailable")}
+                    ? `No aisle info for ${selectedStore.shortEn} yet`
+                    : `${selectedStore.shortZh}門市還沒有走道資訊`}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {otherBranchHasAisle ? t("tryDifferentStore") : t("noBranchHasAisle")}
                 </p>
               </div>
             </div>
-            {hasSimilarWithLocation ? (
+            {hasSimilarWithLocation && (
               <button
                 type="button"
                 className="mt-4 w-full min-h-11 px-4 rounded-xl bg-card border-[1.5px] border-foreground font-semibold transition-transform duration-150 ease-out active:scale-[0.98]"
@@ -180,8 +183,6 @@ export default function ProductDetail() {
               >
                 {t("showSimilarWithLocation")}
               </button>
-            ) : (
-              <p className="mt-3 text-sm text-muted-foreground">{t("noSimilarWithLocation")}</p>
             )}
           </div>
         )}
@@ -196,6 +197,17 @@ export default function ProductDetail() {
                 <ProductCard key={p.id} product={p} />
               ))}
             </div>
+            {productCategory && subCategory && subCategoryCount > 1 && (
+              <Link
+                href={`/search?category=${productCategory.id}&subcategory=${encodeURIComponent(subCategory.en)}`}
+                className="mt-3 inline-flex items-center gap-1.5 min-h-11 rounded-md text-sm font-semibold hover:underline underline-offset-4"
+              >
+                {language === "en"
+                  ? `See all ${subCategoryCount} in ${subCategory.en}`
+                  : `看「${subCategory.zh}」全部 ${subCategoryCount} 件`}
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </Link>
+            )}
           </section>
         )}
       </div>

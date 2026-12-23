@@ -7,11 +7,13 @@ interface ProductImageProps {
   src: string;
   alt: string;
   className?: string;
+  /** The main photo of a page: loaded first, not when it scrolls near. */
+  priority?: boolean;
 }
 
 type LoadState = { src: string; status: "loading" | "loaded" | "error" };
 
-export function ProductImage({ src, alt, className }: ProductImageProps) {
+export function ProductImage({ src, alt, className, priority = false }: ProductImageProps) {
   // Status is tied to the src it was recorded for, so a src change (wouter keeps
   // ProductDetail mounted across /product/:id) reads as "loading" on the same render, with
   // no reset effect that could race a cached image's onLoad and leave it invisible.
@@ -30,6 +32,9 @@ export function ProductImage({ src, alt, className }: ProductImageProps) {
           key={src}
           src={src}
           alt={alt}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          decoding="async"
           data-loaded={status === "loaded" ? "true" : undefined}
           onLoad={() => setState({ src, status: "loaded" })}
           onError={() => setState({ src, status: "error" })}

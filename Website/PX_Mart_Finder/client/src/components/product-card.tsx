@@ -1,6 +1,7 @@
 import { ProductImage } from "@/components/product-image";
 import type { Product } from "@/lib/data";
 import { useLanguage, useStore } from "@/lib/i18n";
+import { shelfLabel } from "@/lib/normalize";
 import { navigateWithPhoto } from "@/lib/photo-transition";
 import { useFavorites } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -56,14 +57,15 @@ export function ProductCard({ product, hideCategory = false }: ProductCardProps)
       <Link
         href={href}
         onClick={open}
-        className="flex h-full gap-3 p-2 pr-12 rounded-2xl bg-card border-[1.5px] border-border transition-[border-color,box-shadow] duration-200 ease-out [@media(hover:hover)]:hover:border-foreground [@media(hover:hover)]:hover:shadow-[0_6px_18px_-8px_rgba(22,25,29,0.25)]"
+        className="flex h-full gap-3 p-2 pr-3 rounded-2xl bg-card border-[1.5px] border-border transition-[border-color,box-shadow] duration-200 ease-out [@media(hover:hover)]:hover:border-foreground [@media(hover:hover)]:hover:shadow-[0_6px_18px_-8px_rgba(22,25,29,0.25)]"
       >
         <div ref={photoRef} className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 relative overflow-hidden rounded-xl bg-white">
           <ProductImage src={product.image_url} alt={name} className="w-full h-full object-contain" />
         </div>
 
         <div className="flex-1 min-w-0 py-1 flex flex-col">
-          <h3 className="font-semibold text-[15px] leading-snug line-clamp-2 break-words">{name}</h3>
+          {/* Only the name has to leave room for the heart. */}
+          <h3 className="pr-9 font-semibold text-[15px] leading-snug line-clamp-2 break-words">{name}</h3>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
             <span className="truncate">{product.brand}</span>
             {!hideCategory && (
@@ -78,15 +80,15 @@ export function ProductCard({ product, hideCategory = false }: ProductCardProps)
           <div className="mt-auto pt-2">
             {location ? (
               <p className="flex items-center gap-1.5 min-w-0">
-                <span className="inline-flex items-center gap-1 h-6 pl-1 pr-2 rounded-full border-[1.5px] border-foreground text-xs font-extrabold tabular-nums shrink-0">
-                  <span className="tape-disc grid place-items-center w-4 h-4 rounded-full text-[10px] leading-none" aria-hidden="true" />
-                  {t("aisle")} {location.aisle} · {t("shelf")} {location.shelf}
+                <span className="inline-flex items-center gap-1 min-h-6 pl-1 pr-2 rounded-full border-[1.5px] border-foreground text-xs font-extrabold tabular-nums">
+                  <span className="tape-disc block w-4 h-4 rounded-full shrink-0" aria-hidden="true" />
+                  {t("aisle")} {location.aisle} · {shelfLabel(location.shelf, language)}
                 </span>
               </p>
             ) : (
               <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 <MapPinOff className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
-                <span>{t("locationNotAvailable")}</span>
+                <span>{t("noAisleShort")}</span>
               </p>
             )}
           </div>

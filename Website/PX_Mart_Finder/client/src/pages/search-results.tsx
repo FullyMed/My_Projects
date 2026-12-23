@@ -1,3 +1,4 @@
+import { BrandPicker } from "@/components/brand-picker";
 import { ProductCard } from "@/components/product-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,83 +10,35 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CATEGORIES, PRODUCTS, SYNONYMS, countProducts, isInCategory, isInSubCategory } from "@/lib/data";
+import { CATEGORIES, PRODUCTS, countProducts, isInCategory, isInSubCategory } from "@/lib/data";
 import type { Product } from "@/lib/data";
 import { useLanguage, useStore } from "@/lib/i18n";
-import { normalizeAisle, normalizeSearchText } from "@/lib/normalize";
+import { MAX_QUERY_LENGTH, normalizeAisle } from "@/lib/normalize";
+import { useQueryString } from "@/lib/query-string";
+import { createSearch, isUnfinishedInput, synonymsFor } from "@/lib/search";
 import { usePageMeta } from "@/lib/seo";
 import { useRecentSearches } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { zoneOfCategory, zoneStyle } from "@/lib/zones";
-import Fuse from "fuse.js";
 import { motion } from "framer-motion";
 import {
   ArrowUpDown,
-  Filter,
   Loader2,
   PackageOpen,
   Search,
   Sparkles,
   X,
 } from "lucide-react";
+import { flushSync } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
-import { Link, useLocation, useSearch } from "wouter";
+import { Link, useLocation } from "wouter";
 
 // Big categories have 200+ products; drawing every card at once made these pages slow on phones.
 const PAGE_SIZE = 40;
 
-const SEARCH_KEYS = [
-  "product_name_en",
-  "product_name_zh",
-  "brand",
-  "category_en",
-  "category_zh",
-  "sub_category_en",
-  "sub_category_zh",
-  "keywords",
-] as const;
-
 // Built once when this page's chunk loads, not on every visit to the page.
-// threshold 0.19: words of up to 5 letters must match exactly and longer ones may have one typo
-// ("tootpaste", "biscut"). At 0.3, one wrong letter in a short word was allowed, so "soda" found soap,
-// "beer" found 600 unrelated products and "chips" found chopsticks. ignoreLocation lets a word match
-// anywhere in a long name; without it, matches late in a name scored worse and some were missed.
-const fuse = new Fuse(PRODUCTS, { keys: [...SEARCH_KEYS], threshold: 0.19, ignoreLocation: true });
-
-// Synonyms are words we chose, so they match as plain text against these fields. Fuzzy-matching
-// them too ran a full Fuse pass per synonym ("milk tea" took up to 11s on a slowed phone) and pulled in
-// junk: "latte" matched every "battery", and "soda" matched hundreds of soaps.
-const searchableText = PRODUCTS.map((p) =>
-  SEARCH_KEYS.flatMap((key) => normalizeSearchText([p[key]].flat().join(" | "))).join("\n")
-);
-
-const CJK_ONLY = /^[\u3400-\u9fff]+$/;
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Tests one typed word against a product's text. Latin words match from the start of a word, so "up" isn't found in "cup". */
-function wordTest(word: string): (text: string) => boolean {
-  if (/^[a-z0-9]/.test(word)) {
-    const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(word)}`);
-    return (text) => pattern.test(text);
-  }
-  // Chinese is typed without spaces ("統一泡麵" is a brand plus a product). If no product has the
-  // whole text, look for products that have both halves of it, wherever it can be split.
-  if (CJK_ONLY.test(word) && word.length >= 4 && !searchableText.some((text) => text.includes(word))) {
-    const halves = Array.from({ length: word.length - 3 }, (_, i) => [word.slice(0, i + 2), word.slice(i + 2)]);
-    return (text) => halves.some(([a, b]) => text.includes(a) && text.includes(b));
-  }
-  return (text) => text.includes(word);
-}
-
-/**
- * Products that have every typed word, in any order and in any field. Fuse reads the query as one
- * phrase, so on its own "光泉 鮮乳" (a brand and a product) found nothing.
- */
-function findAllWords(term: string): Set<Product> {
-  const tests = term.split(" ").map(wordTest);
-  return new Set(PRODUCTS.filter((_, i) => tests.every((test) => test(searchableText[i]))));
-}
+const productSearch = createSearch(PRODUCTS);
 
 const SORTS = ["relevance", "name", "aisle"];
 
@@ -104,11 +57,9 @@ export default function SearchResults() {
   const { addSearch } = useRecentSearches();
   const [, setLocation] = useLocation();
 
-  // useSearch (not window.location.search) so query-string-only navigations
-  // like changing sort/brand re-render; wouter's useLocation only tracks the pathname.
-  const search = useSearch();
+  const search = useQueryString();
   const searchParams = useMemo(() => new URLSearchParams(search), [search]);
-  const q = searchParams.get("q") || "";
+  const q = (searchParams.get("q") || "").trim().slice(0, MAX_QUERY_LENGTH);
   const categoryId = searchParams.get("category");
   const subcategoryName = searchParams.get("subcategory");
 
@@ -124,9 +75,13 @@ export default function SearchResults() {
   const [shown, setShown] = useState(lastShown);
   const visibleCount = shown.key === listKey ? shown.count : PAGE_SIZE;
 
+  const listRef = useRef<HTMLDivElement>(null);
   const showMore = () => {
     lastShown = { key: listKey, count: visibleCount + PAGE_SIZE };
-    setShown(lastShown);
+    // Drawn right away, so focus can move to the first new product. The button may be gone after
+    // the last page, and focus would jump back to the top of the document.
+    flushSync(() => setShown(lastShown));
+    listRef.current?.children[visibleCount]?.querySelector("a")?.focus({ preventScroll: true });
   };
 
   // A new search or filter is a new list, so it starts at the top. The layout only does this when
@@ -134,8 +89,9 @@ export default function SearchResults() {
   const previousList = useRef(listKey);
   const isHistoryMove = useRef(false);
   useEffect(() => {
+    // The skip link's #main also counts as a history move, but it isn't a new list.
     const onPopState = () => {
-      isHistoryMove.current = true;
+      isHistoryMove.current = window.location.search !== previousList.current;
     };
     // Capture, so this runs before wouter's own listener re-renders the page.
     window.addEventListener("popstate", onPopState, true);
@@ -153,6 +109,7 @@ export default function SearchResults() {
   }, [q]);
 
   useEffect(() => {
+    if (isUnfinishedInput(debouncedQuery)) return;
     const params = new URLSearchParams(window.location.search);
     const next = debouncedQuery.trim();
     if (next !== (params.get("q") || "")) {
@@ -162,41 +119,15 @@ export default function SearchResults() {
     }
   }, [debouncedQuery, setLocation]);
 
-  const expandedTerms = useMemo(() => {
-    if (!q) return [];
-    const synonyms = SYNONYMS[normalizeSearchText(q)] || [];
-    return [q, ...synonyms];
-  }, [q]);
+  const synonyms = useMemo(() => synonymsFor(q), [q]);
 
-  // Products matching the text query: first those with every typed word, then the other fuzzy
-  // matches, then synonym matches. The result list and the brand list both read this, so sorting or
-  // filtering never searches again.
-  const queryMatches = useMemo(() => {
-    const matches = new Map<string, Product>();
-    const term = normalizeSearchText(q);
-    if (!term) return matches;
-
-    const fuzzy = fuse.search(term).map((res) => res.item);
-    const allWords = findAllWords(term);
-    fuzzy.filter((p) => allWords.has(p)).forEach((p) => matches.set(p.id, p));
-    allWords.forEach((p) => matches.set(p.id, p));
-    fuzzy.forEach((p) => matches.set(p.id, p));
-
-    const synonyms = expandedTerms.slice(1).map((s) => s.toLowerCase());
-    if (synonyms.length > 0) {
-      PRODUCTS.forEach((p, i) => {
-        if (!matches.has(p.id) && synonyms.some((s) => searchableText[i].includes(s))) {
-          matches.set(p.id, p);
-        }
-      });
-    }
-
-    return matches;
-  }, [q, expandedTerms]);
+  // Products matching the text query, best first. The result list and the brand list both read
+  // this, so sorting or filtering never searches again.
+  const queryMatches = useMemo(() => productSearch.match(q), [q]);
 
   const results = useMemo(() => {
     // With a query, start from the matches so "Best match" keeps their order inside a category too.
-    let filtered: Product[] = q ? Array.from(queryMatches.values()) : PRODUCTS;
+    let filtered: Product[] = q ? [...queryMatches] : PRODUCTS;
 
     if (categoryId) {
       const category = CATEGORIES.find((c) => c.id === categoryId);
@@ -264,65 +195,55 @@ export default function SearchResults() {
     selectedStore.id,
   ]);
 
-  const uniqueBrands = useMemo(() => {
-    let baseResults: Product[] = PRODUCTS;
-
-    if (categoryId) {
-      const cat = CATEGORIES.find((c) => c.id === categoryId);
-      if (cat) {
-        baseResults = baseResults.filter((p) => isInCategory(p, cat));
-      }
+  const brands = useMemo(() => {
+    const cat = categoryId ? CATEGORIES.find((c) => c.id === categoryId) : undefined;
+    const counts = new Map<string, number>();
+    for (const p of q ? queryMatches : PRODUCTS) {
+      if (cat && !isInCategory(p, cat)) continue;
+      if (subcategoryName && !isInSubCategory(p, subcategoryName)) continue;
+      counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1);
     }
-
-    if (subcategoryName) {
-      baseResults = baseResults.filter((p) => isInSubCategory(p, subcategoryName));
-    }
-
-    if (q) {
-      baseResults = baseResults.filter((p) => queryMatches.has(p.id));
-    }
-
-    const brands = new Set(baseResults.map((p) => p.brand));
-    // Keep the active brand selectable even if the new query no longer matches it,
-    // otherwise the Select renders a blank trigger with no way to see what's filtering.
-    if (brandFilter) brands.add(brandFilter);
-    return Array.from(brands).sort((a, b) => a.localeCompare(b, "en"));
+    // Keep the active brand in the list even if the new query no longer matches it.
+    if (brandFilter && !counts.has(brandFilter)) counts.set(brandFilter, 0);
+    return [...counts]
+      .map(([brand, count]) => ({ brand, count }))
+      .sort((a, b) => a.brand.localeCompare(b.brand, "en"));
   }, [q, queryMatches, categoryId, subcategoryName, brandFilter]);
 
-  const suggestions = useMemo(() => {
-    if (!q || results.length > 0) return [];
+  // Nothing in this category or brand, but the store does have matches.
+  const allMatches = q ? queryMatches.size : brandFilter ? PRODUCTS.length : 0;
+  const hiddenByFilters = results.length === 0 ? allMatches : 0;
 
-    const nameFuse = new Fuse(PRODUCTS, {
-      keys: ["product_name_en", "product_name_zh"],
-      threshold: 0.5,
-    });
-
-    const matches = nameFuse.search(q);
-    const uniqueMatches = new Set<string>();
-    const items: { name: string; id: string }[] = [];
-
-    for (const match of matches) {
-      const name =
-        language === "en"
-          ? match.item.product_name_en
-          : match.item.product_name_zh;
-
-      if (!uniqueMatches.has(name)) {
-        uniqueMatches.add(name);
-        items.push({ name, id: match.item.id });
-      }
-
-      if (items.length >= 5) break;
-    }
-
-    return items;
-  }, [q, results.length, language]);
+  const suggestions = useMemo(
+    () =>
+      q && queryMatches.size === 0
+        ? productSearch.suggest(q, language === "en" ? "product_name_en" : "product_name_zh")
+        : [],
+    [q, queryMatches, language]
+  );
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
     if (trimmed) addSearch(trimmed);
     updateParam("q", trimmed || null);
+    // On a phone, put the keyboard away so the results can be seen.
+    if (window.matchMedia("(pointer: coarse)").matches) (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  /** Searches the whole store: every filter goes, the sort order stays. */
+  const searchWholeStore = (text: string) => {
+    const params = new URLSearchParams();
+    if (text) params.set("q", text);
+    if (sortParam) params.set("sort", sortParam);
+    setQuery(text);
+    setLocation(searchUrl(params));
+  };
+
+  // Typing alone isn't remembered, because every pause would be saved. Opening a result shows the
+  // search was a real one.
+  const rememberSearch = (e: React.MouseEvent<HTMLElement>) => {
+    if (q && (e.target as HTMLElement).closest("a")) addSearch(q);
   };
 
   const updateParam = useCallback(
@@ -345,6 +266,11 @@ export default function SearchResults() {
 
   const activeCategory = categoryId ? CATEGORIES.find((c) => c.id === categoryId) : undefined;
   const isEmptyCategory = !q && !brandFilter && (!!categoryId || !!subcategoryName);
+  const emptyTitle = isEmptyCategory
+    ? t("emptyCategoryTitle")
+    : hiddenByFilters > 0
+      ? t("noResultsHere")
+      : t("noResults");
   const shortcutCategories = CATEGORIES.filter(
     (c) => c.id !== categoryId && countProducts(c) > 0
   ).slice(0, 4);
@@ -366,25 +292,27 @@ export default function SearchResults() {
   usePageMeta(metaTitle, metaDescription);
 
   return (
-    <div className="home-zone flex flex-col flex-1 min-h-screen" style={zoneStyle(activeCategory ? zoneOfCategory(activeCategory) : null)}>
+    <div className="home-zone flex flex-col flex-1" style={zoneStyle(activeCategory ? zoneOfCategory(activeCategory) : null)}>
       <div
         className={cn(
-          "px-4 min-[400px]:px-6 lg:px-8 py-3 sticky top-[var(--px-header-h)] z-40 border-b border-border",
+          "px-4 min-[400px]:px-6 lg:px-8 py-3 sticky [@media(max-height:500px)]:static top-[var(--px-header-h)] z-40 border-b border-border",
           activeCategory ? "zone-wash" : "bg-background"
         )}
       >
         <h1 className="sr-only">{metaTitle}</h1>
         <form onSubmit={handleSearch} className="relative">
-          {query !== debouncedQuery ? (
+          {query !== debouncedQuery && !isUnfinishedInput(query) ? (
             <Loader2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin pointer-events-none" aria-hidden="true" />
           ) : (
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none" strokeWidth={2.6} aria-hidden="true" />
           )}
           <Input
             type="search"
-            aria-label={t("searchPlaceholder")}
+            aria-label={t("searchProducts")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            maxLength={MAX_QUERY_LENGTH}
+            enterKeyHint="search"
             placeholder={t("searchPlaceholder")}
             className="pl-12 pr-12 h-12 bg-card border-[2.5px] border-foreground rounded-xl shadow-none text-base md:text-base [&::-webkit-search-cancel-button]:hidden"
           />
@@ -393,19 +321,19 @@ export default function SearchResults() {
               type="button"
               onClick={clearSearch}
               aria-label={t("clearSearch")}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-1 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </form>
 
-        {expandedTerms.length > 1 && (
+        {synonyms.length > 0 && (
           <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             <span className="text-xs font-medium text-muted-foreground shrink-0">
               {t("including")}:
             </span>
-            {expandedTerms.slice(1).map((term, i) => (
+            {synonyms.map((term, i) => (
               <Badge
                 key={i}
                 variant="outline"
@@ -425,7 +353,7 @@ export default function SearchResults() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 text-[13px] rounded-full pl-2.5 pr-2 gap-1.5 font-semibold bg-card border-[1.5px] border-foreground hover:bg-card"
+                className="h-10 text-[13px] rounded-full pl-2.5 pr-2 gap-1.5 font-semibold bg-card border-[1.5px] border-foreground hover:bg-card"
                 onClick={() => updateParam("category", null)}
               >
                 <span className="tape block w-4 h-2" aria-hidden="true" />
@@ -442,7 +370,7 @@ export default function SearchResults() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 text-[13px] rounded-full pl-2.5 pr-2 gap-1.5 font-semibold bg-card border-[1.5px] border-foreground hover:bg-card"
+                className="h-10 text-[13px] rounded-full pl-2.5 pr-2 gap-1.5 font-semibold bg-card border-[1.5px] border-foreground hover:bg-card"
                 onClick={() => updateParam("subcategory", null)}
               >
                 {(() => {
@@ -462,28 +390,10 @@ export default function SearchResults() {
         )}
 
         <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-1">
-          <Select
-            value={brandFilter || "all"}
-            onValueChange={(val) =>
-              updateParam("brand", val === "all" ? null : val)
-            }
-          >
-            <SelectTrigger className="h-9 text-sm w-auto min-w-[110px] gap-1.5 rounded-full bg-card border-[1.5px] border-border shadow-none">
-              <Filter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <SelectValue placeholder={t("brand")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("allBrands")}</SelectItem>
-              {uniqueBrands.map((brand) => (
-                <SelectItem key={brand} value={brand}>
-                  {brand}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <BrandPicker brands={brands} value={brandFilter} onChange={(brand) => updateParam("brand", brand)} />
 
           <Select value={sortBy} onValueChange={(val) => updateParam("sort", val)}>
-            <SelectTrigger className="h-9 text-sm w-auto min-w-[110px] gap-1.5 rounded-full bg-card border-[1.5px] border-border shadow-none">
+            <SelectTrigger aria-label={t("sortBy")} className="h-10 text-sm w-auto min-w-[110px] gap-1.5 rounded-full bg-card border-[1.5px] border-border shadow-none">
               <ArrowUpDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <SelectValue placeholder={t("sortBy")} />
             </SelectTrigger>
@@ -496,18 +406,26 @@ export default function SearchResults() {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0">
+      <div className="flex-1">
+        {/* Always on the page, so a screen reader also hears it when a search finds nothing. */}
+        <p className="sr-only" role="status">
+          {results.length > 0
+            ? `${results.length} ${results.length === 1 ? t("resultCount") : t("resultsCount")}`
+            : emptyTitle}
+        </p>
         {results.length > 0 ? (
-          <div className="h-full flex flex-col">
-            <div className="flex justify-between items-center px-4 min-[400px]:px-6 lg:px-8 pt-4 pb-3 shrink-0">
-              <h2 className="font-extrabold text-base tabular-nums" aria-live="polite">
+          <div>
+            <div className="px-4 min-[400px]:px-6 lg:px-8 pt-4 pb-3">
+              <h2 className="font-extrabold text-base tabular-nums">
                 {results.length} {results.length === 1 ? t("resultCount") : t("resultsCount")}
               </h2>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 min-[400px]:px-6 lg:px-8 pb-6">
+            <div className="px-4 min-[400px]:px-6 lg:px-8 pb-6">
               <motion.div
                 key={listKey}
+                ref={listRef}
+                onClickCapture={rememberSearch}
                 className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"
               >
                 {results.slice(0, visibleCount).map((product, index) => (
@@ -547,7 +465,7 @@ export default function SearchResults() {
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
-            className="py-12 px-4 flex flex-col items-center text-center overflow-y-auto h-full"
+            className="py-12 px-4 flex flex-col items-center text-center"
           >
             <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
               {isEmptyCategory ? (
@@ -558,12 +476,19 @@ export default function SearchResults() {
             </div>
 
             <h2 className="text-lg font-bold text-foreground mb-2 max-w-sm">
-              {isEmptyCategory ? t("emptyCategoryTitle") : t("noResults")}
+              {emptyTitle}
             </h2>
-            {isEmptyCategory && (
+            {(isEmptyCategory || hiddenByFilters > 0) && (
               <p className="text-sm text-muted-foreground max-w-sm">
-                {t("emptyCategoryDesc")}
+                {isEmptyCategory ? t("emptyCategoryDesc") : t("noResultsHereDesc")}
               </p>
+            )}
+            {hiddenByFilters > 0 && (
+              <Button className="mt-5 min-h-11 px-6 rounded-full" onClick={() => searchWholeStore(q)}>
+                {language === "en"
+                  ? `Show ${hiddenByFilters} ${hiddenByFilters === 1 ? "match" : "matches"} from the whole store`
+                  : `看整間門市的 ${hiddenByFilters} 筆結果`}
+              </Button>
             )}
 
             {suggestions.length > 0 && (
@@ -573,18 +498,15 @@ export default function SearchResults() {
                   {t("didYouMean")}
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
-                  {suggestions.map((s, i) => (
+                  {suggestions.map((name) => (
                     <Button
-                      key={i}
+                      key={name}
                       variant="outline"
                       size="sm"
-                      className="rounded-full h-9 text-sm bg-card border-[1.5px] hover:border-foreground"
-                      onClick={() => {
-                        setQuery(s.name);
-                        updateParam("q", s.name);
-                      }}
+                      className="rounded-2xl h-auto min-h-10 py-1.5 text-sm whitespace-normal bg-card border-[1.5px] hover:border-foreground"
+                      onClick={() => searchWholeStore(name)}
                     >
-                      {s.name}
+                      {name}
                     </Button>
                   ))}
                 </div>
@@ -604,7 +526,7 @@ export default function SearchResults() {
                         href={`/category/${cat.id}`}
                         className="group flex items-center gap-3 min-h-12 px-3 rounded-xl bg-card border-[1.5px] border-border transition-colors duration-150 ease-out hover:border-foreground"
                       >
-                        <span className="tape-quiet group-hover:bg-[var(--zone)] block w-10 h-3 shrink-0 transition-colors duration-150" aria-hidden="true" />
+                        <span className="tape-quiet rounded-r-full group-hover:bg-[var(--zone)] block w-10 h-3 shrink-0 transition-colors duration-150" aria-hidden="true" />
                         <span className="flex-1 min-w-0 text-sm font-semibold">{language === "en" ? cat.en : cat.zh}</span>
                         <span className="text-xs text-muted-foreground tabular-nums">
                           {count} {count === 1 ? t("itemCount") : t("itemsCount")}

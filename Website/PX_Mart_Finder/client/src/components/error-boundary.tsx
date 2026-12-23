@@ -1,5 +1,6 @@
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n";
+import { useQueryString } from "@/lib/query-string";
 import { isReloading } from "@/lib/stale-chunk";
 import { Home, RefreshCw, TriangleAlert } from "lucide-react";
 import { Component, type ReactNode } from "react";
@@ -37,7 +38,7 @@ class Boundary extends Component<{ location: string; children: ReactNode }, { fa
     return { failed: true };
   }
 
-  // Another path may work fine, so one failed page doesn't block the rest of the app.
+  // Another page, or another search, may work fine, so one failure doesn't block the rest of the app.
   componentDidUpdate(previous: { location: string }) {
     if (this.state.failed && previous.location !== this.props.location) {
       this.setState({ failed: false });
@@ -52,6 +53,7 @@ class Boundary extends Component<{ location: string; children: ReactNode }, { fa
 
 /** Shows a message inside the layout when a page can't load or crashes, instead of a blank screen. */
 export function ErrorBoundary({ children }: { children: ReactNode }) {
-  const [location] = useLocation();
-  return <Boundary location={location}>{children}</Boundary>;
+  const [path] = useLocation();
+  const search = useQueryString();
+  return <Boundary location={path + search}>{children}</Boundary>;
 }

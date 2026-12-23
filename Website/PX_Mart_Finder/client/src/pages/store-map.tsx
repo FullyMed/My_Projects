@@ -2,13 +2,15 @@ import { StorePlan } from "@/components/store-plan";
 import { buttonVariants } from "@/components/ui/button";
 import { PRODUCTS, STORE_LIST } from "@/lib/data";
 import { useLanguage, useStore } from "@/lib/i18n";
+import { shelfLabel } from "@/lib/normalize";
+import { useQueryParams } from "@/lib/query-string";
 import { usePageMeta } from "@/lib/seo";
 import { aislesForStore, AISLE_NUMBERS, productsWithAisles } from "@/lib/store-layout";
 import { cn } from "@/lib/utils";
 import { zoneStyle } from "@/lib/zones";
 import { Maximize2, Minimize2, Route } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useSearch } from "wouter";
+import { Link, useLocation } from "wouter";
 
 export default function StoreMap() {
   const { t, language } = useLanguage();
@@ -17,7 +19,7 @@ export default function StoreMap() {
   const [zoomed, setZoomed] = useState(true);
   const mapRef = useRef<HTMLDivElement>(null);
 
-  const searchParams = new URLSearchParams(useSearch());
+  const searchParams = useQueryParams();
   const storeId = searchParams.get("store");
   const aisles = aislesForStore(selectedStore.id);
 
@@ -49,6 +51,15 @@ export default function StoreMap() {
       setStore(foundStore);
     }
   }, [storeId]);
+
+  // Picking another branch drops the link's branch from the URL. Left there, coming Back to this
+  // page would switch the branch again.
+  const branch = useRef(selectedStore.id);
+  useEffect(() => {
+    if (branch.current === selectedStore.id) return;
+    branch.current = selectedStore.id;
+    if (storeId && storeId !== selectedStore.id) setLocation("/store-map", { replace: true });
+  }, [selectedStore.id]);
 
   // A new aisle zooms in again.
   useEffect(() => {
@@ -121,7 +132,7 @@ export default function StoreMap() {
                         {language === "en" ? linkedProduct.product_name_en : linkedProduct.product_name_zh}
                       </p>
                       <p className="text-sm text-muted-foreground mt-0.5">
-                        {t("aisle")} {target.aisle} · {t("shelf")} {productLoc.shelf} · {sectionName(target)}
+                        {t("aisle")} {target.aisle} · {shelfLabel(productLoc.shelf, language)} · {sectionName(target)}
                       </p>
                     </>
                   ) : (
@@ -136,7 +147,7 @@ export default function StoreMap() {
               </div>
             )}
 
-            <figure className="relative rounded-2xl border-[1.5px] border-border bg-card overflow-hidden">
+            <figure className="rounded-2xl border-[1.5px] border-border bg-card overflow-hidden">
               <figcaption className="flex items-center gap-2 px-3 py-2 border-b-[1.5px] border-border text-xs font-semibold">
                 <span className="rounded-full bg-foreground text-background px-2 py-0.5">{t("demoChip")}</span>
                 {t("demoAisleMap")}
@@ -147,21 +158,24 @@ export default function StoreMap() {
                 zoomed={zoomed}
                 onPick={pickAisle}
                 label={planLabel}
-                className="lg:max-h-[max(22rem,calc(100dvh-var(--px-header-h)-15rem))]"
+                className="lg:max-h-[max(22rem,calc(100dvh-var(--px-header-h)-18.5rem))]"
               />
+              {/* Under the plan, not on it: floating there it covered the checkouts. */}
               {target && (
-                <button
-                  type="button"
-                  onClick={() => setZoomed((z) => !z)}
-                  className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-card border-[1.5px] border-foreground text-sm font-semibold shadow-[0_4px_12px_rgba(22,25,29,0.12)] transition-transform duration-150 ease-out active:scale-[0.97]"
-                >
-                  {zoomed ? (
-                    <Minimize2 className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4" aria-hidden="true" />
-                  )}
-                  {zoomed ? t("showWholeStore") : t("zoomToAisle")}
-                </button>
+                <div className="flex justify-end px-3 py-2.5 border-t-[1.5px] border-border">
+                  <button
+                    type="button"
+                    onClick={() => setZoomed((z) => !z)}
+                    className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-card border-[1.5px] border-foreground text-sm font-semibold transition-transform duration-150 ease-out active:scale-[0.97]"
+                  >
+                    {zoomed ? (
+                      <Minimize2 className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    {zoomed ? t("showWholeStore") : t("zoomToAisle")}
+                  </button>
+                </div>
               )}
             </figure>
           </div>
@@ -214,7 +228,7 @@ export default function StoreMap() {
               {unmapped.length > 0 && (
                 <p>
                   {language === "en"
-                    ? `Aisles ${unmapped.join(", ")} have no products in this demo yet, so they stay grey.`
+                    ? `Aisles ${unmapped.join(", ")} have no products in this demo yet, so they stay gray.`
                     : `走道 ${unmapped.join("、")} 在這個示範裡還沒有商品，所以是灰色的。`}
                 </p>
               )}
@@ -224,7 +238,7 @@ export default function StoreMap() {
                   : `這間門市的 ${PRODUCTS.length.toLocaleString("zh-TW")} 項商品中，有 ${mappedCount} 項有走道資訊。`}
               </p>
               <p>
-                <Link href="/search" className="font-semibold text-foreground underline underline-offset-4">
+                <Link href="/search" className="inline-block py-1.5 font-semibold text-foreground underline underline-offset-4">
                   {t("searchProducts")}
                 </Link>
               </p>

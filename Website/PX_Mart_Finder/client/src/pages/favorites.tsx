@@ -13,11 +13,15 @@ export default function Favorites() {
 
   usePageMeta(t("metaFavoritesTitle"), t("metaFavoritesDesc"));
 
-  const favoriteProducts = PRODUCTS.filter((p) => favorites.includes(p.id));
+  // Last saved first: that's the one you're most likely looking for.
+  const favoriteProducts = [...favorites]
+    .reverse()
+    .map((id) => PRODUCTS.find((p) => p.id === id))
+    .filter((p) => p !== undefined);
   const count = favoriteProducts.length;
 
   return (
-    <div className="flex flex-col flex-1 min-h-screen px-4 min-[400px]:px-6 lg:px-8 pt-6 pb-10">
+    <div className="flex flex-col flex-1 px-4 min-[400px]:px-6 lg:px-8 pt-6 pb-10">
       <header className="mb-6">
         <h1 className="text-[1.75rem] leading-tight font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
           <Heart className="w-6 h-6 text-red-600 dark:text-red-400 fill-current shrink-0" aria-hidden="true" />

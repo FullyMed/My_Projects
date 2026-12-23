@@ -5,7 +5,7 @@
 const NAME = "product-photo";
 
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void> | void) => { finished: Promise<void> };
+  startViewTransition?: (update: () => Promise<void> | void) => Record<"ready" | "finished" | "updateCallbackDone", Promise<void>>;
 };
 
 /** Resolves once the product page's photo is on screen and loaded, or after a short wait. */
@@ -17,9 +17,12 @@ function heroReady(timeoutMs = 450): Promise<void> {
       // ProductImage marks its <img> once it has faded in; an image that failed shows an icon.
       const loaded = hero?.querySelector('img[data-loaded="true"]') || (hero && !hero.querySelector("img"));
       if (loaded || performance.now() - start > timeoutMs) resolve();
-      else requestAnimationFrame(check);
+      // Not requestAnimationFrame: the browser draws no frames while a view transition waits for
+      // this promise, so it never ran, and every tap on a product froze the page for 4 seconds.
+      else setTimeout(check, 16);
     };
-    requestAnimationFrame(check);
+    // Not checked right away: React hasn't drawn the new page yet, and the old one may have a photo too.
+    setTimeout(check, 16);
   });
 }
 
@@ -53,8 +56,11 @@ export function navigateWithPhoto(photo: HTMLElement | null, navigate: () => voi
     const hero = document.querySelector<HTMLElement>("[data-hero-photo]");
     if (hero) hero.style.viewTransitionName = NAME;
   });
-  transition.finished.finally(() => {
-    photo.style.viewTransitionName = "";
-  });
+  // The browser may skip the animation (a second tap, a hidden tab). The page still changes, so
+  // that isn't an error to report.
+  const ignore = () => {};
+  transition.ready.catch(ignore);
+  transition.updateCallbackDone.catch(ignore);
+  transition.finished.catch(ignore);
   return true;
 }

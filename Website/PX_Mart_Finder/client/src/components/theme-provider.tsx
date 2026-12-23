@@ -3,6 +3,9 @@ import { readStored, writeStored } from "@/lib/storage";
 
 type Theme = "dark" | "light" | "system";
 
+/** The page background in each mode, the same as --background in index.css. */
+const THEME_COLOR = { light: "#F3F4F1", dark: "#121518" };
+
 type ThemeProviderProps = {
   children: React.ReactNode;
   defaultTheme?: Theme;
@@ -36,8 +39,14 @@ export function ThemeProvider({
     const media = window.matchMedia("(prefers-color-scheme: dark)");
 
     const apply = () => {
+      const shown = theme === "system" ? (media.matches ? "dark" : "light") : theme;
       root.classList.remove("light", "dark");
-      root.classList.add(theme === "system" ? (media.matches ? "dark" : "light") : theme);
+      root.classList.add(shown);
+      // The browser's own bars take this colour. The tags in index.html follow the system's
+      // setting, which is wrong once someone picks the other mode here.
+      document.querySelectorAll('meta[name="theme-color"]').forEach((tag) => {
+        tag.setAttribute("content", THEME_COLOR[shown]);
+      });
     };
 
     apply();

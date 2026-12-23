@@ -94,5 +94,7 @@ export function useRecentSearches() {
     });
   };
 
-  return { recent, addSearch };
+  const clearSearches = () => updateRecent(() => []);
+
+  return { recent, addSearch, clearSearches };
 }

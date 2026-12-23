@@ -15,7 +15,7 @@ export default function Privacy() {
   ];
 
   return (
-    <div className="flex flex-col flex-1 bg-background min-h-screen">
+    <div className="flex flex-col flex-1 bg-background">
       <div className="px-6 lg:px-8 py-4 border-b sticky top-[var(--px-header-h)] bg-background z-10">
         <h1 className="text-xl font-bold">{t("privacyTitle")}</h1>
       </div>

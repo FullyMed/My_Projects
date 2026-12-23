@@ -10,7 +10,7 @@ import { useGoBack } from "@/lib/go-back";
 import { useLanguage, useStore } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Check, ChevronDown, Heart, Home as HomeIcon, Map as MapIcon, MapPin, Search } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { LanguageToggle } from "./language-toggle";
 import { ThemeToggle } from "./theme-toggle";
@@ -31,8 +31,8 @@ function Sidebar() {
   const { t } = useLanguage();
 
   return (
-    <aside className="hidden lg:flex flex-col w-56 shrink-0 border-r border-border sticky top-[var(--px-header-h)] h-[calc(100vh-var(--px-header-h))] overflow-y-auto">
-      <nav className="p-3 pt-6 space-y-1">
+    <aside className="hidden lg:flex flex-col w-56 shrink-0 border-r border-border sticky top-[var(--px-header-h)] h-[calc(100dvh-var(--px-header-h))] overflow-y-auto">
+      <nav aria-label={t("mainNav")} className="p-3 pt-6 space-y-1">
         {NAV_ITEMS.map(({ href, Icon, labelKey }) => {
           const active = isNavActive(href, location);
           return (
@@ -74,7 +74,7 @@ function BottomNav() {
   const { t } = useLanguage();
 
   return (
-    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border shadow-[0_-2px_12px_rgba(22,25,29,0.06)]">
+    <nav aria-label={t("mainNav")} className="lg:hidden fixed bottom-0 left-0 right-0 z-50 pb-[var(--px-safe-b)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] bg-card border-t border-border shadow-[0_-2px_12px_rgba(22,25,29,0.06)]">
       <div className="flex h-16">
         {NAV_ITEMS.map(({ href, Icon, labelKey }) => {
           const active = isNavActive(href, location);
@@ -110,13 +110,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const goBack = useGoBack();
   const isHome = location === "/";
 
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPath = useRef(location);
+
   // SPA navigation keeps the previous page's scroll offset; start each new page at the top.
+  // The link that was pressed is gone too, so keyboard and screen reader users start at the new
+  // page's content instead of at the top of the document.
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (previousPath.current === location) return;
+    previousPath.current = location;
+    mainRef.current?.focus({ preventScroll: true });
   }, [location]);
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-dvh bg-background flex flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-card focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-foreground focus:shadow-lg"
@@ -158,7 +166,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <DropdownMenuTrigger asChild>
                 <button
                   aria-label={`${t("selectStore")}: ${language === "en" ? selectedStore.nameEn : selectedStore.nameZh}`}
-                  className="relative flex items-center min-w-0 h-9 px-2.5 rounded-full bg-card border-[1.5px] border-border text-xs font-semibold max-w-[9.5rem] transition-[border-color,transform] duration-150 ease-out hover:border-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-y-1 after:inset-x-0"
+                  className="relative flex items-center min-w-0 h-9 px-2.5 rounded-full bg-card border-[1.5px] border-border text-xs font-semibold max-w-[9.5rem] lg:max-w-none transition-[border-color,transform] duration-150 ease-out hover:border-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-y-1 after:inset-x-0"
                 >
                   <MapPin className="w-3.5 h-3.5 mr-1 shrink-0 hidden max-[359px]:block sm:block" aria-hidden="true" />
                   {/* Below 360px there's only room for a letter or two, so the pin stands alone there. */}
@@ -194,7 +202,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Body: sidebar (desktop) + main content */}
       <div className="flex flex-1 max-w-screen-xl mx-auto w-full">
         <Sidebar />
-        <main id="main" tabIndex={-1} className="flex-1 min-w-0 flex flex-col pb-16 lg:pb-0 focus:outline-none">
+        <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 min-w-0 flex flex-col pb-[var(--px-bottom-nav-h)] lg:pb-0 focus:outline-none">
           {children}
         </main>
       </div>

@@ -1,12 +1,12 @@
 {
   "name": "PX Mart Finder",
-  "short_name": "PX Mart",
+  "short_name": "PX Finder",
   "icons": [
     { "src": "/favicon_io/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/favicon_io/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
   ],
   "start_url": "/",
-  "theme_color": "#0b62da",
-  "background_color": "#f7f9fb",
+  "theme_color": "#F3F4F1",
+  "background_color": "#F3F4F1",
   "display": "standalone"
 }

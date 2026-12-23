@@ -21,7 +21,7 @@ The map is a demo layout, not the real floor plan of any branch, and it says so.
 ## Getting started
 
 ```bash
-# Install dependencies (on Windows, run this inside WSL2)
+# Install dependencies
 npm ci
 
 # Start the dev server on http://localhost:5000
@@ -30,15 +30,22 @@ npm run dev:client
 # Type-check, then build for production (output goes to dist/public)
 npx tsc --noEmit
 npm run build
+
+# Unit tests (search and product data)
+npm test
+
+# Browser checks on the build above, in your installed Chrome
+npm install --no-save playwright-core
+npm run test:browser
 ```
 
-On Windows, install and run on the same side: either `npm ci` and the app both inside WSL2, or both in Windows itself (that works too, with Node 26). If you install `node_modules` on one side and run the app on the other, esbuild and Rollup fail with native binary errors.
+It runs on Windows, macOS and Linux with Node 22 or newer. If you use WSL2 on Windows, install and run on the same side. If you install `node_modules` on one side and run the app on the other, esbuild and Rollup fail with native binary errors.
 
 ## Deployment
 
 Netlify hosts the site, using the settings in `netlify.toml`. It runs `npm run build` on Node 22, publishes `dist/public`, and adds security headers, including a Content Security Policy. The build also writes `sitemap.xml` from the product and category data, so the sitemap stays in step when you add products.
 
-A push to `main` on GitHub deploys the site on its own. The build takes about a minute.
+A push to `main` on GitHub deploys the site on its own. The build takes about a minute. GitHub Actions also runs the type-check, the unit tests and the build on every change to this project.
 
 If the domain changes, update it in four places: `script/sitemap.ts`, `client/src/lib/seo.ts`, `client/public/robots.txt`, and `client/index.html` (the `og:image` and `twitter:image` tags and the structured data).
 
@@ -56,9 +63,10 @@ npx vite preview --port 5001
 - See the aisle and shelf for each product, per branch.
 - Browse 23 categories and their subcategories. Each one shows how many products it has. Every category has products now; the one empty subcategory (Clothing, Bags) says "Coming soon" instead of leading to a blank page.
 - Products without aisle data say so plainly ("No aisle info for this branch yet") instead of showing a made-up location.
-- Filter by brand and sort by best match (also inside a category), name or aisle order. The filters live in the URL, so the back button and shared links keep them.
+- Filter by brand, with a searchable list that shows how many products each brand has, and sort by best match (also inside a category), name or aisle order. The filters live in the URL, so the back button and shared links keep them.
 - Long result lists show 40 products at a time, with a "Show more" button for the next 40.
-- Get "Did you mean" suggestions when a search finds nothing.
+- Get "Did you mean" suggestions when a search finds nothing. If your filters hide every match, one tap shows the matches from the whole store.
+- See your recent searches on Home, and clear them when you like.
 - Save products with the heart button. Saved products stay in your browser and match across open tabs.
 - Switch between the Wufeng branch and the two demo branches.
 - Open the demo store map. It draws the route from the entrance to the aisle and lists every aisle that has data, so you can tap one to see where it is.
@@ -91,16 +99,17 @@ A few things under the hood:
 ```
 client/
   src/
-    components/    Layout, ProductCard, ProductImage, StorePlan (the SVG map), ErrorBoundary,
-                   LanguageToggle, ThemeToggle
+    components/    Layout, ProductCard, ProductImage, StorePlan (the SVG map), BrandPicker,
+                   ErrorBoundary, LanguageToggle, ThemeToggle
     pages/         Home, Search, Category, Product, Saved, Store map, Terms, Privacy, 404
-    lib/           data.ts, i18n.ts, storage.ts, favorites-provider.tsx, normalize.ts, seo.ts,
+    lib/           data.ts, search.ts, query-string.ts, i18n.ts, storage.ts, favorites-provider.tsx, normalize.ts, seo.ts,
                    go-back.ts, stale-chunk.ts, boot-error.ts, zones.ts (category colours),
                    store-layout.ts (demo floor plan), photo-transition.ts
     data/          products.json, categories.json
   public/Images/   Product photos, grouped by category
   public/fonts/    Atkinson Hyperlegible Next (self-hosted)
-script/            Build script, sitemap generator, image compressor
+script/            Build script, sitemap generator, image compressor, link preview image
+tests/             Unit tests and browser checks
 server/            Express scaffold from the original template (not used)
 shared/            Shared types (not used)
 ```

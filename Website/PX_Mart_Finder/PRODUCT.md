@@ -23,7 +23,7 @@ A finder built around one real branch, PX Mart Wufeng (Taichung): 5,084 real pro
 - Branches: Wufeng is real; Taipei and Kaohsiung are demo placeholders.
 
 ## Capabilities and Constraints
-- Search: fuzzy matching (Fuse.js), synonyms, multi-word and unspaced Chinese queries, "Did you mean", brand filter, sorts (best match, name, aisle). 40 results at a time with "Show more".
+- Search: fuzzy matching (Fuse.js), synonyms, multi-word and unspaced Chinese queries, "Did you mean", a searchable brand filter, sorts (best match, name, aisle). 40 results at a time with "Show more".
 - 23 categories, 158 subcategories, all with products except Clothing > Bags.
 - Aisle data: only 56 products have any (Wufeng aisles 1, 2, 4, 5, 8, 9, 10, 11; Taipei 7 products; Kaohsiung none). Never guess an aisle.
 - There is no real floor plan. Any drawn map is a demo layout and must say so.

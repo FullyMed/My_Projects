@@ -273,22 +273,23 @@ Aisle numbers sit in circles: 64px (product page) and 56px (store map) zone disc
 Ink and sure, pressed with a small scale.
 - **Shape:** full pill (9999px) for most; the search button and the product page's full-width "View aisle map" use 11 to 12px corners.
 - **Primary:** ink fill, floor-white text, 700 weight, 40 to 48px tall, 16 to 20px side padding.
-- **Outline:** white card fill, 1.5px ink border, ink text, 600 weight. Used for "Show more", "Show similar items" and the map's zoom toggle.
+- **Outline:** white card fill, 1.5px ink border, ink text, 600 weight. Used for "Show more", "Show similar items" and the map's zoom toggle, which sits under the plan, never on it.
 - **Press / focus:** `active:scale-[0.97]` (0.98 for full-width), 150ms ease-out on transform only. Focus is a 2px ink outline, 2px offset. Hover effects only under `(hover: hover)`.
 
 ### Chips
-- **Quiet chip:** white fill, 1.5px floor border, 13px 600 text, 36px tall; the border turns ink on hover. Recent searches, filter pills.
+- **Quiet chip:** white fill, 1.5px floor border, 13px 600 text, 40px tall; the border turns ink on hover. Recent searches, filter pills.
+- **Brand picker:** a 40px pill that opens a white popover with a search field and brand rows (name left, muted count right).
 - **Filter chip with zone:** the same with an ink border and a small full-tape swatch (16 x 8px) before the label, for an active category filter.
 - **Demo chip:** 1.5px ink border, transparent fill, 12px 600 text, "Demo" on phones and "Unofficial demo" from sm. On the map caption it inverts to an ink fill.
 
 ### Cards / Containers
-- **Product card:** white, 16px corners, 1.5px floor border, 8px padding with 48px kept clear on the right for the heart. A 96px (112px from sm) white photo well with 12px corners, `object-contain`, never cropped. Name 15px 600, two lines max; meta line 12px muted "Brand · [swatch] Category". At the bottom either an aisle pill (ink-bordered pill, a small zone dot, "Aisle 4 · Shelf 2" in 12px 800 tabular) or a muted "No aisle info" line with a crossed-out pin. Hover: ink border and hover lift.
+- **Product card:** white, 16px corners, 1.5px floor border, 8px padding, with the top right corner kept clear for the heart. A 96px (112px from sm) white photo well with 12px corners, `object-contain`, never cropped. Name 15px 600, two lines max; meta line 12px muted "Brand · [swatch] Category". At the bottom either an aisle pill (ink-bordered pill, a small zone dot, "Aisle 4 · Shelf 2" in 12px 800 tabular) or a muted one-line "No aisle info yet" with a crossed-out pin. Hover: ink border and hover lift.
 - **Location panel:** white, 16px corners, 1.5px ink border, 16px padding, a 64px aisle disc, "Aisle X · Shelf Y" at 20px 800, then a full-width ink "View aisle map" button.
 - **No aisle panel:** floor-muted fill, no border, a crossed-out pin icon and plain words. Never red.
 
 ### Inputs / Fields
 - **Home search box:** 58px tall, white, 3px ink border, 16px corners, search lift shadow, a 22px search icon, 17px input text, and an ink Search button inside on the right. Focus draws a 3px outline 2px out in a 70% zone / ink mix.
-- **Search page box:** 48px tall, 2.5px ink border, 12px corners, no shadow, with a 36px round clear button. The bar it sits in takes the zone wash inside a category.
+- **Search page box:** 48px tall, 2.5px ink border, 12px corners, no shadow, with a 40px round clear button. The bar it sits in takes the zone wash inside a category.
 
 ### Navigation
 - **Header:** floor-coloured, sticky, 64px, bottom border. Back arrow on every page but Home; the PX Mart logo (30px, 8px corners) and "PX Mart Finder" (17px 800, hidden below 420px); the demo chip; then a branch picker pill (white, 1.5px border, short branch name on phones), theme toggle and EN / 繁中 toggle.
