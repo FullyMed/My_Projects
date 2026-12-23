@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiFetch, errorMessage } from "@/lib/api";
-import { Button, Card, ErrorText, Spinner } from "@/components/ui";
+import { Button, Card, ErrorText, Meter, PageHeader, Spinner } from "@/components/ui";
 
 type UsageSummary = {
   plan: string;
@@ -97,15 +97,12 @@ export default function BillingPage() {
   const isPro = usage.plan === "pro";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Billing</h1>
-        <p className="text-sm text-muted">Your plan and this month&apos;s AI use.</p>
-      </div>
+    <div className="flex max-w-3xl flex-col gap-6">
+      <PageHeader title="Billing" description="Your plan and this month's AI use." />
 
       {checkoutResult === "success" && (
-        <Card className="border-accent/30 bg-accent/5 p-4">
-          <p role="status" className="text-sm text-foreground">
+        <Card className="px-5 py-4">
+          <p role="status" className="font-semibold">
             {isPro
               ? "Thanks for subscribing. You're on the Pro plan now."
               : waitingForPlan
@@ -115,17 +112,17 @@ export default function BillingPage() {
         </Card>
       )}
       {checkoutResult === "cancel" && (
-        <Card className="p-4">
+        <Card className="px-5 py-4">
           <p className="text-sm text-muted">You cancelled checkout, so we didn&apos;t charge you.</p>
         </Card>
       )}
       {error && <ErrorText>{error}</ErrorText>}
 
-      <Card className="p-5">
-        <div className="flex items-center justify-between">
+      <Card className="divide-y divide-border">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7">
           <div>
-            <h2 className="text-sm font-medium text-muted">Current plan</h2>
-            <p className="mt-1 text-lg font-semibold capitalize">{usage.plan}</p>
+            <h2 className="text-sm text-muted">Current plan</h2>
+            <p className="display mt-1 text-4xl capitalize">{usage.plan}</p>
           </div>
           {isPro ? (
             <Button variant="secondary" loading={redirecting === "portal"} onClick={handleManageBilling}>
@@ -138,36 +135,32 @@ export default function BillingPage() {
           )}
         </div>
 
-        <div className="mt-5 flex flex-col gap-1.5 border-t border-border pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
-            <span className="text-muted">AI use this month (resets on the 1st)</span>
-            <span className="text-muted tabular-nums">
+        <div className="flex flex-col gap-3 p-5 sm:p-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 className="font-bold">AI use this month</h2>
+            <span className="text-sm text-muted tabular-nums">
               {usage.tokens_used.toLocaleString()} / {usage.token_limit.toLocaleString()} tokens
             </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-            <div
-              className={`h-full rounded-full ${
-                usage.tokens_used >= usage.token_limit ? "bg-danger" : "bg-accent"
-              }`}
-              style={{
-                width: `${Math.min(100, (usage.tokens_used / usage.token_limit) * 100)}%`,
-              }}
-            />
-          </div>
+          <Meter
+            value={(usage.tokens_used / usage.token_limit) * 100}
+            tone={usage.tokens_used >= usage.token_limit ? "danger" : "pen"}
+            className="h-4"
+          />
+          <p className="text-sm text-muted">Resets on the 1st.</p>
         </div>
-      </Card>
 
-      {!isPro && (
-        <Card className="p-5">
-          <h2 className="mb-2 text-sm font-medium text-muted">What the Trial plan includes</h2>
-          <ul className="list-disc pl-5 text-sm text-muted marker:text-muted">
-            <li>10 candidates</li>
-            <li>3 jobs</li>
-            <li>{usage.token_limit.toLocaleString()} AI tokens a month</li>
-          </ul>
-        </Card>
-      )}
+        {!isPro && (
+          <div className="p-5 sm:p-7">
+            <h2 className="font-bold">What the Trial plan includes</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-border-strong">
+              <li>10 candidates</li>
+              <li>3 jobs</li>
+              <li>{usage.token_limit.toLocaleString()} AI tokens a month</li>
+            </ul>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

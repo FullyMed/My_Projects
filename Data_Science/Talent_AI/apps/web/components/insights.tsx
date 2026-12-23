@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { apiFetch, errorMessage } from "@/lib/api";
-import { Badge, Button, Spinner } from "@/components/ui";
+import { Button, ErrorText, Spinner } from "@/components/ui";
 
 export type CandidateInsights = {
   summary: string;
@@ -25,8 +25,8 @@ function Section({ title, items }: { title: string; items: string[] }) {
   if (!items || items.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <h4 className="text-xs font-medium text-muted">{title}</h4>
-      <ul className="list-disc pl-5 text-sm marker:text-muted">
+      <h3 className="text-sm font-bold">{title}</h3>
+      <ul className="list-disc space-y-1 pl-4.5 text-sm marker:text-border-strong">
         {items.map((item, i) => (
           <li key={i}>{item}</li>
         ))}
@@ -103,13 +103,10 @@ export function InsightsPanel({
     );
   }
 
+  // @container: this sits in a wide ranking row and in a narrow side column.
   return (
-    <div className="flex flex-col gap-4">
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+    <div className="@container flex flex-col gap-4">
+      {error && <ErrorText>{error}</ErrorText>}
 
       {!row && !generating && (
         <div className="flex flex-wrap items-center gap-3">
@@ -127,15 +124,15 @@ export function InsightsPanel({
       )}
 
       {row && (
-        <div className="reveal flex flex-col gap-4">
-          <p className="text-sm">{row.insights.summary}</p>
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="reveal flex flex-col gap-5">
+          <p className="max-w-prose">{row.insights.summary}</p>
+          <div className="grid gap-5 @lg:grid-cols-2">
             <Section title="Strengths" items={row.insights.strengths} />
             <Section title="Gaps" items={row.insights.weaknesses} />
             <Section title="Missing qualifications" items={row.insights.missing_qualifications} />
           </div>
           <div className="flex flex-col gap-1">
-            <h4 className="text-xs font-medium text-muted">Hiring recommendation</h4>
+            <h3 className="text-sm font-bold">Hiring recommendation</h3>
             <p className="text-sm">{row.insights.hiring_recommendation}</p>
           </div>
           <Section title="Suggested interview questions" items={row.insights.interview_questions} />
@@ -148,9 +145,9 @@ export function InsightsPanel({
             >
               Regenerate
             </Button>
-            <Badge>
-              {row.model} · {row.input_tokens + row.output_tokens} tokens
-            </Badge>
+            <span className="text-xs text-muted tabular-nums">
+              {row.model}, {(row.input_tokens + row.output_tokens).toLocaleString()} tokens
+            </span>
           </div>
           <p className="text-xs text-muted">
             An AI wrote this from the anonymized resume. It can be wrong, so check it before you

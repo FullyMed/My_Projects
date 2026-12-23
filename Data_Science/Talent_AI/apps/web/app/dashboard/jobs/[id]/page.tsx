@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiFetch, errorMessage } from "@/lib/api";
-import { Badge, Button, Card, EmptyState, ErrorText, Spinner } from "@/components/ui";
+import { markUp, pensFor } from "@/lib/marks";
+import { Badge, Button, Card, EmptyState, ErrorText, Meter, PageHeader, Spinner } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InsightsPanel } from "@/components/insights";
 
 type Job = {
@@ -25,21 +27,42 @@ type MatchResult = {
 type SkillGap = { skill: string; missing_fraction: number };
 type Method = "semantic" | "tfidf" | "compare";
 
-/** Skills that match the job's required skills are highlighted. The color
- * isn't the only signal: screen readers hear "matches the job" too. They come
- * first, because only eight fit. */
-function SkillBadges({ skills, required }: { skills: string[]; required: string[] }) {
-  const req = new Set(required);
-  const ordered = [...skills.filter((s) => req.has(s)), ...skills.filter((s) => !req.has(s))];
+const MAX_OTHER_SKILLS = 6;
+
+/** The job's skills come first and always in the same order, so you can run
+ * your eye down one color. Highlighted means found, a dashed outline means not
+ * found; screen readers hear it in words. Other skills follow as plain text. */
+function Skills({ skills, pens }: { skills: string[]; pens: Map<string, number> }) {
+  const has = new Set(skills);
+  const other = skills.filter((skill) => !pens.has(skill));
   return (
-    <div className="flex flex-wrap gap-1 pt-0.5">
-      {ordered.slice(0, 8).map((skill) => (
-        <Badge key={skill} tone={req.has(skill) ? "accent" : "default"}>
-          {skill}
-          {req.has(skill) && <span className="sr-only"> (matches the job)</span>}
-        </Badge>
-      ))}
-      {ordered.length > 8 && <span className="px-1 text-xs text-muted">+{ordered.length - 8} more</span>}
+    <div className="flex flex-col gap-1.5">
+      {pens.size > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {[...pens].map(([skill, pen]) => (
+            <li key={skill} className="flex">
+              {has.has(skill) ? (
+                <Badge pen={pen}>
+                  {skill}
+                  <span className="sr-only"> (matches the job)</span>
+                </Badge>
+              ) : (
+                <span className="inline-flex items-center rounded-sheet border border-dashed border-border-strong px-1.5 py-0.5 text-xs text-muted">
+                  {skill}
+                  <span className="sr-only"> (not found)</span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {other.length > 0 && (
+        <p className="text-xs text-muted">
+          {pens.size > 0 && "Also: "}
+          {other.slice(0, MAX_OTHER_SKILLS).join(", ")}
+          {other.length > MAX_OTHER_SKILLS && ` and ${other.length - MAX_OTHER_SKILLS} more`}
+        </p>
+      )}
     </div>
   );
 }
@@ -69,9 +92,10 @@ export default function JobDetailPage() {
   const [openInsights, setOpenInsights] = useState<Set<string>>(new Set());
   const [emailReportsBusy, setEmailReportsBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const pens = useMemo(() => pensFor(job?.required_skills ?? []), [job?.required_skills]);
 
   async function handleDelete() {
-    if (!window.confirm("This job, its ranking and its AI reviews will be deleted. You can't undo this.")) return;
     setDeleting(true);
     setError(null);
     try {
@@ -193,20 +217,19 @@ export default function JobDetailPage() {
     (results?.length ?? 0) > 0 &&
     (skillGap?.length ?? 0) > 0;
 
+  const candidateHref = (candidateId: string) => `/dashboard/candidates/${candidateId}?job=${id}`;
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <a href="/dashboard/jobs" className="inline-block rounded-md py-1 text-sm text-muted hover:text-foreground">
-            ← Back to jobs
-          </a>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">{job.title}</h1>
-          <p className="text-sm text-muted tabular-nums">
-            Created {new Date(job.created_at).toLocaleDateString()}
-          </p>
-        </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title={job.title}
+        description={
+          <span className="text-sm tabular-nums">Created {new Date(job.created_at).toLocaleDateString()}</span>
+        }
+        back={{ href: "/dashboard/jobs", label: "Back to jobs" }}
+      >
         {method === "semantic" && (
-          <div className="flex shrink-0 items-center gap-2">
+          <>
             <label className="flex items-center gap-2 text-sm text-muted">
               Show top
               <input
@@ -217,201 +240,251 @@ export default function JobDetailPage() {
                 value={topKText}
                 onChange={(e) => setTopKText(e.target.value)}
                 onBlur={() => setTopKText(String(topK))}
-                className="h-10 w-16 rounded-lg border border-border bg-surface px-2.5 text-base text-foreground tabular-nums transition-colors focus:border-accent sm:text-sm"
+                className="h-10 w-16 rounded-control border border-border-strong bg-surface px-2.5 text-base text-foreground tabular-nums transition-colors hover:border-foreground focus:border-accent sm:text-sm"
               />
             </label>
             <Button loading={ranking} onClick={handleRerank}>
               {ranking ? "Ranking..." : "Re-rank"}
             </Button>
-          </div>
+          </>
         )}
-      </div>
-
-      <Card className="p-5">
-        <h2 className="mb-2 text-sm font-medium text-muted">Job description</h2>
-        <p className="whitespace-pre-wrap text-sm">{job.raw_text}</p>
-        {job.required_skills.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1">
-            {job.required_skills.map((skill) => (
-              <Badge key={skill}>{skill}</Badge>
-            ))}
-          </div>
-        )}
-        <label className="mt-4 flex items-center gap-2 border-t border-border pt-3 text-sm text-muted">
-          <input
-            type="checkbox"
-            checked={job.email_reports_enabled}
-            disabled={emailReportsBusy}
-            onChange={(e) => toggleEmailReports(e.target.checked)}
-            className="h-4 w-4 rounded border-border accent-accent"
-          />
-          Email me a weekly shortlist for this job
-        </label>
-        {/* Remove this note once SMTP + the Cloud Scheduler job are live (see README, Phase E Part 2b). */}
-        <p className="mt-1 pl-6 text-xs text-muted">
-          Weekly emails aren&apos;t being sent yet. Your choice is saved, and we&apos;ll start
-          sending once they&apos;re switched on.
-        </p>
-      </Card>
+      </PageHeader>
 
       {error && <ErrorText>{error}</ErrorText>}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Ranking method" className="inline-flex rounded-lg border border-border p-0.5">
-          {(["semantic", "tfidf", "compare"] as Method[]).map((m) => (
-            <Button
-              key={m}
-              variant={method === m ? "secondary" : "ghost"}
-              aria-pressed={method === m}
-              // A ranking that finishes late would undo a switch made meanwhile.
-              disabled={ranking}
-              onClick={() => selectMethod(m)}
-              className="min-h-9 px-3 py-1.5"
-            >
-              {m === "semantic" ? "Semantic" : m === "tfidf" ? "Keyword" : "Compare"}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <p className="-mt-4 text-xs text-muted">
-        {method === "semantic"
-          ? "Semantic ranking compares meaning, so different wording for the same skill can still match."
-          : "Keyword ranking counts shared words with the job description. It's here to compare against, and we don't save it."}
-      </p>
-
-      {ranking && method !== "semantic" && (
-        <div className="flex justify-center py-8">
-          <Spinner className="h-5 w-5 text-muted" />
-        </div>
-      )}
-
-      {method === "compare" && results && tfidfResults && !nothingRanked && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {[
-            { label: "Semantic", rows: results },
-            { label: "Keyword", rows: tfidfResults },
-          ].map(({ label, rows }) => (
-            <div key={label} className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium text-muted">{label}</h3>
-              {rows.map((result) => (
-                <Card key={result.candidate_id} className="flex items-center gap-3 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent">
-                    {result.rank}
+      {/* The ranking comes first on a phone; the job ad is there to check it against. */}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <section aria-labelledby="ranking" className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <h2 id="ranking" className="text-lg font-bold">
+              Ranking
+            </h2>
+            <div role="group" aria-label="Ranking method" className="-mx-2 flex">
+              {(["semantic", "tfidf", "compare"] as Method[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={method === m}
+                  // A ranking that finishes late would undo a switch made meanwhile.
+                  disabled={ranking}
+                  onClick={() => selectMethod(m)}
+                  className="group inline-flex min-h-10 items-center rounded-control px-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span
+                    data-active={method === m || undefined}
+                    className={`swipe px-1.5 py-1 ${method === m ? "" : "text-muted group-hover:text-foreground"}`}
+                  >
+                    {m === "semantic" ? "Semantic" : m === "tfidf" ? "Keyword" : "Compare"}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <a
-                      href={`/dashboard/candidates/${result.candidate_id}`}
-                      className="text-sm font-medium hover:text-accent"
-                    >
-                      {result.category ?? "Uncategorized"}
-                    </a>
-                    <span className="ml-2 text-xs text-muted tabular-nums">{percent(result.score)}%</span>
-                    <SkillBadges skills={result.skills} required={job.required_skills} />
-                  </div>
-                </Card>
+                </button>
               ))}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+          <p className="max-w-prose text-sm text-muted">
+            {method === "semantic"
+              ? "Semantic ranking compares meaning, so different wording for the same skill can still match."
+              : "Keyword ranking counts shared words with the job description. It's here to compare against, and we don't save it."}
+            {pens.size > 0 && " A dashed outline marks a skill we didn't find in that resume."}
+          </p>
 
-      {nothingRanked && (
-        <EmptyState
-          title={method === "semantic" ? "No ranking yet" : "No candidates to rank yet"}
-          description={
-            method === "semantic"
-              ? "Upload some resumes on the Candidates page if you haven't yet, then click Re-rank."
-              : "Upload some resumes on the Candidates page first."
-          }
-        />
-      )}
+          {ranking && method !== "semantic" && (
+            <div className="flex justify-center py-8">
+              <Spinner className="h-5 w-5 text-muted" />
+            </div>
+          )}
 
-      {method !== "compare" && displayed && displayed.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {displayed.map((result) => (
-            <Card key={result.candidate_id} className="flex flex-col gap-3 p-4">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-sm font-semibold text-accent">
-                  {result.rank}
+          {nothingRanked && (
+            <EmptyState
+              title={method === "semantic" ? "No ranking yet" : "No candidates to rank yet"}
+              description={
+                method === "semantic"
+                  ? "Upload some resumes on the Candidates page if you haven't yet, then click Re-rank."
+                  : "Upload some resumes on the Candidates page first."
+              }
+            />
+          )}
+
+          {method === "compare" && results && tfidfResults && !nothingRanked && (
+            <div className="grid items-start gap-4 md:grid-cols-2">
+              {[
+                { label: "Semantic", rows: results },
+                { label: "Keyword", rows: tfidfResults },
+              ].map(({ label, rows }) => (
+                <div key={label} className="flex min-w-0 flex-col gap-2">
+                  <h3 className="font-semibold">{label}</h3>
+                  <Card>
+                    <ol className="divide-y divide-border">
+                      {rows.map((result) => (
+                        <li key={result.candidate_id} className="flex gap-3 px-4 py-3.5">
+                          <span className="w-6 shrink-0 text-lg leading-6 font-bold tabular-nums">{result.rank}</span>
+                          <div className="flex min-w-0 flex-1 flex-col gap-2">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <a
+                                href={candidateHref(result.candidate_id)}
+                                className="min-w-0 font-semibold break-words underline-offset-4 hover:underline"
+                              >
+                                {result.category ?? "Uncategorized"}
+                              </a>
+                              <span className="shrink-0 text-sm text-muted tabular-nums">{percent(result.score)}%</span>
+                            </div>
+                            <Skills skills={result.skills} pens={pens} />
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </Card>
                 </div>
-                {/* basis-48 lets the AI button drop to its own line on a phone */}
-                <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <a
-                      href={`/dashboard/candidates/${result.candidate_id}`}
-                      className="min-w-0 font-medium hover:text-accent"
-                    >
-                      {result.category ?? "Uncategorized"}
-                    </a>
-                    <span className="shrink-0 text-xs text-muted tabular-nums">
-                      {percent(result.score)}% match
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-                    <div
-                      className="grow-bar h-full rounded-full bg-accent"
-                      style={{ width: `${Math.max(0, Math.min(100, result.score * 100))}%` }}
-                    />
-                  </div>
-                  <SkillBadges skills={result.skills} required={job.required_skills} />
-                </div>
-                {method === "semantic" && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => toggleInsights(result.candidate_id)}
-                    aria-expanded={openInsights.has(result.candidate_id)}
-                    className="ml-12 shrink-0 px-3 text-xs sm:ml-0"
-                  >
-                    {openInsights.has(result.candidate_id) ? "Hide insights" : "AI insights"}
-                  </Button>
+              ))}
+            </div>
+          )}
+
+          {method !== "compare" && displayed && displayed.length > 0 && (
+            <Card>
+              <ol className="divide-y divide-border">
+                {displayed.map((result) => {
+                  const open = openInsights.has(result.candidate_id);
+                  return (
+                    <li key={result.candidate_id} className="flex gap-3 px-4 py-5 sm:gap-5 sm:px-6">
+                      <span className="display w-8 shrink-0 text-2xl tabular-nums sm:w-12 sm:text-4xl">
+                        {result.rank}
+                      </span>
+                      <div className="flex min-w-0 flex-1 flex-col gap-3">
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <a
+                              href={candidateHref(result.candidate_id)}
+                              className="min-w-0 text-lg leading-snug font-bold break-words underline-offset-4 hover:underline"
+                            >
+                              {result.category ?? "Uncategorized"}
+                            </a>
+                            <span className="shrink-0 text-sm tabular-nums">
+                              <span className="font-bold">{percent(result.score)}%</span>{" "}
+                              <span className="text-muted">match</span>
+                            </span>
+                          </div>
+                          <Meter value={result.score * 100} className="h-2.5" />
+                        </div>
+                        <Skills skills={result.skills} pens={pens} />
+                        {method === "semantic" && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => toggleInsights(result.candidate_id)}
+                            aria-expanded={open}
+                            className="-mb-2 -ml-3 self-start px-3"
+                          >
+                            {open ? "Hide insights" : "AI insights"}
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 16 16"
+                              className={`h-4 w-4 transition-transform duration-150 ease-snappy motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="m4 6 4 4 4-4" />
+                            </svg>
+                          </Button>
+                        )}
+                        {method === "semantic" && open && (
+                          <div className="reveal border-t border-border pt-4">
+                            <InsightsPanel candidateId={result.candidate_id} jobId={id} />
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </Card>
+          )}
+        </section>
+
+        <aside aria-label="About this job" className="min-w-0">
+          <Card className="divide-y divide-border">
+            {job.required_skills.length > 0 && (
+              <div className="p-5">
+                <h2 className="font-bold">Skills we look for</h2>
+                {showSkillGap ? (
+                  <>
+                    <p className="mt-1 text-sm text-muted">
+                      How many of the ranked candidates are missing each one.
+                    </p>
+                    <ul className="mt-4 flex flex-col gap-3">
+                      {skillGap!.map(({ skill, missing_fraction }) => (
+                        <li key={skill} className="flex flex-col gap-1.5">
+                          <span className="flex items-center justify-between gap-3">
+                            <Badge pen={pens.get(skill)}>{skill}</Badge>
+                            <span className="shrink-0 text-xs text-muted tabular-nums">
+                              {(missing_fraction * 100).toFixed(0)}% missing
+                            </span>
+                          </span>
+                          <Meter value={missing_fraction * 100} tone="danger" className="h-1.5" />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <ul className="mt-3 flex flex-wrap gap-1.5">
+                    {job.required_skills.map((skill) => (
+                      <li key={skill} className="flex">
+                        <Badge pen={pens.get(skill)}>{skill}</Badge>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
-              {method === "semantic" && openInsights.has(result.candidate_id) && (
-                <div className="reveal border-t border-border pt-3">
-                  <InsightsPanel candidateId={result.candidate_id} jobId={id} />
-                </div>
-              )}
-            </Card>
-          ))}
-        </div>
-      )}
+            )}
 
-      {showSkillGap && (
-        <Card className="p-5">
-          <h2 className="mb-1 text-sm font-medium text-muted">Skill gaps in your shortlist</h2>
-          <p className="mb-4 text-xs text-muted">
-            How many of the ranked candidates are missing each required skill.
-          </p>
-          <div className="flex flex-col gap-3">
-            {skillGap!.map(({ skill, missing_fraction }) => (
-              <div key={skill} className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">{skill}</span>
-                  <span className="text-muted tabular-nums">{(missing_fraction * 100).toFixed(0)}% missing</span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-                  <div
-                    className="h-full rounded-full bg-danger"
-                    style={{ width: `${Math.max(0, Math.min(100, missing_fraction * 100))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+            <div className="p-5">
+              <h2 className="font-bold">Job description</h2>
+              <p className="mt-3 text-sm leading-relaxed break-words whitespace-pre-wrap">
+                {markUp(job.raw_text, pens)}
+              </p>
+            </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-        <p className="text-sm text-muted">Done with this job? Your candidates stay when you delete it.</p>
-        <Button
-          variant="secondary"
-          loading={deleting}
-          onClick={handleDelete}
-          className="border-danger/30 text-danger hover:bg-danger/10"
-        >
-          Delete job
-        </Button>
+            <div className="p-5">
+              <label className="flex min-h-6 items-start gap-2.5 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  checked={job.email_reports_enabled}
+                  disabled={emailReportsBusy}
+                  onChange={(e) => toggleEmailReports(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                />
+                Email me a weekly shortlist for this job
+              </label>
+              {/* Remove this note once SMTP + the Cloud Scheduler job are live (see README, Phase E Part 2b). */}
+              <p className="mt-1 pl-6.5 text-xs leading-relaxed text-muted">
+                Weekly emails aren&apos;t being sent yet. Your choice is saved, and we&apos;ll start
+                sending once they&apos;re switched on.
+              </p>
+            </div>
+
+            <div className="p-5">
+              <p className="text-sm text-muted">Done with this job? Your candidates stay when you delete it.</p>
+              <Button
+                variant="danger"
+                loading={deleting}
+                onClick={() => setConfirmingDelete(true)}
+                className="mt-3"
+              >
+                Delete job
+              </Button>
+            </div>
+          </Card>
+        </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        title="Delete this job?"
+        body="This job, its ranking and its AI reviews will be deleted. You can't undo this."
+        confirmLabel="Delete job"
+        onConfirm={handleDelete}
+        onClose={() => setConfirmingDelete(false)}
+      />
     </div>
   );
 }

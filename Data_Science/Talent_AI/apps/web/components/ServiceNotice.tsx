@@ -12,14 +12,14 @@ export function ServiceNotice() {
   return (
     <aside
       aria-label="Service notice"
-      className="border-b border-border bg-surface-hover px-4 py-3 sm:px-6"
+      className="bg-ink px-4 py-2.5 text-white dark:border-b dark:border-border sm:px-6"
     >
-      <p className="mx-auto flex max-w-5xl items-start gap-2 text-sm text-foreground">
+      <p className="mx-auto flex max-w-7xl items-start gap-2 text-sm">
         <svg
           aria-hidden="true"
           viewBox="0 0 20 20"
           fill="currentColor"
-          className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+          className="mt-0.5 h-4 w-4 shrink-0 text-pen-1"
         >
           <path
             fillRule="evenodd"

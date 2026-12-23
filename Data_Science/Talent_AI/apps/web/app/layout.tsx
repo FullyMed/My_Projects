@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Special_Gothic } from "next/font/google";
 import "./globals.css";
 import { ServiceNotice } from "@/components/ServiceNotice";
 import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// The width axis is what makes the headlines wide (.display in globals.css).
+// Next downloads the font at build time and serves it from this site.
+const specialGothic = Special_Gothic({
+  variable: "--font-special-gothic",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  axes: ["wdth"],
+  adjustFontFallback: false, // Next has no metrics for this font and would warn on every build
 });
 
 export const metadata: Metadata = {
@@ -26,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${specialGothic.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ServiceNotice />

@@ -16,46 +16,47 @@ export function LegalPageLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <nav className="border-b border-border">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <a href="/">
-            <Logo />
+    <div className="flex flex-1 flex-col">
+      <header className="bg-field text-field-foreground">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <a href="/" className="rounded-control" aria-label="Talent AI home">
+            <Logo className="text-lg" />
           </a>
-          <a href="/" className="text-sm text-muted hover:text-foreground">
-            ← Back to home
+          <a href="/" className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold underline-offset-4 hover:underline">
+            Back to home
           </a>
         </div>
-      </nav>
+        <div className="mx-auto max-w-4xl px-4 pt-8 pb-10 sm:px-6 sm:pt-14 sm:pb-14">
+          <h1 className="display text-[clamp(2.25rem,1.6rem+2.6vw,3.75rem)]">{title}</h1>
+          <p className="mt-3 text-field-muted">Last updated: {lastUpdated}</p>
+        </div>
+      </header>
 
-      <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mb-10 mt-1 text-sm text-muted">Last updated: {lastUpdated}</p>
-
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
         <div
-          className="flex flex-col gap-8 text-sm leading-relaxed text-muted
-            [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-foreground
-            [&_p]:mb-2 [&_p:last-child]:mb-0
-            [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5
-            [&_li]:leading-relaxed
-            [&_a]:text-accent [&_a]:hover:text-accent-hover
-            [&_strong]:font-medium [&_strong]:text-foreground"
+          className="flex flex-col gap-10 bg-surface p-6 leading-relaxed text-foreground shadow-sheet rounded-sheet sm:p-12
+            [&_section]:max-w-[68ch]
+            [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-tight
+            [&_p]:mb-3 [&_p:last-child]:mb-0
+            [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5 [&_li]:marker:text-border-strong
+            [&_a]:break-words [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_a]:hover:text-accent-hover
+            [&_strong]:font-semibold"
         >
           {children}
         </div>
-      </div>
+      </main>
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-3xl flex-col items-center justify-between gap-3 px-6 py-6 text-xs text-muted sm:flex-row">
-          <Logo className="text-sm" />
-          <div className="flex gap-4">
-            <a href="/terms" className="hover:text-foreground">
+      <footer className="border-t border-border-strong">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm sm:px-6">
+          <Logo />
+          <nav aria-label="Legal" className="flex gap-6">
+            <a href="/terms" className="inline-flex min-h-10 items-center rounded-sm underline-offset-4 hover:underline">
               Terms of Use
             </a>
-            <a href="/privacy" className="hover:text-foreground">
+            <a href="/privacy" className="inline-flex min-h-10 items-center rounded-sm underline-offset-4 hover:underline">
               Privacy Policy
             </a>
-          </div>
+          </nav>
         </div>
       </footer>
     </div>

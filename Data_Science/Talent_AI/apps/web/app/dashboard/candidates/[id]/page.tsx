@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { apiFetch, errorMessage } from "@/lib/api";
-import { Badge, Button, Card, ErrorText, Select, Spinner } from "@/components/ui";
+import { markUp, pensFor } from "@/lib/marks";
+import { Badge, Button, Card, ErrorText, PageHeader, Select, Spinner } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InsightsPanel } from "@/components/insights";
 
 type CandidateDetail = {
@@ -16,10 +18,30 @@ type CandidateDetail = {
   experience: string[];
   created_at: string;
 };
+type JobOption = { id: string; title: string; required_skills: string[] };
+
+function Lines({ title, lines }: { title: string; lines: string[] }) {
+  return (
+    <div className="p-5">
+      <h2 className="font-bold">{title}</h2>
+      {lines.length > 0 ? (
+        <ul className="mt-2 flex flex-col gap-1.5 text-sm break-words">
+          {lines.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-muted">None found</p>
+      )}
+    </div>
+  );
+}
 
 export default function CandidateDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  // Coming from a ranking, that job is already chosen.
+  const fromJob = useSearchParams().get("job") ?? "";
   const [candidate, setCandidate] = useState<CandidateDetail | null>(null);
   const [loading, setLoading] = useState(true);
   // Two kinds of error: one that stops the page from loading at all, and one
@@ -29,15 +51,18 @@ export default function CandidateDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [resumeLoading, setResumeLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [jobs, setJobs] = useState<{ id: string; title: string }[]>([]);
-  const [selectedJobId, setSelectedJobId] = useState<string>("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [jobs, setJobs] = useState<JobOption[]>([]);
+  const [selectedJobId, setSelectedJobId] = useState<string>(fromJob);
+  const job = jobs.find((option) => option.id === selectedJobId);
+  const pens = useMemo(() => pensFor(job?.required_skills ?? []), [job?.required_skills]);
 
   useEffect(() => {
     apiFetch<CandidateDetail>(`/candidates/${id}`)
       .then(setCandidate)
       .catch((err) => setLoadError(errorMessage(err)))
       .finally(() => setLoading(false));
-    apiFetch<{ id: string; title: string }[]>(`/jobs?limit=100`)
+    apiFetch<JobOption[]>(`/jobs?limit=100`)
       .then(setJobs)
       .catch(() => setJobs([]));
   }, [id]);
@@ -63,7 +88,6 @@ export default function CandidateDetailPage() {
   }
 
   async function handleDelete() {
-    if (!window.confirm("This candidate and their resume will be deleted. You can't undo this.")) return;
     setDeleting(true);
     setActionError(null);
     try {
@@ -88,109 +112,102 @@ export default function CandidateDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <a href="/dashboard/candidates" className="inline-block rounded-md py-1 text-sm text-muted hover:text-foreground">
-            ← Back to candidates
-          </a>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">
-            {candidate.category ?? "Uncategorized candidate"}
-          </h1>
-          <p className="text-sm text-muted tabular-nums">
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title={candidate.category ?? "Uncategorized candidate"}
+        description={
+          <span className="text-sm tabular-nums">
             Uploaded {new Date(candidate.created_at).toLocaleDateString()}
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Button variant="secondary" loading={resumeLoading} onClick={handleViewResume}>
-            View resume
-          </Button>
-          <Button
-            variant="secondary"
-            loading={deleting}
-            onClick={handleDelete}
-            className="border-danger/30 text-danger hover:bg-danger/10"
-          >
-            Delete
-          </Button>
-        </div>
-      </div>
+          </span>
+        }
+        back={
+          fromJob
+            ? { href: `/dashboard/jobs/${encodeURIComponent(fromJob)}`, label: "Back to the ranking" }
+            : { href: "/dashboard/candidates", label: "Back to candidates" }
+        }
+      >
+        <Button variant="secondary" loading={resumeLoading} onClick={handleViewResume}>
+          View resume
+        </Button>
+        <Button variant="danger" loading={deleting} onClick={() => setConfirmingDelete(true)}>
+          Delete
+        </Button>
+      </PageHeader>
 
       {actionError && <ErrorText>{actionError}</ErrorText>}
 
-      <Card className="p-5">
-        <h2 className="mb-3 text-sm font-medium text-muted">Skills</h2>
-        <div className="flex flex-wrap gap-1.5">
-          {candidate.skills.length > 0 ? (
-            candidate.skills.map((skill) => (
-              <Badge key={skill} tone="accent">
-                {skill}
-              </Badge>
-            ))
-          ) : (
-            <span className="text-sm text-muted">None found</span>
-          )}
-        </div>
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[23rem_minmax(0,1fr)]">
+        <Card className="min-w-0 divide-y divide-border">
+          <div className="p-5">
+            <h2 className="mb-3 font-bold">AI insights</h2>
+            <Select
+              aria-label="Job to review this candidate against"
+              value={job?.id ?? ""}
+              onChange={(event) => setSelectedJobId(event.target.value)}
+            >
+              <option value="">Choose a job…</option>
+              {jobs.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.title}
+                </option>
+              ))}
+            </Select>
+            <div className="mt-4">
+              {/* Keyed by job, so a review still being written for one job can't
+                  show up under another one picked meanwhile. */}
+              <InsightsPanel key={job?.id ?? ""} candidateId={id} jobId={job?.id ?? null} />
+            </div>
+          </div>
 
-      <Card className="p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-medium text-muted">AI insights</h2>
-          <Select
-            aria-label="Job to review this candidate against"
-            value={selectedJobId}
-            onChange={(event) => setSelectedJobId(event.target.value)}
-            className="py-2 sm:w-auto sm:max-w-xs"
-          >
-            <option value="">Choose a job…</option>
-            {jobs.map((job) => (
-              <option key={job.id} value={job.id}>
-                {job.title}
-              </option>
-            ))}
-          </Select>
-        </div>
-        {/* Keyed by job, so a review still being written for one job can't
-            show up under another one picked meanwhile. */}
-        <InsightsPanel key={selectedJobId} candidateId={id} jobId={selectedJobId || null} />
-      </Card>
+          <div className="p-5">
+            <h2 className="font-bold">Skills</h2>
+            {candidate.skills.length > 0 ? (
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {candidate.skills.map((skill) => (
+                  <li key={skill} className="flex">
+                    <Badge pen={pens.get(skill)}>
+                      {skill}
+                      {pens.has(skill) && <span className="sr-only"> (matches the job)</span>}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-muted">None found</p>
+            )}
+          </div>
 
-      <Card className="p-5">
-        <h2 className="mb-3 text-sm font-medium text-muted">Education</h2>
-        {candidate.education.length > 0 ? (
-          <ul className="flex flex-col gap-1 text-sm">
-            {candidate.education.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        ) : (
-          <span className="text-sm text-muted">None found</span>
-        )}
-      </Card>
+          <Lines title="Education" lines={candidate.education} />
+          <Lines title="Experience" lines={candidate.experience} />
+        </Card>
 
-      <Card className="p-5">
-        <h2 className="mb-3 text-sm font-medium text-muted">Experience</h2>
-        {candidate.experience.length > 0 ? (
-          <ul className="flex flex-col gap-1 text-sm">
-            {candidate.experience.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        ) : (
-          <span className="text-sm text-muted">None found</span>
-        )}
-      </Card>
+        <section aria-labelledby="resume-text" className="min-w-0">
+          <h2 id="resume-text" className="text-lg font-bold">
+            Resume text used for matching
+          </h2>
+          <p className="mt-1 mb-4 max-w-prose text-sm text-muted">
+            We remove the names, email addresses and phone numbers we can find before ranking or
+            AI review. We can miss some, especially unusual name formats.{" "}
+            {pens.size > 0
+              ? "The skills this job asks for are highlighted."
+              : "Choose a job to highlight the skills it asks for."}
+          </p>
+          <Card className="px-5 py-7 sm:px-12 sm:py-12">
+            <div className="resume-serif max-w-[72ch] text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap">
+              {markUp(candidate.anonymized_text, pens)}
+            </div>
+          </Card>
+        </section>
+      </div>
 
-      <Card className="p-5">
-        <h2 className="mb-1 text-sm font-medium text-muted">Resume text used for matching</h2>
-        <p className="mb-3 text-xs text-muted">
-          We remove the names, email addresses and phone numbers we can find before ranking or
-          AI review. We can miss some, especially unusual name formats.
-        </p>
-        <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap text-sm text-foreground">
-          {candidate.anonymized_text}
-        </pre>
-      </Card>
+      <ConfirmDialog
+        open={confirmingDelete}
+        title="Delete this candidate?"
+        body="This candidate and their resume will be deleted. You can't undo this."
+        confirmLabel="Delete"
+        onConfirm={handleDelete}
+        onClose={() => setConfirmingDelete(false)}
+      />
     </div>
   );
 }

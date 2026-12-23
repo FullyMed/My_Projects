@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Logo } from "@/components/ui";
+import { AuthShell } from "@/components/AuthShell";
+import { buttonClass } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -11,23 +12,17 @@ export const metadata: Metadata = {
 // globals.css's light/dark theming -- no separate styling needed.
 export default function NotFound() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-8 px-6">
-      <Logo className="text-lg" />
-      <div className="flex flex-col items-center gap-3 text-center">
-        <p className="text-sm font-medium text-accent">404</p>
-        <h1 className="max-w-md text-3xl font-semibold tracking-tight">
-          We can&apos;t find that page
-        </h1>
-        <p className="max-w-sm text-muted">
-          The link may be broken, or the page may have moved.
-        </p>
+    <AuthShell>
+      <div aria-hidden="true" className="mb-6 flex flex-col gap-2">
+        <span className="redacted h-6 w-1/2" />
+        <span className="redacted h-3 w-4/5" />
+        <span className="redacted h-3 w-3/5" />
       </div>
-      <a
-        href="/"
-        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-accent-foreground transition-[background-color,transform] duration-150 ease-snappy hover:bg-accent-hover motion-safe:active:scale-[0.97]"
-      >
+      <h1 className="display text-3xl">We can&apos;t find that page</h1>
+      <p className="mt-3 text-muted">The link may be broken, or the page may have moved.</p>
+      <a href="/" className={buttonClass("primary", "mt-6")}>
         Back to home
       </a>
-    </main>
+    </AuthShell>
   );
 }

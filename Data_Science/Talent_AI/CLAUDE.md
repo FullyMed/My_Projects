@@ -7,25 +7,30 @@ convention or gotcha changes, the README whenever a feature or phase changes.
 Live-service notes (backend URL, Supabase project, pause/restore steps) live
 in `docs/OPERATIONS.md` since 2026-12-11, not in the README.
 
-## Next steps (as of 2026-12-23)
+## Next steps (as of 2026-12-24)
 
-**A 2026-12-23 fix and improvement pass is in the working tree, not committed
-yet** (240 tests, `tsc`, lint, `next build`, a browser check against a mock
-API and a run of all 16 migrations on a throwaway Postgres pass). What it
-changed is under "2026-12-23 fix pass" below. Three things for the owner after
-the push:
+**The website was redesigned on 2026-12-23 at the owner's request and isn't
+committed yet.** Only `apps/web` and the docs changed: no API, database or env
+change, no new package. The look is in `DESIGN.md`, the audience and the claims
+we can make in `PRODUCT.md`, the practical rules under "Design rules" below.
+`tsc`, lint and `next build` pass, and so did 42 browser checks against a mock
+API and a look at 12 pages in 5 widths (320 to 1920px), light and dark (WCAG AA
+contrast, sideways scroll, one `<h1>`). It hasn't been tried on a real phone.
+
+**A 2026-12-23 fix and improvement pass is committed, pushed and live on
+Vercel** (240 tests, `tsc`, lint, `next build`, a browser check against a mock
+API and a run of all 16 migrations on a throwaway Postgres pass; the first
+GitHub Actions run passed too). What it changed is under "2026-12-23 fix pass"
+below. The owner added the reset page to Supabase's Redirect URLs the same day,
+and decided that the billing upgrade, the API redeploy and the legal review
+wait until the project is ready to publish. Two things are left:
 
 - **Migration `0016` isn't applied to the live database yet.** It adds two
   indexes and the 10 MB, PDF-only limits on the `resumes` bucket. The code
   works without it.
-- **Add `https://my-projects-zeta-three.vercel.app/reset-password` and
-  `http://localhost:3000/reset-password` to the Redirect URLs** in Supabase
-  (Authentication, URL Configuration). Without that, the link in a
-  password-reset email opens the home page instead.
 - **Six resume PDFs from deleted test tenants are still in Storage**
   (uploaded 2026-08-07 to 08-28). Deleting a tenant's rows doesn't delete its
   files. Remove them only with the owner's OK.
-
 
 **A 2026-12-17 fix pass is committed and pushed (`a535356`)** (175
 tests, `tsc`, `next build` and a browser check against a mock API pass; no
@@ -93,10 +98,15 @@ these is still open, and delete an item here once it's done.
    fixes, the 2026-12-15 keyword ranking fix and the 2026-12-17 API fixes. Command under "Deployment"; in his cmd terminal, with no
    leading `&`. Check it worked: call `/jobs` with a `Basic x` auth header
    and expect "You need to log in first.".
-2. **Rotate the OpenAI API key (owner).** It was pasted into an earlier
-   chat. Create a new key, set it with `--update-env-vars OPENAI_API_KEY=...`
-   (that key only), then delete the old one in OpenAI.
-3. **Switch on the weekly email (owner, with help).** Set `SMTP_HOST`,
+2. **Finish rotating the OpenAI API key (owner).** The new key is in the local
+   `apps/api/.env`, and a real AI review with it worked on 2026-12-23. Still to
+   do: delete the old key in OpenAI (it was pasted into an earlier chat), and
+   at the redeploy give Cloud Run the new one with
+   `--update-env-vars OPENAI_API_KEY=...` (that key only).
+3. **Switch on the weekly email (owner, with help).** It has to wait for the
+   API and Cloud Scheduler, which both need Google Cloud billing. The `SMTP_*`
+   values and `REPORT_TRIGGER_SECRET` are already in the local `apps/api/.env`,
+   and signing in to Gmail with them worked on 2026-12-23. Set `SMTP_HOST`,
    `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` and
    `REPORT_TRIGGER_SECRET` on Cloud Run with a small YAML holding only those
    keys (see "Environment"), then create a weekly Cloud Scheduler job that
@@ -554,16 +564,17 @@ for it. Saving the new password logs out every other session.
 
 ### Favicon and app icons (`apps/web/app/`)
 
-All generated in code with `next/og`'s `ImageResponse`, sharing one visual
-(`app/_lib/icon-badge.tsx::IconBadge`: an indigo `#4f46e5` rounded square
-with a white "T") so the mark can't drift between sizes:
+All generated in code with `next/og`'s `ImageResponse`, sharing one drawing
+(`app/_lib/icon-badge.tsx::IconBadge`: an ink square with a white T whose
+crossbar is a yellow highlighter stroke) so the mark can't drift between sizes.
+`Logo` in `components/ui.tsx` has the same paths; change both together:
 
 | File | Purpose | Size |
 |---|---|---|
 | `icon.tsx` | Browser tab favicon (Next's special `icon` convention) | 32×32 |
 | `apple-icon.tsx` | iOS "Add to Home Screen" (special `apple-icon` convention) | 180×180 |
 | `icon-192/route.tsx`, `icon-512/route.tsx` | Plain route handlers, **not** the special convention (it allows one size per file); they give `manifest.ts` fixed-size PNGs to point at | 192×192, 512×512 |
-| `manifest.ts` | PWA manifest. Its `theme_color` and `background_color` must match `globals.css`'s `--accent` and `--background` if either changes | |
+| `manifest.ts` | PWA manifest. Its `theme_color` and `background_color` must match `globals.css`'s `--surface` and `--background` if either changes | |
 
 There's no static `favicon.ico`, on purpose. `icon.tsx` already covers the
 tab favicon through Next's generated `<link rel="icon">`, and the special
@@ -577,8 +588,8 @@ One root-level `not-found.tsx`. Since v13.3.0, Next.js also uses the root one
 for any unmatched URL, not only an explicit `notFound()` call, so one file is
 enough (this app has a single root layout and doesn't need the experimental
 `global-not-found.js`). It renders inside `app/layout.tsx`, so it gets
-`globals.css`'s light and dark theming for free. It matches `app/page.tsx`
-(the landing page): same `Logo`, same plain `<a>` styled as a button. This app
+`globals.css`'s light and dark theming for free. It uses `AuthShell`, like the
+login pages, and a plain `<a>` with `buttonClass()`. This app
 doesn't use `next/link` anywhere, and matching that here is deliberate, not a
 missed lint fix. "Back to home" always points at `/`, not the dashboard: a
 signed-out visitor can hit a 404, and `/` is right either way.
@@ -673,54 +684,68 @@ and Stop Slop skills. Keep new text in the same style.
 
 ## Design rules
 
-On 2026-10-19 the owner had the UI reviewed and fixed with the UI/UX Pro Max,
-taste-skill (redesign-existing-projects), Frontend Design and Emil Kowalski
-skills. It was a fix pass, not a redesign: same Geist type, indigo accent and
-zinc neutrals. Keep new UI to these rules.
+The 2026-12-23 redesign ("the marked-up pile", made with the Impeccable,
+taste-skill and Emil Kowalski skills) replaced the look from 2026-10-19 and
+kept its accessibility rules. **`DESIGN.md` says what the colors, type and
+motion mean; read it before you change how something looks.** This is the part
+that breaks when you don't know it.
 
 - **Theme tokens live in `app/globals.css`.** Use the Tailwind names
-  (`bg-surface`, `text-muted`, `border-border`, `border-border-strong`,
-  `text-danger`, `text-success`), never raw hex. `color-scheme: light dark`
-  is set so native controls (checkboxes, selects, number inputs, scrollbars)
-  follow dark mode. Dark mode has its own `--danger` and `--success`,
-  because the light ones fall under 4.5:1 on dark surfaces. Light `--muted` is
-  `#66666e`, not zinc-500, so muted text keeps 4.5:1 on `--surface-hover`
-  too. Every page passed a WCAG AA text-contrast audit in light and dark at
-  375px and 1280px on 2026-10-19; re-run one if you change a token.
+  (`bg-surface`, `text-muted`, `bg-primary`, `text-accent`, `bg-field`,
+  `text-danger`), never raw hex. `accent` is the blue pen for links and focus;
+  the main button is `primary`. `color-scheme: light dark` makes native
+  controls follow dark mode. If you change a token, check contrast (4.5:1) in
+  light and dark again, on `--background`, `--surface` and `--surface-hover`.
+- **One highlighter color per required skill** (`lib/marks.tsx`): `pensFor()`
+  gives each skill its color, `markUp()` highlights them in a text and turns
+  `[NAME]`, `[EMAIL]`, `[PHONE]` and `[HANDLE]` into black bars. The colors go
+  by the order of `required_skills`, so pass that list as it came. From the
+  sixth skill on, colors repeat.
+- **Color is never the only signal.** Matching skills add "(matches the job)"
+  and missing ones "(not found)" as `sr-only` text.
+- **Shared parts** (`components/ui.tsx`): `PageHeader` for a page's title, way
+  back and buttons; `buttonClass()` for a link that looks like a button;
+  `Meter` for any bar (it's hidden from screen readers, so the number has to
+  stand next to it); `Badge pen={...}` for a skill. `AuthShell` is the login
+  pages' frame.
+- **Deleting** asks through `ConfirmDialog`, not `window.confirm`. "Keep it"
+  has the focus, Escape closes it, and focus goes back to the button.
+- **`?job=<id>` on a candidate's page** chooses that job: its skills are
+  highlighted and the way back leads to the ranking. Links from a ranking add
+  it.
+- **The home page's example** (`lib/example.ts`) has made-up people and real
+  scores. If you change a word in a resume or job there, score it again in
+  `apps/api` with `.venv`: `embed_text` on each text (job: `text`; resume: role,
+  past and lines), then cosine similarity times 100. Don't type in a number.
+  The highlighting is by hand, and the page says so. `opengraph-image.tsx`
+  reads the same file.
 - **Focus**: `globals.css` gives every interactive element one visible
   `:focus-visible` ring (2px accent outline). Don't add `outline-none` to
-  inputs or buttons; the shared `Input` / `Textarea` / `Select` don't. The
-  dashboard layout has a "Skip to main content" link to `#main`.
-- **Forms**: use `Field` (`components/ui.tsx`) for a visible label with
-  optional hint text. A placeholder is only an example value, never the
-  label. Inputs are 16px on phones (`text-base sm:text-sm`) so iOS doesn't zoom
-  the page on focus. Login and signup set `autoComplete` (email,
-  current-password, new-password, organization) so password managers work.
+  inputs or buttons. The dashboard layout and the home page have a "Skip to
+  main content" link to `#main`.
+- **Forms**: use `Field` for a visible label with optional hint text. A
+  placeholder is only an example value, never the label. Inputs are 16px on
+  phones (`text-base sm:text-sm`) so iOS doesn't zoom the page on focus. Login
+  and signup set `autoComplete` so password managers work.
 - **File upload**: the input is `sr-only`, never `display:none` or `hidden`,
   so keyboard users can reach it; the label around it shows the focus ring and
   accepts drag-and-drop. Dropped files skip the `accept` filter, so
   `pickFiles` checks for PDFs itself. Clear `fileInputRef` after an upload, or
   picking the same file again fires no change event.
-- **Header** (`dashboard/layout.tsx`): two rows, brand and account on top,
-  tabs and the AI-use meter below. One row overflowed a 375px phone and
-  wrapped "Talent AI" and "Log out" even on desktop. Tabs are active by prefix
-  (`/dashboard/jobs/<id>` still highlights Jobs) and set `aria-current`.
-- **Phones**: nothing may scroll sideways at 375px. Page headers stack
-  (`flex-col sm:flex-row`), the candidates table scrolls inside its card and
-  drops the date column, and long titles and categories wrap instead of
-  pushing controls off screen. Buttons are at least 40px tall (`min-h-10`).
-- **Motion**: buttons and button-styled links scale to 0.97 on press over
-  150ms with `ease-snappy` (`cubic-bezier(0.23, 1, 0.32, 1)`, registered in
-  `@theme`), behind `motion-safe:` so reduced motion skips it. Content that
-  appears because the user asked for it (an AI review, upload results, the
-  "check your email" card) gets the `.reveal` class: a 200ms fade and 4px rise,
-  fade only under reduced motion. Nothing animates on page load or on hover
-  beyond color. Name the properties in a transition; never `transition: all`.
+- **Header** (`dashboard/layout.tsx`): two rows below `lg`, one row above it.
+  Tabs are active by prefix (`/dashboard/jobs/<id>` still highlights Jobs) and
+  set `aria-current`; `data-active` draws the highlighter.
+- **Phones**: nothing may scroll sideways at 320px. A dashboard grid needs
+  `grid-cols-1` as its base, or its content can push it wider than the screen.
+  The candidates table scrolls inside its card and drops the date column.
+  Buttons are at least 40px tall (`min-h-10`).
+- **Motion**: name the properties in a transition, never `transition: all`.
+  Press feedback sits behind `motion-safe:`. A `.mark` that starts undrawn has
+  to start in the page's text color (see `@keyframes draw-mark`), because ink
+  on a dark sheet can't be read.
 - **Screen readers**: a standalone `Spinner` announces "Loading"; pass
   `decorative` when the text beside it already says what's happening.
-  `ErrorText` and the insights error are `role="alert"`. Matching skill badges
-  add "(matches the job)" as `sr-only` text, so color isn't the only signal.
-  Upload results use SVG icons with `sr-only` "Uploaded" / "Not uploaded".
+  `ErrorText` is `role="alert"`.
 - **Numbers**: scores, dates and usage figures use `tabular-nums`. Match
   scores go through `percent()` on the job page, which floors at 0 (a
   slightly negative cosine score used to read "-1.2% match").
@@ -730,11 +755,7 @@ zinc neutrals. Keep new UI to these rules.
   `await` and set its address later, or Safari blocks it (`handleViewResume`).
 - **"Show top" input** keeps the typed text and clamps (5 to 25) only when
   used. Clamping on every keystroke turned the "2" of "20" into 5.
-- **Landing page**: a small example ranking, captioned "An example ranking".
-  Its numbers are made up, so keep them plausible.
-- **Plain `<a>` links** are this app's convention (no `next/link` anywhere);
-  the new logo links follow it. They add more instances of the known
-  `no-html-link-for-pages` lint error, which is expected.
+- **Plain `<a>` links** are this app's convention (no `next/link` anywhere).
 
 To review the dashboard locally without a real login, run a throwaway mock
 API on port 8010 (where `.env.local` points `NEXT_PUBLIC_API_URL`) that

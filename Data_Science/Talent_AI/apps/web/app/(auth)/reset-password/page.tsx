@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyAuthError } from "@/lib/authErrors";
-import { Button, Card, ErrorText, Field, Input, Logo, Spinner } from "@/components/ui";
+import { AuthShell } from "@/components/AuthShell";
+import { Button, ErrorText, Field, Input, Spinner } from "@/components/ui";
 
 export default function ResetPasswordPage() {
   const [link, setLink] = useState<"checking" | "ok" | "bad">("checking");
@@ -43,51 +44,46 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-10 sm:px-6">
-      <a href="/" className="rounded-md" aria-label="Talent AI home">
-        <Logo />
-      </a>
-      <Card className="w-full max-w-sm p-6">
-        {link === "checking" && (
-          <div className="flex justify-center py-6">
-            <Spinner className="h-6 w-6 text-muted" />
-          </div>
-        )}
-        {link === "bad" && (
-          <div role="alert" className="flex flex-col gap-1">
-            <h1 className="text-lg font-semibold">This link doesn&apos;t work anymore</h1>
-            <p className="text-sm text-muted">
-              It may be old or already used, or you may have asked for it in a different browser.{" "}
-              <a className="font-medium text-accent hover:text-accent-hover" href="/forgot-password">
-                Ask for a new link
-              </a>
-              .
-            </p>
-          </div>
-        )}
-        {link === "ok" && (
-          <>
-            <h1 className="mb-6 text-lg font-semibold">Choose a new password</h1>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <Field label="New password" htmlFor="reset-password" hint="At least 8 characters. This logs you out on your other devices.">
-                <Input
-                  id="reset-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  minLength={8}
-                />
-              </Field>
-              {error && <ErrorText>{error}</ErrorText>}
-              <Button type="submit" loading={loading} className="mt-1 w-full">
-                {loading ? "Saving..." : "Save password"}
-              </Button>
-            </form>
-          </>
-        )}
-      </Card>
-    </main>
+    <AuthShell>
+      {link === "checking" && (
+        <div className="flex justify-center py-6">
+          <Spinner className="h-6 w-6 text-muted" />
+        </div>
+      )}
+      {link === "bad" && (
+        <div role="alert" className="flex flex-col gap-2">
+          <h1 className="display text-2xl">This link doesn&apos;t work anymore</h1>
+          <p className="text-sm text-muted">
+            It may be old or already used, or you may have asked for it in a different browser.{" "}
+            <a className="font-medium text-accent underline underline-offset-2 hover:text-accent-hover" href="/forgot-password">
+              Ask for a new link
+            </a>
+            .
+          </p>
+        </div>
+      )}
+      {link === "ok" && (
+        <>
+          <h1 className="display mb-6 text-2xl">Choose a new password</h1>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <Field label="New password" htmlFor="reset-password" hint="At least 8 characters. This logs you out on your other devices.">
+              <Input
+                id="reset-password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                minLength={8}
+              />
+            </Field>
+            {error && <ErrorText>{error}</ErrorText>}
+            <Button type="submit" loading={loading} className="mt-1 w-full">
+              {loading ? "Saving..." : "Save password"}
+            </Button>
+          </form>
+        </>
+      )}
+    </AuthShell>
   );
 }

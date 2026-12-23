@@ -4,7 +4,8 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { EMAIL_TAKEN, friendlyAuthError } from "@/lib/authErrors";
-import { Button, Card, ErrorText, Field, Input, Logo } from "@/components/ui";
+import { AuthShell, fieldLinkClass } from "@/components/AuthShell";
+import { Button, ErrorText, Field, Input } from "@/components/ui";
 
 export default function SignupPage() {
   const [companyName, setCompanyName] = useState("");
@@ -53,96 +54,94 @@ export default function SignupPage() {
 
   if (awaitingConfirmation) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-10 sm:px-6">
-        <a href="/" className="rounded-md" aria-label="Talent AI home">
-          <Logo />
-        </a>
-        <Card className="reveal w-full max-w-sm p-6">
-          <div role="status" className="flex flex-col gap-1">
-            <h1 className="text-lg font-semibold">Check your email</h1>
+      <AuthShell
+        footer={
+          <>
+            Already confirmed?{" "}
+            <a className={fieldLinkClass} href="/login">
+              Log in
+            </a>
+          </>
+        }
+      >
+        <div className="reveal">
+          <div role="status" className="flex flex-col gap-2">
+            <h1 className="display text-2xl">Check your email</h1>
             <p className="text-sm text-muted">
               We sent a confirmation link to <span className="text-foreground">{email}</span>.
               Click it to finish setting up your account, then log in.
             </p>
           </div>
-        </Card>
-        <p className="text-sm text-muted">
-          Already confirmed?{" "}
-          <a className="font-medium text-accent hover:text-accent-hover" href="/login">
-            Log in
-          </a>
-        </p>
-      </main>
+        </div>
+      </AuthShell>
     );
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-10 sm:px-6">
-      <a href="/" className="rounded-md" aria-label="Talent AI home">
-        <Logo />
-      </a>
-      <Card className="w-full max-w-sm p-6">
-        <div className="mb-6 flex flex-col gap-1">
-          <h1 className="text-lg font-semibold">Create your company account</h1>
-          <p className="text-sm text-muted">
-            You start on the free Trial plan: up to 10 candidates and 3 jobs.
-          </p>
-        </div>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Field label="Company name" htmlFor="signup-company">
-            <Input
-              id="signup-company"
-              autoComplete="organization"
-              value={companyName}
-              onChange={(event) => setCompanyName(event.target.value)}
-              maxLength={100}
-              required
-            />
-          </Field>
-          <Field label="Work email" htmlFor="signup-email">
-            <Input
-              id="signup-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </Field>
-          <Field label="Password" htmlFor="signup-password" hint="At least 8 characters.">
-            <Input
-              id="signup-password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              minLength={8}
-            />
-          </Field>
-          {error && <ErrorText>{error}</ErrorText>}
-          <Button type="submit" loading={loading} className="mt-1 w-full">
-            {loading ? "Creating account..." : "Sign up"}
-          </Button>
-          <p className="text-center text-xs text-muted">
-            By signing up, you agree to our{" "}
-            <a href="/terms" className="text-accent hover:text-accent-hover">
-              Terms of Use
-            </a>{" "}
-            and{" "}
-            <a href="/privacy" className="text-accent hover:text-accent-hover">
-              Privacy Policy
-            </a>
-            .
-          </p>
-        </form>
-      </Card>
-      <p className="text-sm text-muted">
-        Already have an account?{" "}
-        <a className="font-medium text-accent hover:text-accent-hover" href="/login">
-          Log in
-        </a>
-      </p>
-    </main>
+    <AuthShell
+      footer={
+        <>
+          Already have an account?{" "}
+          <a className={fieldLinkClass} href="/login">
+            Log in
+          </a>
+        </>
+      }
+    >
+      <div className="mb-6 flex flex-col gap-2">
+        <h1 className="display text-2xl">Create your company account</h1>
+        <p className="text-sm text-muted">
+          You start on the free Trial plan: up to 10 candidates and 3 jobs.
+        </p>
+      </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field label="Company name" htmlFor="signup-company">
+          <Input
+            id="signup-company"
+            autoComplete="organization"
+            value={companyName}
+            onChange={(event) => setCompanyName(event.target.value)}
+            maxLength={100}
+            required
+          />
+        </Field>
+        <Field label="Work email" htmlFor="signup-email">
+          <Input
+            id="signup-email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+          />
+        </Field>
+        <Field label="Password" htmlFor="signup-password" hint="At least 8 characters.">
+          <Input
+            id="signup-password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            minLength={8}
+          />
+        </Field>
+        {error && <ErrorText>{error}</ErrorText>}
+        <Button type="submit" loading={loading} className="mt-1 w-full">
+          {loading ? "Creating account..." : "Sign up"}
+        </Button>
+        <p className="text-center text-xs text-muted">
+          By signing up, you agree to our{" "}
+          <a href="/terms" className="text-accent underline underline-offset-2 hover:text-accent-hover">
+            Terms of Use
+          </a>{" "}
+          and{" "}
+          <a href="/privacy" className="text-accent underline underline-offset-2 hover:text-accent-hover">
+            Privacy Policy
+          </a>
+          .
+        </p>
+      </form>
+    </AuthShell>
   );
 }

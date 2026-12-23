@@ -132,12 +132,24 @@ Then run `claude` to start Claude Code in that project.
   Content-Security-Policy, SEO basics, exact Python pins (Dockerfile now 3.13)
   and a GitHub Actions workflow (`.github/workflows/talent-ai.yml`: tests, lint
   and build, no secrets, no deploy). 240 tests, tsc, lint, the build and a
-  browser check pass; **not committed yet, and migration `0016` isn't applied
-  to the live database yet**. Still open: the billing upgrade, then the Cloud
+  browser check pass; committed, pushed and live on Vercel the same day, but
+  **migration `0016` isn't applied to the live database yet**. The owner
+  decided that billing, the API redeploy and the legal review wait until the
+  project is ready to publish. On 2026-12-23, at the owner's request, the
+  website was redesigned (Impeccable, taste-skill and Emil Kowalski skills) as
+  "the marked-up pile": white resume sheets on a gray desk, one highlighter
+  color per required skill everywhere in the app, black bars over names, a
+  yellow home page and login pages, and one self-hosted typeface (Special
+  Gothic). The home page has a working example: pick a job and the resumes
+  change places (made-up people, real scores). No API or database change.
+  tsc, lint, the build, 42 browser checks and a WCAG AA contrast check of 12
+  pages (320 to 1920px, light and dark) pass; **not committed yet**, not tried
+  on a real phone (`DESIGN.md`, `PRODUCT.md` and "Design rules" in its
+  `CLAUDE.md`). The new OpenAI key works locally; Cloud Run gets it at the
+  redeploy. Still open: the billing upgrade, then the Cloud
   Run redeploy, which ships
-  the writing pass and all these fixes, the reset page's address in Supabase's
-  Redirect URLs, rotating the
-  OpenAI key, switching on the weekly email (SMTP + Cloud Scheduler), the
+  the writing pass and all these fixes, giving Cloud Run
+  the new OpenAI key, switching on the weekly email (SMTP + Cloud Scheduler), the
   Supabase free-tier pause, and legal/Stripe go-live before paying customers.
   The full list for the next chat is under "Next steps" at the top of its
   `CLAUDE.md`.

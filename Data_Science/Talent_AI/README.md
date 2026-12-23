@@ -289,6 +289,17 @@ Brought back later:
     the Storage bucket.
   - Every Python package is pinned (`apps/api/constraints.txt`), and GitHub
     Actions runs the tests, lint and build on every push.
+- [x] **Redesign (2026-12-23).** The whole site has a new look, "the marked-up
+      pile": resumes on a desk, highlighters and black bars over names.
+  - Each skill a job asks for has its own highlighter color, and keeps it in
+    the ranking, the job ad and the resume text. Skills we didn't find show as
+    dashed outlines.
+  - The home page has an example you can use: pick a job and the resumes mark
+    themselves up and change places. The people are made up; the scores come
+    from the app's own ranking.
+  - Opening a candidate from a ranking keeps that job chosen, and deleting asks
+    in the page instead of a browser pop-up.
+  - `DESIGN.md` describes the look and `PRODUCT.md` who it's for.
 - [x] **Phase F (partial): production deployment and CI.** Vercel, Cloud Run
       and Supabase went live early, before Phases B to E, so colleagues could
       try it. GitHub Actions checks every push. Monitoring is still open.
