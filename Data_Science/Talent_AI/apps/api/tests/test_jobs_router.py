@@ -103,3 +103,20 @@ def test_response_leaves_out_the_embedding():
     response, _ = _create({"title": "Dev", "raw_text": "text"})
     assert response.json()["title"] == "Dev"
     assert "embedding" not in response.json()
+
+
+def test_delete_job():
+    scoped = MagicMock()
+    deleted = scoped.table.return_value.delete.return_value.eq
+    app.dependency_overrides[get_current_user] = lambda: FAKE_USER
+    try:
+        with patch("app.routers.jobs.get_scoped_client", return_value=scoped):
+            deleted.return_value.execute.return_value.data = [{"id": "job-1"}]
+            assert TestClient(app).delete("/jobs/job-1").status_code == 204
+            deleted.assert_called_once_with("id", "job-1")
+            # Nothing deleted: it's gone already, or it's another company's.
+            deleted.return_value.execute.return_value.data = []
+            response = TestClient(app).delete("/jobs/job-2")
+    finally:
+        app.dependency_overrides.clear()
+    assert (response.status_code, response.json()["detail"]) == (404, "We couldn't find that job.")

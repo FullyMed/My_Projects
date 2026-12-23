@@ -18,6 +18,15 @@ shows a short notice saying the dashboard can't load or save anything
 (`apps/web/components/ServiceNotice.tsx`). When the API is back, set
 `SERVICE_NOTICE` in that file to `null` and push.
 
+**Deleting a company by hand leaves its resume files behind.** Removing a row
+from `tenants` deletes its candidates, jobs and reviews, but not the PDFs in the
+`resumes` bucket, which are in a folder named after the tenant's ID. Delete that
+folder in the Supabase dashboard (Storage) as well.
+
+**Password reset emails** need `/reset-password` on the Redirect URLs list in
+Supabase (Authentication, URL Configuration), for the live site and for
+`http://localhost:3000`.
+
 **Supabase's free tier pauses a project after about a week without use.** If
 signup or login on the live app starts failing with "Failed to fetch", check
 the project in the Supabase dashboard and click **Restore**. It takes a few

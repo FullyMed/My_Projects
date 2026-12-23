@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { Badge, Button, Card, EmptyState, ErrorText, Spinner } from "@/components/ui";
 import { InsightsPanel } from "@/components/insights";
@@ -53,6 +53,7 @@ const clampTopK = (value: string) => Math.max(5, Math.min(25, Number(value) || 1
 
 export default function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [job, setJob] = useState<Job | null>(null);
   const [results, setResults] = useState<MatchResult[] | null>(null);
   const [tfidfResults, setTfidfResults] = useState<MatchResult[] | null>(null);
@@ -67,6 +68,20 @@ export default function JobDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [openInsights, setOpenInsights] = useState<Set<string>>(new Set());
   const [emailReportsBusy, setEmailReportsBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (!window.confirm("This job, its ranking and its AI reviews will be deleted. You can't undo this.")) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await apiFetch(`/jobs/${id}`, { method: "DELETE" });
+      router.push("/dashboard/jobs");
+    } catch (err) {
+      setError(errorMessage(err));
+      setDeleting(false);
+    }
+  }
 
   async function toggleEmailReports(enabled: boolean) {
     setEmailReportsBusy(true);
@@ -248,6 +263,8 @@ export default function JobDetailPage() {
               key={m}
               variant={method === m ? "secondary" : "ghost"}
               aria-pressed={method === m}
+              // A ranking that finishes late would undo a switch made meanwhile.
+              disabled={ranking}
               onClick={() => selectMethod(m)}
               className="min-h-9 px-3 py-1.5"
             >
@@ -332,7 +349,7 @@ export default function JobDetailPage() {
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
                     <div
-                      className="h-full rounded-full bg-accent"
+                      className="grow-bar h-full rounded-full bg-accent"
                       style={{ width: `${Math.max(0, Math.min(100, result.score * 100))}%` }}
                     />
                   </div>
@@ -383,6 +400,18 @@ export default function JobDetailPage() {
           </div>
         </Card>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+        <p className="text-sm text-muted">Done with this job? Your candidates stay when you delete it.</p>
+        <Button
+          variant="secondary"
+          loading={deleting}
+          onClick={handleDelete}
+          className="border-danger/30 text-danger hover:bg-danger/10"
+        >
+          Delete job
+        </Button>
+      </div>
     </div>
   );
 }

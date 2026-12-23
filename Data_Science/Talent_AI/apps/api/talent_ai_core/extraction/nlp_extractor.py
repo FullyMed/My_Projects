@@ -4,7 +4,8 @@ Vendored from the original Talent_AI project
 (src/talent_ai/extraction/nlp_extractor.py). Changed since (2026-12-17): skills
 that wrap over two lines are found, "Experienced sales manager" no longer
 counts as the Experience heading, and a section ends at the next heading of
-any kind.
+any kind. On 2026-12-23: skills separated by "|" or "/" with no spaces
+("Java|Python", "C#/.NET") are found, and only the name finder is loaded.
 
 Skill extraction uses a spaCy PhraseMatcher against a curated taxonomy rather than
 generic NER, since off-the-shelf spaCy models have no "SKILL" entity type (this
@@ -16,6 +17,7 @@ enough on the structured, single-column resumes in the target dataset.
 from __future__ import annotations
 
 import re
+import threading
 
 import spacy
 from spacy.matcher import PhraseMatcher
@@ -24,6 +26,11 @@ from .skills_taxonomy import ALL_SKILLS
 
 _NLP: spacy.language.Language | None = None
 _SKILL_MATCHER: PhraseMatcher | None = None
+_LOAD_LOCK = threading.RLock()
+
+# anonymize.py needs entity names and skill matching needs only the tokenizer.
+# Leaving the rest out gives the same entities in under half the time.
+_UNUSED_PIPES = ["tok2vec", "tagger", "parser", "attribute_ruler", "lemmatizer"]
 
 SECTION_HEADERS = {
     "education": ["education", "academic background", "academic qualifications", "qualifications"],
@@ -50,28 +57,35 @@ _MAX_HEADER_LINE_LEN = 40
 
 def get_nlp() -> spacy.language.Language:
     global _NLP
-    if _NLP is None:
-        _NLP = spacy.load("en_core_web_sm")
+    # Requests run in a thread pool, so two early ones could each load a copy.
+    with _LOAD_LOCK:
+        if _NLP is None:
+            _NLP = spacy.load("en_core_web_sm", exclude=_UNUSED_PIPES)
     return _NLP
 
 
 def _get_skill_matcher() -> PhraseMatcher:
     global _SKILL_MATCHER
-    if _SKILL_MATCHER is None:
-        nlp = get_nlp()
-        matcher = PhraseMatcher(nlp.vocab, attr="LOWER")
-        matcher.add("SKILL", [nlp.make_doc(skill) for skill in ALL_SKILLS])
-        _SKILL_MATCHER = matcher
+    with _LOAD_LOCK:
+        if _SKILL_MATCHER is None:
+            nlp = get_nlp()
+            matcher = PhraseMatcher(nlp.vocab, attr="LOWER")
+            matcher.add("SKILL", [nlp.make_doc(skill) for skill in ALL_SKILLS])
+            _SKILL_MATCHER = matcher
     return _SKILL_MATCHER
 
 
 def extract_skills(text: str) -> list[str]:
     nlp = get_nlp()
     matcher = _get_skill_matcher()
-    # A line break is a token of its own, so "project\nmanagement" wouldn't match.
-    doc = nlp(" ".join(text.split()))
-    matches = matcher(doc)
-    found = {doc[start:end].text.lower() for _, start, end in matches}
+    # A line break is a token of its own, so "project\nmanagement" wouldn't match,
+    # and spaCy reads "Java|Python" as one word.
+    text = " ".join(re.sub(r"[|•·▪;]", r" \g<0> ", text).split())
+    found = set()
+    # Once as written, for "CI/CD", and once with slashes apart, for "C#/.NET".
+    for version in (text, text.replace("/", " / ")):
+        doc = nlp.make_doc(version)
+        found |= {doc[start:end].text.lower() for _, start, end in matcher(doc)}
     return sorted(found)
 
 

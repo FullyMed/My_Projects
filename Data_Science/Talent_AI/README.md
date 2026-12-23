@@ -274,9 +274,24 @@ Brought back later:
     with negative token counts, which lowered their monthly AI total.
     Migration `0015` refuses negative counts. It's applied to the live
     database.
-- [x] **Phase F (partial): production deployment.** Vercel, Cloud Run and
-      Supabase went live early, before Phases B to E, so colleagues could
-      try it. Monitoring and CI/CD are still open.
+- [x] **Fix and improvement pass (2026-12-23).** The biggest finds:
+  - Ranking only read the first half page of a resume, because the embedding
+    model stops at 256 tokens. It now reads the whole text. In a test with
+    made-up resumes, those with the relevant experience further down went from
+    almost never being found to usually ranking near the top.
+  - The step that removes names also removed tools such as Kotlin, Docker and
+    Jira, so the ranking and the AI review never saw them.
+  - A candidate whose PDF was already gone couldn't be deleted, and an old
+    subscription ending could take Pro away from a paying customer.
+  - New: delete a job (`DELETE /jobs/{id}`), reset a forgotten password,
+    per-user rate limits, a Content-Security-Policy, and a sitemap, page titles
+    and link previews. Migration `0016` adds two indexes and upload limits on
+    the Storage bucket.
+  - Every Python package is pinned (`apps/api/constraints.txt`), and GitHub
+    Actions runs the tests, lint and build on every push.
+- [x] **Phase F (partial): production deployment and CI.** Vercel, Cloud Run
+      and Supabase went live early, before Phases B to E, so colleagues could
+      try it. GitHub Actions checks every push. Monitoring is still open.
 
 ## Local development
 
@@ -343,9 +358,9 @@ In production:
    logged in.
 
 `get_advisors` (Supabase's security checks) is clean apart from the
-leaked-password setting described in Phase D. The backend has about 90 unit
-tests (`pytest tests/`) that use a mocked Supabase client and never touch the
-network.
+leaked-password setting described in Phase D. The backend has 240 unit
+tests (`pytest tests/`) that use a mocked Supabase client and made-up settings,
+and never touch the live services.
 
 ## Lessons from going live
 

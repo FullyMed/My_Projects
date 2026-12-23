@@ -126,15 +126,23 @@ def _tenant_id_for_customer(customer_id: str) -> str | None:
     return row[0]["id"] if row else None
 
 
-def _plan_now(subscription_id: str | None, event_status: str | None) -> str:
-    """The plan for a subscription's status right now, asked from Stripe.
+def _plan_now(customer_id: str) -> str:
+    """The plan a customer's subscriptions give them right now, asked from Stripe.
 
     An event only says what was true when Stripe created it. Deliveries can
     arrive out of order, and Stripe retries a failed one for days, so an old
-    "active" could hand Pro back to someone who has since cancelled. If Stripe
-    can't be reached this raises, the webhook answers 500, and Stripe retries."""
-    status = stripe.Subscription.retrieve(subscription_id).status if subscription_id else event_status
-    return PLAN_FOR_SUBSCRIPTION_STATUS.get(status, DEFAULT_PLAN)
+    "active" could hand Pro back to someone who has since cancelled. And it's
+    about one subscription: someone who cancels and subscribes again has two,
+    and the old one ending mustn't take Pro away. If Stripe can't be reached
+    this raises, the webhook answers 500, and Stripe retries."""
+    try:
+        subscriptions = stripe.Subscription.list(customer=customer_id, status="all", limit=100).data
+    except stripe.InvalidRequestError as exc:
+        if exc.code != "resource_missing":
+            raise
+        subscriptions = []  # the customer was deleted in Stripe
+    plans = {PLAN_FOR_SUBSCRIPTION_STATUS.get(s.status, DEFAULT_PLAN) for s in subscriptions}
+    return "pro" if "pro" in plans else DEFAULT_PLAN
 
 
 def handle_stripe_event(*, payload: bytes, sig_header: str) -> None:
@@ -156,23 +164,16 @@ def handle_stripe_event(*, payload: bytes, sig_header: str) -> None:
 
     if event_type == "checkout.session.completed":
         tenant_id = (obj.get("metadata") or {}).get("tenant_id")
-        if tenant_id:
-            plan = _plan_now(obj.get("subscription"), "active")
-            _set_tenant_plan(tenant_id=tenant_id, plan=plan, stripe_customer_id=obj.get("customer"))
+        customer_id = obj.get("customer")
+        # Listing subscriptions with no customer would list everybody's.
+        if tenant_id and customer_id:
+            _set_tenant_plan(tenant_id=tenant_id, plan=_plan_now(customer_id), stripe_customer_id=customer_id)
 
-    elif event_type == "customer.subscription.updated":
-        tenant_id = (obj.get("metadata") or {}).get("tenant_id") or _tenant_id_for_customer(
-            obj.get("customer")
-        )
-        if tenant_id:
-            _set_tenant_plan(tenant_id=tenant_id, plan=_plan_now(obj.get("id"), obj.get("status")))
-
-    elif event_type == "customer.subscription.deleted":
-        tenant_id = (obj.get("metadata") or {}).get("tenant_id") or _tenant_id_for_customer(
-            obj.get("customer")
-        )
-        if tenant_id:
-            _set_tenant_plan(tenant_id=tenant_id, plan=DEFAULT_PLAN)
+    elif event_type in ("customer.subscription.updated", "customer.subscription.deleted"):
+        customer_id = obj.get("customer")
+        tenant_id = (obj.get("metadata") or {}).get("tenant_id") or _tenant_id_for_customer(customer_id)
+        if tenant_id and customer_id:
+            _set_tenant_plan(tenant_id=tenant_id, plan=_plan_now(customer_id))
 
     # Every other event type (invoice.paid, payment_method.attached, ...) is
     # ignored -- these three are the only ones plan sync depends on.

@@ -9,8 +9,11 @@ regressions.
 from __future__ import annotations
 
 import re
+import threading
+import time
 from unittest.mock import MagicMock, patch
 
+import httpx
 import numpy as np
 import pytest
 
@@ -214,3 +217,65 @@ def test_get_resume_signed_url_prefixes_relative_path():
         url = get_resume_signed_url(token="fake-token", path="tenant-1/cand-1.pdf")
 
     assert url.endswith("/storage/v1/object/sign/resumes/tenant-1/cand-1.pdf?token=abc")
+
+
+def _storage_says(status: int, body: dict) -> httpx.Response:
+    return httpx.Response(status, json=body, request=httpx.Request("POST", "https://example.supabase.co"))
+
+
+# What Supabase Storage really answers for a missing file: HTTP 400, with the
+# 404 only inside the body.
+MISSING_FILE = _storage_says(400, {"statusCode": "404", "error": "not_found", "message": "Object not found"})
+
+
+@pytest.mark.parametrize("gone", [MISSING_FILE, _storage_says(404, {})])
+def test_a_candidate_whose_file_is_already_gone_can_be_deleted(gone):
+    client = MagicMock()
+    user = CurrentUser(user_id="user-1", tenant_id="tenant-1", token="fake-token")
+    with patch("app.services.candidate_service.httpx.delete", return_value=gone):
+        delete_candidate(client=client, user=user, candidate_id="c1")
+    client.table.return_value.delete.return_value.eq.assert_called_once_with("id", "c1")
+
+
+def test_another_storage_error_keeps_the_candidate():
+    client = MagicMock()
+    user = CurrentUser(user_id="user-1", tenant_id="tenant-1", token="fake-token")
+    refused = _storage_says(400, {"statusCode": "403", "error": "Unauthorized"})
+    with patch("app.services.candidate_service.httpx.delete", return_value=refused):
+        with pytest.raises(httpx.HTTPStatusError):
+            delete_candidate(client=client, user=user, candidate_id="c1")
+    client.table.return_value.delete.assert_not_called()
+
+
+def test_link_to_a_missing_file_is_a_sentence():
+    with patch("app.services.candidate_service.httpx.post", return_value=MISSING_FILE):
+        with pytest.raises(FileNotFoundError, match="no longer has a PDF"):
+            get_resume_signed_url(token="t", path="tenant-1/c1.pdf")
+
+
+def test_only_two_resumes_are_processed_at_once():
+    # Each one can need several hundred MB, and the instance has 2 GB.
+    now, most, lock = 0, 0, threading.Lock()
+
+    def _slow(_path):
+        nonlocal now, most
+        with lock:
+            now += 1
+            most = max(most, now)
+        time.sleep(0.05)
+        with lock:
+            now -= 1
+        return ""
+
+    def _upload():
+        client = MagicMock()
+        client.table.return_value.select.return_value.execute.return_value.count = 0
+        user = CurrentUser(user_id="user-1", tenant_id="tenant-1", token="fake-token")
+        with pytest.raises(ValueError):
+            process_and_store_resume(client=client, user=user, filename="a", file_bytes=b"%PDF-", category=None)
+
+    with patch("app.services.candidate_service.extract_text", side_effect=_slow):
+        threads = [threading.Thread(target=_upload) for _ in range(6)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+    assert most == 2

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ServiceNotice } from "@/components/ServiceNotice";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,8 +15,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Talent AI",
-  description: "Upload resumes, paste a job description, and see which candidates fit best.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "Talent AI: rank resumes against a job description", template: "%s | Talent AI" },
+  description: SITE_DESCRIPTION,
+  openGraph: { siteName: "Talent AI", type: "website", locale: "en_US" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

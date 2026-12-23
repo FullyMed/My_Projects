@@ -98,3 +98,30 @@ def test_bulk_upload_stops_at_the_trial_cap_but_still_reports_the_rest():
         assert results[1]["status"] == "error" and "Trial plan" in results[1]["detail"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_pdf_header_may_come_after_a_few_other_bytes():
+    # The PDF format allows it, and some exporters put a blank line or a byte
+    # order mark first. Every PDF reader opens these files.
+    client = _client()
+    try:
+        with patch("app.routers.candidates.process_and_store_resume", return_value={"id": "c1"}):
+            for start in (b"\xef\xbb\xbf", b"\r\n", b"x" * 1000):
+                files = {"file": ("resume.pdf", start + b"%PDF-1.4", "application/pdf")}
+                assert client.post("/candidates/upload", files=files).status_code == 200
+            files = {"file": ("resume.pdf", b"x" * 1024 + b"%PDF-1.4", "application/pdf")}
+            assert client.post("/candidates/upload", files=files).status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_resume_link_is_404_when_the_file_is_gone():
+    client = _client()
+    try:
+        with patch("app.routers.candidates.get_scoped_client"), patch(
+            "app.routers.candidates.get_resume_signed_url", side_effect=FileNotFoundError("No PDF here.")
+        ):
+            response = client.get("/candidates/c1/resume-url")
+        assert (response.status_code, response.json()["detail"]) == (404, "No PDF here.")
+    finally:
+        app.dependency_overrides.clear()

@@ -1,4 +1,5 @@
-FROM python:3.11-slim
+# The Python version the tests run on. constraints.txt needs 3.12 or newer.
+FROM python:3.13-slim
 
 # tesseract-ocr + poppler-utils: OCR fallback for scanned resumes
 # (talent_ai_core/parsing/resume_parser.py's _extract_via_ocr).
@@ -9,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY requirements.txt constraints.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Pre-download the embedding model at build time -- talent_ai_core/embeddings/
@@ -18,6 +19,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # cloud-provider IPs). Baking it into the image means the container never
 # makes that network call at runtime at all.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+# Use that copy without asking HuggingFace whether there's a newer one.
+ENV HF_HUB_OFFLINE=1
 
 COPY talent_ai_core ./talent_ai_core
 COPY app ./app

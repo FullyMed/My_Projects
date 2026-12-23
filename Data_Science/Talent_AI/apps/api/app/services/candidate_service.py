@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
+import threading
 import uuid
 from pathlib import Path
 
@@ -34,6 +35,10 @@ logger = logging.getLogger(__name__)
 MAX_RESUME_CHARS = 100_000
 MAX_CATEGORY_CHARS = 100
 
+# Resumes read at the same time. FastAPI would run up to 40, and a long one can
+# need several hundred MB, on an instance that has 2 GB.
+_PROCESSING = threading.BoundedSemaphore(2)
+
 # Columns the caller never needs back: the unredacted text and the embedding.
 _PRIVATE_COLUMNS = {"raw_text", "embedding"}
 
@@ -55,7 +60,7 @@ def process_and_store_resume(
 
     # extract_text() needs a real filesystem path (PyMuPDF/pdf2image both take
     # a path, not bytes), so the uploaded bytes are written to a temp file
-    # that's cleaned up as soon as parsing finishes. delete=False + an
+    # that's cleaned up as soon as the text is processed. delete=False + an
     # explicit close before extract_text() runs -- NOT delete=True's "with"
     # pattern -- because on Windows a second handle (PyMuPDF's own file open)
     # can't read a file that this process still holds open for writing.
@@ -63,18 +68,18 @@ def process_and_store_resume(
     try:
         tmp.write(file_bytes)
         tmp.close()
-        raw_text = extract_text(Path(tmp.name))
+        with _PROCESSING:
+            raw_text = extract_text(Path(tmp.name))
+            if not raw_text.strip():
+                raise ValueError("We couldn't read any text in this PDF.")
+            if len(raw_text) > MAX_RESUME_CHARS:
+                raise ValueError("That PDF has too much text to be one resume. Upload each resume as its own file.")
+
+            anonymized_text = anonymize_text(raw_text)
+            extracted = extract_all(raw_text)
+            embedding = embed_text(anonymized_text)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
-
-    if not raw_text.strip():
-        raise ValueError("We couldn't read any text in this PDF.")
-    if len(raw_text) > MAX_RESUME_CHARS:
-        raise ValueError("That PDF has too much text to be one resume. Upload each resume as its own file.")
-
-    anonymized_text = anonymize_text(raw_text)
-    extracted = extract_all(raw_text)
-    embedding = embed_text(anonymized_text)
 
     # Always ".pdf", never the uploaded name's own ending: "cv.pdf?x" or
     # "履歷.final版" would give a key Storage refuses or can't open again.
@@ -151,6 +156,17 @@ def delete_candidate(*, client: Client, user: CurrentUser, candidate_id: str) ->
     client.table("candidates").delete().eq("id", candidate_id).execute()
 
 
+def _file_is_missing(response: httpx.Response) -> bool:
+    """Storage answers HTTP 400 for a file that doesn't exist, with the real
+    status only in the body: {"statusCode": "404", "error": "not_found", ...}."""
+    if response.status_code == 404:
+        return True
+    try:
+        return response.status_code == 400 and str(response.json().get("statusCode")) == "404"
+    except (ValueError, AttributeError):  # not JSON, or not an object
+        return False
+
+
 def _delete_from_storage(*, token: str, path: str) -> None:
     url = f"{settings.supabase_url}/storage/v1/object/resumes/{path}"
     response = httpx.delete(
@@ -158,9 +174,9 @@ def _delete_from_storage(*, token: str, path: str) -> None:
         headers={"Authorization": f"Bearer {token}", "apikey": settings.supabase_anon_key},
         timeout=30.0,
     )
-    # 404 means the object is already gone (e.g. a retried delete) -- treat
-    # as success rather than failing the whole operation.
-    if response.status_code != 404:
+    # Already gone (e.g. a retried delete) -- treat as success rather than
+    # failing the whole operation.
+    if not _file_is_missing(response):
         response.raise_for_status()
 
 
@@ -172,6 +188,8 @@ def get_resume_signed_url(*, token: str, path: str, expires_in: int = 3600) -> s
         headers={"Authorization": f"Bearer {token}", "apikey": settings.supabase_anon_key},
         timeout=30.0,
     )
+    if _file_is_missing(response):
+        raise FileNotFoundError("This candidate no longer has a PDF. Upload the resume again to view it.")
     response.raise_for_status()
     # Storage's sign endpoint returns a path relative to /storage/v1, e.g.
     # {"signedURL": "/object/sign/resumes/<tenant>/<id>.pdf?token=..."}, not

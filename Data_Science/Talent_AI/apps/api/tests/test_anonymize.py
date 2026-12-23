@@ -148,3 +148,40 @@ def test_messaging_handles_are_redacted_in_every_common_layout(line):
     result = _body(line)
     assert "secretjane" not in result
     assert "[HANDLE]" in result
+
+
+@pytest.mark.parametrize(
+    "skill",
+    ["Java", "Docker", "Kotlin", "Scala", "Django", "Jira", "Kafka", "Redis", "Pandas", "Keras", "Grafana",
+     "Prometheus", "Salesforce", "Matlab", "Terraform", "Git", "Linux", "Photoshop"],
+)
+def test_tools_are_not_mistaken_for_people(skill):
+    # Each of these came back as [NAME] in at least one of these sentences, so
+    # neither the ranking nor the AI review ever saw the skill.
+    for line in (f"Skills: {skill}", f"Worked with {skill} daily.", f"{skill}, Python, SQL", f"Used {skill} and Excel"):
+        text = anonymize_text(f"Jane Doe\njane@example.com\n\n{line}\n")
+        assert skill in text, text
+        assert "Jane" not in text and "Doe" not in text
+
+
+def test_a_job_title_under_the_name_stays():
+    text = anonymize_text("Maria Garcia\nSenior Software Engineer\nmaria@example.com\n")
+    assert "Senior Software Engineer" in text
+    assert "Maria" not in text and "Garcia" not in text
+
+
+@pytest.mark.parametrize("name", ["Ruby Jenkins", "Julia Flask", "Cassandra Swift"])
+def test_people_named_like_a_tool_are_still_removed(name):
+    text = anonymize_text(f"{name}\n{name.split()[0].lower()}@example.com\n\nPython developer\n")
+    assert name not in text
+
+
+@pytest.mark.parametrize("name", ["Deep Bi", "Spring Power", "Kelly To", "Brand Head"])
+def test_name_made_of_skill_words_is_still_a_name(name):
+    text = anonymize_text(f"{name}\nsomeone@example.com\n\nPython developer\n")
+    assert name not in text and "Python developer" in text
+
+
+def test_skill_phrases_with_such_words_stay():
+    for line in ("Power BI", "Deep Learning", "Power BI Developer"):
+        assert line in anonymize_text(f"Jane Doe\n{line}\njane@example.com\n")

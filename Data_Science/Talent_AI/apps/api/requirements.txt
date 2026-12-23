@@ -1,3 +1,6 @@
+# What the API uses directly. The versions are in constraints.txt.
+-c constraints.txt
+
 # CPU-only PyTorch -- sentence-transformers pulls in torch as a dependency,
 # and without this it resolves the default CUDA build (multi-GB of unused
 # GPU libraries for a service that only ever does CPU inference). Same fix
@@ -38,5 +41,5 @@ numpy
 # see supabase/migrations/0009 and app/services/ranking_service.py), so
 # faiss-cpu is gone. scikit-learn backs the TF-IDF keyword baseline in
 # talent_ai_core/matching/baseline.py (it isn't a guaranteed transitive
-# dependency of sentence-transformers, so pin it explicitly).
+# dependency of sentence-transformers, so it's listed here).
 scikit-learn

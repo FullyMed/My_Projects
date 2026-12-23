@@ -141,7 +141,7 @@ def test_checkout_completed_sets_plan_pro_and_customer_id():
         {"customer": "cus_new", "metadata": {"tenant_id": "tenant-1"}},
     )
 
-    with _configured(), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
+    with _configured(), _subscriptions("active"), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
         bs.stripe.Webhook, "construct_event", return_value=event
     ):
         bs.handle_stripe_event(payload=b"{}", sig_header="sig")
@@ -158,7 +158,7 @@ def test_subscription_updated_active_sets_plan_pro():
         {"customer": "cus_1", "status": "active", "metadata": {"tenant_id": "tenant-1"}},
     )
 
-    with _configured(), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
+    with _configured(), _subscriptions("active"), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
         bs.stripe.Webhook, "construct_event", return_value=event
     ):
         bs.handle_stripe_event(payload=b"{}", sig_header="sig")
@@ -173,7 +173,7 @@ def test_subscription_updated_canceled_sets_plan_trial():
         {"customer": "cus_1", "status": "canceled", "metadata": {"tenant_id": "tenant-1"}},
     )
 
-    with _configured(), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
+    with _configured(), _subscriptions("canceled"), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
         bs.stripe.Webhook, "construct_event", return_value=event
     ):
         bs.handle_stripe_event(payload=b"{}", sig_header="sig")
@@ -190,7 +190,7 @@ def test_subscription_deleted_sets_plan_trial_falling_back_to_customer_lookup():
     )
     event = _fake_event("customer.subscription.deleted", {"customer": "cus_9", "metadata": {}})
 
-    with _configured(), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
+    with _configured(), _subscriptions("canceled"), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
         bs.stripe.Webhook, "construct_event", return_value=event
     ):
         bs.handle_stripe_event(payload=b"{}", sig_header="sig")
@@ -217,10 +217,52 @@ def test_late_events_use_the_subscription_as_it_is_now(event_type, obj, status_n
     event = _fake_event(event_type, {"customer": "cus_1", "metadata": {"tenant_id": "tenant-1"}, **obj})
     with _configured(), patch.object(bs, "get_admin_client", return_value=admin), patch.object(
         bs.stripe.Webhook, "construct_event", return_value=event
-    ), patch.object(bs.stripe.Subscription, "retrieve", return_value=MagicMock(status=status_now)) as retrieve:
+    ), _subscriptions(status_now) as listed:
         bs.handle_stripe_event(payload=b"{}", sig_header="sig")
-    retrieve.assert_called_once_with("sub_1")
+    listed.assert_called_once_with(customer="cus_1", status="all", limit=100)
     assert admin.table.return_value.update.call_args.args[0]["plan"] == plan
+
+
+@pytest.mark.parametrize("event_type", ["customer.subscription.deleted", "customer.subscription.updated"])
+def test_an_old_subscription_ending_keeps_pro_while_another_is_active(event_type):
+    # Cancel, subscribe again, and the first one's last event arrives later.
+    admin = MagicMock()
+    event = _fake_event(
+        event_type, {"id": "sub_old", "customer": "cus_1", "status": "canceled", "metadata": {"tenant_id": "tenant-1"}}
+    )
+    with _configured(), _subscriptions("canceled", "active"), patch.object(
+        bs, "get_admin_client", return_value=admin
+    ), patch.object(bs.stripe.Webhook, "construct_event", return_value=event):
+        bs.handle_stripe_event(payload=b"{}", sig_header="sig")
+    assert admin.table.return_value.update.call_args.args[0] == {"plan": "pro"}
+
+
+@pytest.mark.parametrize("event_type", ["checkout.session.completed", "customer.subscription.updated"])
+def test_an_event_without_a_customer_changes_nothing(event_type):
+    # Asking Stripe for the subscriptions of "nobody" lists every customer's.
+    admin = MagicMock()
+    event = _fake_event(event_type, {"customer": None, "metadata": {"tenant_id": "tenant-1"}})
+    with _configured(), _subscriptions("active") as listed, patch.object(
+        bs, "get_admin_client", return_value=admin
+    ), patch.object(bs.stripe.Webhook, "construct_event", return_value=event):
+        bs.handle_stripe_event(payload=b"{}", sig_header="sig")
+    listed.assert_not_called()
+    admin.table.return_value.update.assert_not_called()
+
+
+def test_a_customer_deleted_in_stripe_goes_back_to_trial():
+    # Deleting a customer ends their subscriptions. Raising here would make
+    # Stripe retry for days and leave the company on Pro.
+    admin = MagicMock()
+    event = _fake_event(
+        "customer.subscription.deleted", {"customer": "cus_gone", "metadata": {"tenant_id": "tenant-1"}}
+    )
+    gone = stripe.InvalidRequestError("No such customer", "customer", code="resource_missing")
+    with _configured(), patch.object(bs.stripe.Subscription, "list", side_effect=gone), patch.object(
+        bs, "get_admin_client", return_value=admin
+    ), patch.object(bs.stripe.Webhook, "construct_event", return_value=event):
+        bs.handle_stripe_event(payload=b"{}", sig_header="sig")
+    assert admin.table.return_value.update.call_args.args[0] == {"plan": "trial"}
 
 
 def test_unrecognized_event_type_is_ignored_without_error():

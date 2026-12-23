@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { LegalPageLayout } from "@/components/LegalPageLayout";
 
 export const metadata: Metadata = {
-  title: "Terms of Use | Talent AI",
+  title: "Terms of Use",
+  description: "The terms for using Talent AI, including plans, payment, candidate data and AI reviews.",
+  alternates: { canonical: "/terms" },
 };
 
 // [PLACEHOLDER] Fill in two things before relying on this: your registered
@@ -15,7 +17,7 @@ const CONTACT_EMAIL = "maxfelix05@gmail.com";
 
 export default function TermsPage() {
   return (
-    <LegalPageLayout title="Terms of Use" lastUpdated="October 16, 2026">
+    <LegalPageLayout title="Terms of Use" lastUpdated="December 23, 2026">
       <section>
         <h2>1. Agreeing to these Terms</h2>
         <p>
@@ -116,8 +118,8 @@ export default function TermsPage() {
         <h2>9. Ending your use</h2>
         <p>
           You can stop using the Service at any time. You can delete a candidate, along with their
-          resume file, from that candidate&apos;s page. To delete jobs or close your account, email
-          us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. We may suspend or close
+          resume file, from that candidate&apos;s page, and a job from that job&apos;s page. To close
+          your account, email us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. We may suspend or close
           an account that breaks these Terms, and we&apos;ll warn you first where we reasonably
           can. Once your account ends, so does your right to use the Service, and we handle any
           remaining data as our <a href="/privacy">Privacy Policy</a> describes.

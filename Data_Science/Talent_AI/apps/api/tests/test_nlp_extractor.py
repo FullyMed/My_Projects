@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import threading
+import time
+from unittest.mock import patch
+
+import pytest
+
 from talent_ai_core.extraction.nlp_extractor import (
     extract_education,
     extract_experience,
@@ -43,3 +49,35 @@ def test_longer_section_headings_still_count():
     assert extract_education("Education & Training\nNTU") == ["NTU"]
     assert extract_education("EDUCATION BACKGROUND:\nNTU") == ["NTU"]
     assert extract_experience("Work Experience (5 years)\nAcme") == ["Acme"]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Java|Python|Docker", {"java", "python", "docker"}),
+        ("Python/Django/AWS", {"python", "django", "aws"}),
+        ("C#/.NET developer", {"c#", ".net"}),
+        ("Python;SQL•Excel", {"python", "sql", "excel"}),
+        ("CI/CD and A/B testing", {"ci/cd", "a/b testing"}),
+    ],
+)
+def test_skills_with_no_space_between_them_are_found(text, expected):
+    assert expected <= set(extract_skills(text))
+
+
+def test_models_load_once_when_requests_arrive_together():
+    # The first requests after a cold start each loaded their own copy.
+    from talent_ai_core.extraction import nlp_extractor
+
+    loads = []
+
+    def _load(*args, **kwargs):
+        loads.append(args)
+        time.sleep(0.05)
+        return object()
+
+    with patch.object(nlp_extractor, "_NLP", None), patch.object(nlp_extractor.spacy, "load", side_effect=_load):
+        threads = [threading.Thread(target=nlp_extractor.get_nlp) for _ in range(4)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+    assert len(loads) == 1

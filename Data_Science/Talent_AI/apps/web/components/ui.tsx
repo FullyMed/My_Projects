@@ -156,6 +156,18 @@ export function ErrorText({ children }: { children: ReactNode }) {
   );
 }
 
+/** For a page or list that couldn't load: says why, and offers another try. */
+export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <ErrorText>{message}</ErrorText>
+      <Button variant="secondary" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 export function EmptyState({ title, description }: { title: string; description?: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border-strong px-6 py-12 text-center">

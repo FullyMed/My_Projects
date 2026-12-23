@@ -1,0 +1,78 @@
+# Checks Talent AI on every push that touches it: the API tests on the exact packages the
+# Docker image installs, and the web app's types, lint and production build.
+#
+# Needs no secrets and deploys nothing: Vercel builds the website on its own after a push,
+# and the owner deploys the API to Cloud Run by hand.
+
+name: Talent AI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Data_Science/Talent_AI/**'
+      - '.github/workflows/talent-ai.yml'
+  pull_request:
+    paths:
+      - 'Data_Science/Talent_AI/**'
+      - '.github/workflows/talent-ai.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: talent-ai-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to a commit, because a tag can be moved to other code.
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Data_Science/Talent_AI/apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Data_Science/Talent_AI
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13' # the same as the Dockerfile
+          cache: pip
+          cache-dependency-path: Data_Science/Talent_AI/apps/api/constraints.txt
+      # --only-binary: fail here, not in the Docker build, if a package has no Linux build
+      - run: 'pip install --only-binary=:all: -r requirements-dev.txt'
+      - run: pip check
+      - run: python -m pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Data_Science/Talent_AI/apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      # Made-up values: the build only needs them to exist
+      NEXT_PUBLIC_API_URL: http://localhost:8010
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: not-a-real-key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Data_Science/Talent_AI
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Data_Science/Talent_AI/apps/web/package-lock.json
+      - run: npm ci
+      # The build comes first: it writes the route types that tsc reads
+      - run: npm run build
+      - run: npx tsc --noEmit
+      - run: npm run lint

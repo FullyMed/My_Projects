@@ -7,7 +7,25 @@ convention or gotcha changes, the README whenever a feature or phase changes.
 Live-service notes (backend URL, Supabase project, pause/restore steps) live
 in `docs/OPERATIONS.md` since 2026-12-11, not in the README.
 
-## Next steps (as of 2026-12-17)
+## Next steps (as of 2026-12-23)
+
+**A 2026-12-23 fix and improvement pass is in the working tree, not committed
+yet** (240 tests, `tsc`, lint, `next build`, a browser check against a mock
+API and a run of all 16 migrations on a throwaway Postgres pass). What it
+changed is under "2026-12-23 fix pass" below. Three things for the owner after
+the push:
+
+- **Migration `0016` isn't applied to the live database yet.** It adds two
+  indexes and the 10 MB, PDF-only limits on the `resumes` bucket. The code
+  works without it.
+- **Add `https://my-projects-zeta-three.vercel.app/reset-password` and
+  `http://localhost:3000/reset-password` to the Redirect URLs** in Supabase
+  (Authentication, URL Configuration). Without that, the link in a
+  password-reset email opens the home page instead.
+- **Six resume PDFs from deleted test tenants are still in Storage**
+  (uploaded 2026-08-07 to 08-28). Deleting a tenant's rows doesn't delete its
+  files. Remove them only with the owner's OK.
+
 
 **A 2026-12-17 fix pass is committed and pushed (`a535356`)** (175
 tests, `tsc`, `next build` and a browser check against a mock API pass; no
@@ -66,7 +84,8 @@ these is still open, and delete an item here once it's done.
    `candidate_insights`) are there. Once billing is back, do the redeploy in
    item 1. `gcloud billing projects describe` kept failing with a 429 on the
    shared gcloud client quota; `gcloud billing accounts list` worked.
-1. **Redeploy Cloud Run (owner).** The 2026-10-16 writing pass
+1. **Redeploy Cloud Run (owner).** The new pages need it too: "Delete job"
+   answers 405 until the API has the 2026-12-23 code. The 2026-10-16 writing pass
    changed the API's error messages and the weekly email, but on 2026-10-24
    the live API still returned the old "Missing bearer token". The frontend
    shows server messages word for word, so users see the old developer-style
@@ -90,11 +109,48 @@ these is still open, and delete an item here once it's done.
 5. **Before paying customers.** Fill in the `[PLACEHOLDER]` legal entity and
    jurisdiction in `terms/page.tsx` and `privacy/page.tsx` and get a lawyer's
    review; then move Stripe from test mode to real pricing and live keys.
-6. **Offered, not started.** Pin the Python versions in `requirements.txt`;
-   Phase F CI (pytest, `tsc` and `next build` on push) and error alerting;
-   in-app delete for jobs and the account (the Privacy Policy says "email us"
-   today, so update it in the same change); a check of the 2026-10-19 design
-   pass on a real phone.
+6. **Offered, not started.** Error alerting; in-app delete for the account
+   (the Privacy Policy says "email us" today, so update it in the same change;
+   it has to remove the tenant's Storage files and cancel the Stripe
+   subscription too); a check on a real phone.
+
+### 2026-12-23 fix pass
+
+Fixed, each with a test:
+
+- **Ranking read only the first half page of a resume.** The embedding model
+  stops at 256 tokens without saying so. See "Embeddings read the whole text".
+- **The anonymizer took tools for people** (Kotlin, Docker, Redis, Jira ...),
+  so neither the ranking nor the AI review saw those skills. See
+  "Anonymization is best effort".
+- **A candidate whose PDF was already gone couldn't be deleted**, and View
+  resume gave a 500: Storage answers a missing file with HTTP 400 and puts the
+  404 in the body (`candidate_service._file_is_missing`).
+- **Skills with no space between them** ("Java|Python", "C#/.NET") weren't
+  found.
+- **Billing**: an old subscription ending took Pro away from a customer with a
+  newer active one.
+- **Two re-ranks at once** saved every candidate twice; only the newest
+  ranking is read now (`ranking_service._saved_matches`).
+- **The first requests after a cold start** each loaded their own copy of the
+  models. Loading is behind a lock, and at most two resumes are processed at a
+  time (two of the largest allowed peak at about 1.4 GB of the 2 GB).
+- PDFs with a few bytes before `%PDF-` are accepted, a failed weekly email is
+  logged, and the AI prompt treats resume text as claims, not instructions.
+- **Pages**: a list that failed to load said "No candidates yet"; signing up
+  with a taken email said "Check your email"; Compare could go blank after a
+  Re-rank; Back from Stripe left the button loading; the billing page now
+  updates by itself after a checkout; logging out in one tab logs out the rest.
+
+Added: delete a job, forgot and reset password pages, per-user rate limits,
+exact package pins, GitHub Actions, a Content-Security-Policy, page titles,
+`robots.txt`, a sitemap, canonical links, structured data and a link preview
+image.
+
+**Candidates and jobs saved before this keep their old vector, text and
+skills.** Their scores aren't comparable with new ones for long resumes, so
+upload a resume again (or create the job again) to refresh it. The live
+database had 2 candidates and 5 jobs on 2026-12-23.
 
 ### 2026-12-17 fix pass
 
@@ -125,9 +181,8 @@ these is still open, and delete an item here once it's done.
   review can't appear under another job, big bulk uploads go up in batches,
   "Next" no longer opens an empty page, and View resume works in Safari.
 
-Found and left alone: there's no "forgot password" page; a failed renewal puts
-a tenant back on Trial at once, with no grace period; and the embedding model
-only reads about the first 256 tokens of a resume.
+Found and left alone: a failed renewal puts a tenant back on Trial at once,
+with no grace period.
 
 ## Commands
 
@@ -137,23 +192,30 @@ cd apps/api
 python -m venv .venv && .venv\Scripts\activate      # Windows
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8010
-pytest tests/                                         # full suite, 175 tests, no network
+pytest tests/                                         # full suite, 240 tests, no network
 
 # Frontend (apps/web)
 cd apps/web
 npm install
 npm run dev                                            # http://localhost:3000
 npm run build                                           # tsc + production build
-npx eslint <changed files>                              # lint just what you touched
+npm run lint                                            # clean since 2026-12-23; keep it that way
 ```
 
-There's no CI yet (Phase F hasn't started), so `pytest`, `tsc --noEmit`,
-`npm run build` and a targeted `eslint` are the whole local check before a
-deploy. Two eslint issues are known and left alone: a
-`react-hooks/set-state-in-effect` on the jobs and candidates list pages'
-`load*(offset)` calls, and `@next/next/no-html-link-for-pages` on a few plain
-`<a>` links. Don't fix them as a drive-by. They're old, not new breakage, and
-touching them is out of scope for unrelated changes.
+The tests need the embedding model on this computer (it downloads once). They
+never read the real `.env`: `tests/conftest.py` sets fake values first.
+
+`.github/workflows/talent-ai.yml` (repo root) runs the same checks on every
+push that touches this project: pytest on the pinned packages, then
+`next build`, `tsc` and lint. It has no secrets and deploys nothing.
+
+**Every Python package is pinned in `apps/api/constraints.txt`**, which
+`requirements.txt` pulls in. Before 2026-12-23 nothing was pinned, so the next
+Docker build would have installed major versions nobody had tried. To update,
+change `.venv`, run the tests, and write the new list as the file's header
+says. The pins need Python 3.12 or newer; the Dockerfile and CI use 3.13, the
+same as `.venv`. One known advisory is left: Pillow 13.0.0's `ImageMath`
+(GHSA-rr9w-vmjp-9cg9), which has no fix yet and which this app never uses.
 
 The owner commits and pushes himself. Leave changes in the working tree and
 list the changed files.
@@ -360,8 +422,16 @@ unlimited). Stripe's webhook only ever changes `tenants.plan`, so a real paid
 tier later means editing these three dicts, not the billing code. All three
 raise `PermissionError`, which every router turns into a **402**. The
 messages tell the user what to do next, which depends on the plan (only the
-Trial message suggests upgrading) and on the limit (only candidates can be
-deleted to make room).
+Trial message suggests upgrading).
+
+### Rate limits (`apps/api/app/rate_limit.py`)
+
+Per user, a minute: 300 resumes (`UPLOADS`) and 40 other expensive requests
+(`HEAVY`: new jobs, rankings, AI reviews). Past that the answer is a 429 with
+`TOO_MANY`. A new route that runs a model or calls OpenAI should start with
+`HEAVY.check(user.user_id)`. The counts are in memory, so each Cloud Run
+instance counts for itself; the token budget in the database is what protects
+the OpenAI bill.
 
 ### Stripe: never a second subscription, never an old status
 
@@ -371,19 +441,39 @@ A failed renewal sets `tenants.plan` back to `trial`, so the billing page shows
 portal URL if the customer has a subscription in `OPEN_SUBSCRIPTION_STATUSES`.
 
 A webhook event only says what was true when Stripe created it. Deliveries can
-come out of order and get retried for days, so the handler asks Stripe for the
-subscription's status now (`_plan_now`) instead of trusting the event. If that
+come out of order and get retried for days, so the handler asks Stripe for all
+of the customer's subscriptions as they are now (`_plan_now`) instead of
+trusting the event: Pro if any of them is active. Never call that list without
+a customer ID, because then Stripe returns everybody's subscriptions. If that
 call fails, the webhook answers 500 and Stripe tries again.
 
 ### Typed skills (`apps/api/app/services/skill_match.py`)
 
 `candidates.skills` only holds names from `skills_taxonomy.py`. A recruiter can
 type any skill into the job form, so a skill outside that list is searched for
-in `anonymized_text` when a ranking is read, and added to the `skills` the API
-returns. Every place that compares candidate skills with a job's
-`required_skills` has to go through `add_typed_skills` (or `with_typed_skills`
-if the rows already have their text), or such a skill looks missing for
-everyone.
+in `raw_text` when a ranking is read, and added to the `skills` the API
+returns. (`raw_text`, because the anonymizer can remove a tool named like a
+person, such as Jenkins. The text itself never leaves the server.) Every place
+that compares candidate skills with a job's `required_skills` has to go through
+`add_typed_skills`, or such a skill looks missing for everyone.
+
+### Embeddings read the whole text
+
+`all-MiniLM-L6-v2` reads 256 tokens and ignores the rest without an error, so
+until 2026-12-23 a resume was ranked on its first half page. `embed_text` now
+cuts the text into 254-token chunks and averages their vectors, weighted by
+length. Text that fits in one chunk gets the same vector as before. Measured on
+made-up resumes (12 roles, 48 resumes per layout), the share of the top 4 that
+fit the job:
+
+| Where the relevant experience is | First 256 tokens | Whole text |
+|---|---|---|
+| At the top | 0.94 | 0.90 |
+| Below a long intro | 0.08 | 0.90 |
+| Spread out | 0.92 | 0.96 |
+| After an older, different job | 0.02 | 0.71 |
+
+That's synthetic data, not a benchmark on real hiring.
 
 ### Ranking pipeline
 
@@ -415,7 +505,10 @@ as `0014` does.
 
 `talent_ai_core/extraction/anonymize.py` removes emails and phone numbers
 reliably with regexes, and names with a resume-header heuristic plus spaCy
-NER. It is **not** a guaranteed PII scrubber, especially for non-Western
+NER. spaCy often takes a tool for a person, so a match made only of known
+skills, tools and job-title words is kept (`_NOT_A_NAME`). Words that are also
+names (Jenkins, Cassandra, Bi, Deep) stay off that list on purpose: losing a
+skill is better than leaking a name. It is **not** a guaranteed PII scrubber, especially for non-Western
 names or unusual layouts. Its own docstring says so, and a live test once
 caught a real name reaching OpenAI before the header heuristic existed. Only
 `anonymized_text`, never `raw_text`, goes to OpenAI. Don't change any comment
@@ -425,7 +518,8 @@ miss things.
 
 ### Resume upload guardrails
 
-A 10 MB size cap and a `%PDF-` magic-byte check (`routers/candidates.py`).
+A 10 MB size cap and a check for `%PDF-` in the first 1024 bytes
+(`routers/candidates.py`).
 `Content-Type` comes from the client and is easy to fake, so it's checked but
 not trusted on its own. The single (`/candidates/upload`) and bulk
 (`/candidates/upload/bulk`) routes both go through `process_and_store_resume`,
@@ -439,6 +533,24 @@ page sends a big pick in batches of at most 10 files and 25 MB
 under Cloud Run's if you change either.
 
 Responses never include `raw_text` or `embedding`.
+
+### Security headers and search engines (`apps/web/next.config.ts`)
+
+The Content-Security-Policy lets pages talk only to this site, the API and
+Supabase (both read from the `NEXT_PUBLIC_*` variables at build time). **A new
+outside service, script or font has to be added there, or the browser blocks
+it.** `/dashboard` and the password pages carry `X-Robots-Tag: noindex`;
+`robots.ts` leaves them open on purpose, because a crawler has to load a page to
+see that header. The site's address is in `lib/site.ts`, for canonical links,
+the sitemap and link previews. Page titles use the root layout's
+`%s | Talent AI` template, so set only the page's own part. Client pages can't
+export metadata, so a small `layout.tsx` next to them does.
+
+### Password reset (`app/(auth)/forgot-password`, `reset-password`)
+
+Supabase emails a link to `/reset-password?code=...`, and the browser client
+trades the code for a session by itself. It only works in the browser that asked
+for it. Saving the new password logs out every other session.
 
 ### Favicon and app icons (`apps/web/app/`)
 
@@ -511,8 +623,9 @@ GDPR or CCPA.
 They're plain English, but what they promise is binding, so change the code
 and the pages together and bump `lastUpdated` when the wording changes. Keep
 them true to the app. On 2026-10-16 they said you could delete "your data at
-any time" from "the Candidates page", but only candidates can be deleted, from
-each candidate's own page; jobs and accounts need an email. Button names
+any time" from "the Candidates page", which wasn't true. Candidates and (since
+2026-12-23) jobs are deleted from their own pages; deleting an account still
+needs an email. Button names
 quoted in them (Manage billing, Delete) must match the real labels. If you
 add a sub-processor (a different email provider, a second AI vendor), update
 Privacy section 5 in the same change.

@@ -36,6 +36,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       setEmail(session.user.email ?? null);
       setReady(true);
     });
+    // Logged out in another tab, or the session can't be renewed anymore.
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") router.replace("/login");
+    });
+    return () => data.subscription.unsubscribe();
   }, [router]);
 
   useEffect(() => {

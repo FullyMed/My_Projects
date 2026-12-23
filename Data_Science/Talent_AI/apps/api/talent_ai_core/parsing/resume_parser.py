@@ -9,6 +9,7 @@ MAX_OCR_PAGES, and characters Postgres can't store are dropped.
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 
 import pymupdf
@@ -20,6 +21,10 @@ MIN_TEXT_CHARS = 50
 
 MAX_OCR_PAGES = 10
 """OCR renders every page to an image, so a long scan could use up the server's memory."""
+
+
+# PyMuPDF's docs say it doesn't support threads, and requests run in several.
+_PYMUPDF_LOCK = threading.Lock()
 
 
 def extract_text(pdf_path: Path) -> str:
@@ -42,7 +47,7 @@ def _storable(text: str) -> str:
 
 def _extract_native_text(pdf_path: Path) -> str:
     try:
-        with pymupdf.open(pdf_path) as doc:
+        with _PYMUPDF_LOCK, pymupdf.open(pdf_path) as doc:
             if doc.needs_pass:
                 raise ValueError(
                     "That PDF is password-protected. Remove the password and upload it again."

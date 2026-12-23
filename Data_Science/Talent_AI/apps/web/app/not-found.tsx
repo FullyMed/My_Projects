@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Logo } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Page not found | Talent AI",
+  title: "Page not found",
 };
 
 // Root-level not-found.tsx doubles as this app's global 404: Next.js

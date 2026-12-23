@@ -219,8 +219,8 @@ def test_skill_gap_for_job_ranks_most_commonly_missing_first():
     client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
         {"id": "job-1", "required_skills": ["python", "aws", "docker"]}
     )
-    client.table.return_value.select.return_value.eq.return_value.execute.return_value = _resp(
-        [{"candidate_id": "c1"}, {"candidate_id": "c2"}]
+    client.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = _resp(
+        [{"candidate_id": cid, "created_at": "2026-12-01T00:00:00+00:00"} for cid in ("c1", "c2")]
     )
     client.table.return_value.select.return_value.in_.return_value.execute.return_value = _resp(
         [{"id": "c1", "skills": ["python"]}, {"id": "c2", "skills": ["python", "aws"]}]
@@ -249,7 +249,7 @@ def test_skill_gap_for_job_empty_when_never_ranked():
     client.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
         {"id": "job-1", "required_skills": ["python"]}
     )
-    client.table.return_value.select.return_value.eq.return_value.execute.return_value = _resp([])
+    client.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = _resp([])
 
     assert skill_gap_for_job(client=client, user=USER, job_id="job-1") == []
 
@@ -260,7 +260,7 @@ def test_get_latest_ranking_returns_saved_matches_without_recomputing():
         {"id": "job-1"}
     )
     client.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = _resp(
-        [{"candidate_id": "cand-1", "score": 0.9, "rank": 1}]
+        [{"candidate_id": "cand-1", "score": 0.9, "rank": 1, "created_at": "2026-12-01T00:00:00+00:00"}]
     )
     client.table.return_value.select.return_value.in_.return_value.execute.return_value = _resp(
         [{"id": "cand-1", "source_path": "tenant-1/cand-1.pdf", "category": "ENGINEERING", "skills": ["python"]}]
@@ -309,18 +309,19 @@ def _typed_skill_client(texts: dict[str, str], skills: dict[str, list[str]] | No
     """A job that requires "python" plus two typed-in skills the resume
     extractor doesn't know, and one saved match per candidate in `texts`."""
     rows = [
-        {"id": cid, "source_path": f"tenant-1/{cid}.pdf", "category": None, "skills": (skills or {}).get(cid, []), "anonymized_text": text}
+        {"id": cid, "source_path": f"tenant-1/{cid}.pdf", "category": None, "skills": (skills or {}).get(cid, []), "raw_text": text}
         for cid, text in texts.items()
     ]
-    matches = [{"candidate_id": row["id"], "score": 0.5, "rank": i + 1} for i, row in enumerate(rows)]
+    matches = [{"candidate_id": row["id"], "score": 0.5, "rank": i + 1, "created_at": "2026-12-01T00:00:00+00:00"} for i, row in enumerate(rows)]
     client = MagicMock()
     select = client.table.return_value.select.return_value
     select.eq.return_value.maybe_single.return_value.execute.return_value = _resp(
         {"id": "job-1", "raw_text": "text", "required_skills": ["kotlin", "python", "ruby on rails"], "embedding": "[0.1]"}
     )
-    select.eq.return_value.execute.return_value = _resp(matches)
     select.eq.return_value.order.return_value.execute.return_value = _resp(matches)
-    select.in_.return_value.execute.return_value = _resp(rows)
+    select.in_.side_effect = lambda _column, ids: MagicMock(
+        execute=lambda: _resp([row for row in rows if row["id"] in ids])
+    )
     client.rpc.return_value.execute.return_value = _resp([{**row, "score": 0.5} for row in rows])
     return client
 
@@ -343,8 +344,25 @@ def test_rankings_show_typed_in_skills_a_resume_mentions():
         assert [row["skills"] for row in rows] == [["kotlin", "python"], []]
 
 
+def test_only_the_newest_of_two_rankings_saved_at_once_is_read():
+    # Two re-ranks at the same moment both delete, then both insert.
+    client = _typed_skill_client({"c1": "Kotlin", "c2": "Baker"})
+    old, new = "2026-12-01T00:00:00.1+00:00", "2026-12-01T00:00:00.2+00:00"
+    client.table.return_value.select.return_value.eq.return_value.order.return_value.execute.return_value = _resp(
+        [
+            {"candidate_id": "c1", "score": 0.5, "rank": 1, "created_at": new},
+            {"candidate_id": "c1", "score": 0.5, "rank": 1, "created_at": old},
+            {"candidate_id": "c2", "score": 0.4, "rank": 2, "created_at": old},
+        ]
+    )
+    assert [r["candidate_id"] for r in get_latest_ranking(client=client, user=USER, job_id="job-1")] == ["c1"]
+    gaps = {g["skill"]: g["missing_fraction"] for g in skill_gap_for_job(client=client, user=USER, job_id="job-1")}
+    assert gaps == {"kotlin": 0.0, "python": 1.0, "ruby on rails": 1.0}
+
+
 def test_latest_ranking_skips_a_candidate_deleted_mid_request():
     client = _typed_skill_client({"c1": "a", "c2": "b"})
-    rows = client.table.return_value.select.return_value.in_.return_value.execute.return_value
-    rows.data = rows.data[1:]
+    found = client.table.return_value.select.return_value.in_
+    all_rows = found.side_effect
+    found.side_effect = lambda column, ids: all_rows(column, [i for i in ids if i != "c1"])
     assert [r["candidate_id"] for r in get_latest_ranking(client=client, user=USER, job_id="job-1")] == ["c2"]

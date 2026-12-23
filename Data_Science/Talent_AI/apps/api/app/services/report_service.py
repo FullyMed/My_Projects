@@ -19,6 +19,8 @@ a timer," the same principle the original scheduler.py stated).
 
 from __future__ import annotations
 
+import logging
+
 from talent_ai_core.analytics import skill_gap_analysis
 from talent_ai_core.schemas import CandidateProfile
 
@@ -26,6 +28,8 @@ from . import email_service
 from .admin_client import get_admin_client
 from .db_utils import format_embedding, iter_pages, parse_embedding
 from .skill_match import add_typed_skills
+
+logger = logging.getLogger(__name__)
 
 
 def _build_digest(job: dict, ranked: list[dict]) -> str:
@@ -136,6 +140,7 @@ def run_weekly_reports() -> dict:
         try:
             results.append(_report_for_job(admin, job))
         except Exception as exc:  # keep going -- one bad job shouldn't sink the run
+            logger.exception("Weekly report failed for job %s", job["id"])
             results.append({"job_id": job["id"], "status": "error", "detail": str(exc)})
 
     return {"jobs_processed": len(jobs), "results": results}

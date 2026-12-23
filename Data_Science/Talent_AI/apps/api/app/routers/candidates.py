@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 
 from ..deps import CurrentUser, get_current_user, get_scoped_client
 from ..messages import CANDIDATE_NOT_FOUND, SERVER_ERROR
+from ..rate_limit import HEAVY, UPLOADS
 from ..services.candidate_service import (
     delete_candidate,
     get_resume_signed_url,
@@ -21,12 +22,19 @@ router = APIRouter()
 MAX_RESUME_BYTES = 10 * 1024 * 1024  # 10MB -- generous for a resume PDF
 
 
+def _looks_like_pdf(file_bytes: bytes) -> bool:
+    # PDF readers accept the header anywhere in the first 1024 bytes, and some
+    # exporters write a byte order mark or a blank line before it.
+    return b"%PDF-" in file_bytes[:1024]
+
+
 @router.post("/upload")
 def upload_candidate(
     file: UploadFile = File(...),
     category: str | None = Form(None),
     user: CurrentUser = Depends(get_current_user),
 ) -> dict:
+    UPLOADS.check(user.user_id)
     if file.content_type not in ("application/pdf", "application/octet-stream"):
         raise HTTPException(status_code=400, detail="Only PDF files can be uploaded.")
 
@@ -40,7 +48,7 @@ def upload_candidate(
     # Content-Type is client-supplied and trivially spoofed -- the magic
     # bytes are what actually gets handed to the PDF parser, so check those
     # too rather than trusting the header alone.
-    if not file_bytes.startswith(b"%PDF-"):
+    if not _looks_like_pdf(file_bytes):
         raise HTTPException(status_code=422, detail="That file isn't a valid PDF.")
 
     client = get_scoped_client(user.token)
@@ -72,6 +80,7 @@ def upload_candidates_bulk(
     per-file result -- one bad file doesn't fail the batch. The trial
     candidate-count cap is enforced per file, so a batch that crosses the
     limit stops cleanly with the remaining files marked as errors."""
+    UPLOADS.check(user.user_id, cost=len(files))
     client = get_scoped_client(user.token)
     results: list[dict] = []
 
@@ -81,7 +90,7 @@ def upload_candidates_bulk(
             file_bytes = file.file.read(MAX_RESUME_BYTES + 1)
             if len(file_bytes) > MAX_RESUME_BYTES:
                 raise ValueError("That file is over the 10 MB limit.")
-            if not file_bytes.startswith(b"%PDF-"):
+            if not _looks_like_pdf(file_bytes):
                 raise ValueError("That file isn't a valid PDF.")
             candidate = process_and_store_resume(
                 client=client,
@@ -145,7 +154,10 @@ def get_candidate_resume_url(
     row = fetch_one(client.table("candidates").select("source_path").eq("id", candidate_id))
     if not row:
         raise HTTPException(status_code=404, detail=CANDIDATE_NOT_FOUND)
-    url = get_resume_signed_url(token=user.token, path=row["source_path"])
+    try:
+        url = get_resume_signed_url(token=user.token, path=row["source_path"])
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"url": url, "expires_in": 3600}
 
 
@@ -177,6 +189,7 @@ def create_candidate_insight(
     refresh: bool = Query(False),
     user: CurrentUser = Depends(get_current_user),
 ) -> dict:
+    HEAVY.check(user.user_id)
     client = get_scoped_client(user.token)
     try:
         return generate_insight(

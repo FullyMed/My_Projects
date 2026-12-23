@@ -132,12 +132,16 @@ def ensure_can_add_candidate(*, client: Client, user: CurrentUser) -> None:
         table="candidates",
         limits=PLAN_CANDIDATE_LIMITS,
         noun="candidates",
-        # Candidates can be deleted (jobs can't yet), so that's a real way out.
         other_option=", or delete a candidate you no longer need",
     )
 
 
 def ensure_can_add_job(*, client: Client, user: CurrentUser) -> None:
     _ensure_under_count_limit(
-        client=client, user=user, table="job_descriptions", limits=PLAN_JOB_LIMITS, noun="jobs"
+        client=client,
+        user=user,
+        table="job_descriptions",
+        limits=PLAN_JOB_LIMITS,
+        noun="jobs",
+        other_option=", or delete a job you no longer need",
     )

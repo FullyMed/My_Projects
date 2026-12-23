@@ -27,7 +27,7 @@ from talent_ai_core.matching.baseline import TfidfRanker
 from talent_ai_core.schemas import CandidateProfile, JobDescription
 
 from .db_utils import fetch_one, format_embedding, iter_pages, parse_embedding
-from .skill_match import add_typed_skills, with_typed_skills
+from .skill_match import add_typed_skills
 from ..deps import CurrentUser
 from ..messages import JOB_NOT_FOUND
 
@@ -48,6 +48,23 @@ def _enrich(result_row: dict, candidate: dict) -> dict:
         "category": candidate["category"],
         "skills": candidate["skills"],
     }
+
+
+def _saved_matches(client: Client, job_id: str) -> list[dict]:
+    """A job's saved ranking, best first. Two re-ranks at the same moment both
+    delete the old rows and then both insert, which leaves every candidate in
+    twice. One ranking is one insert, so its rows share a `created_at`: keep the
+    newest. (PostgREST's timestamps sort correctly as text.)"""
+    rows = (
+        client.table("match_results")
+        .select("candidate_id, score, rank, created_at")
+        .eq("job_description_id", job_id)
+        .order("rank")
+        .execute()
+        .data
+    ) or []
+    newest = max((row["created_at"] for row in rows), default=None)
+    return [row for row in rows if row["created_at"] == newest]
 
 
 def rank_candidates_for_job(
@@ -153,13 +170,12 @@ def rank_candidates_tfidf(
         top_k=top_k,
     )
 
-    required_skills = job.get("required_skills") or []
+    rows = add_typed_skills(
+        client, [by_id[result.candidate_id] for result in results], job.get("required_skills") or []
+    )
     return [
-        _enrich(
-            {"score": result.score, "rank": result.rank},
-            with_typed_skills(by_id[result.candidate_id], required_skills),
-        )
-        for result in results
+        _enrich({"score": result.score, "rank": result.rank}, row)
+        for result, row in zip(results, rows, strict=True)
     ]
 
 
@@ -169,14 +185,7 @@ def get_latest_ranking(*, client: Client, user: CurrentUser, job_id: str) -> lis
     embedding model on every page load."""
     job = _require_job(client, job_id, "id, required_skills")
 
-    match_rows = (
-        client.table("match_results")
-        .select("candidate_id, score, rank")
-        .eq("job_description_id", job_id)
-        .order("rank")
-        .execute()
-        .data
-    )
+    match_rows = _saved_matches(client, job_id)
     if not match_rows:
         return []
 
@@ -208,13 +217,7 @@ def skill_gap_for_job(*, client: Client, user: CurrentUser, job_id: str) -> list
     if not required_skills:
         return []
 
-    match_rows = (
-        client.table("match_results")
-        .select("candidate_id")
-        .eq("job_description_id", job_id)
-        .execute()
-        .data
-    )
+    match_rows = _saved_matches(client, job_id)
     if not match_rows:
         return []
 

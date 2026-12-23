@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 
 from .nlp_extractor import get_nlp
+from .skills_taxonomy import ALL_SKILLS
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE_RE = re.compile(r"(\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}")
@@ -78,6 +79,45 @@ _NON_NAME_HEADER_WORDS = {
     "portfolio", "contact", "details",
 }
 
+# spaCy often takes a tool for a person ("Kotlin", "Docker", "Redis"), and a job
+# title under the name looks like a second name line. Both used to be replaced
+# with [NAME], so neither the ranking nor the AI review ever saw them. A match
+# made only of these words is kept; one with any other word in it is still
+# removed whole. Tools that are also common names (Jenkins, Cassandra, Ruby,
+# Julia) are left out on purpose: here a lost skill is better than a leaked name.
+_TOOL_WORDS = {
+    "kotlin", "scala", "golang", "php", "matlab", "sas", "spss", "stata",
+    "kafka", "redis", "elasticsearch", "snowflake", "databricks", "looker", "terraform",
+    "ansible", "grafana", "prometheus", "splunk", "jira", "confluence", "github",
+    "gitlab", "bitbucket", "maven", "gradle", "selenium", "keras", "opencv", "laravel",
+    "svelte", "redux", "webpack", "tailwind", "bootstrap", "firebase", "supabase",
+    "hubspot", "mailchimp", "canva", "solidworks", "xero", "netsuite", "workday",
+    "photoshop", "illustrator",
+}
+_JOB_TITLE_WORDS = {
+    "senior", "junior", "lead", "principal", "staff", "chief", "head", "associate",
+    "software", "hardware", "backend", "frontend", "fullstack", "full", "stack", "web",
+    "mobile", "cloud", "data", "product", "project", "systems", "network", "security",
+    "business", "financial", "finance", "marketing", "operations", "human", "resources",
+    "registered", "administrative", "customer", "service", "support", "technical",
+    "engineer", "developer", "programmer", "architect", "scientist", "analyst",
+    "manager", "director", "supervisor", "coordinator", "administrator", "assistant",
+    "specialist", "consultant", "representative", "accountant", "auditor", "nurse",
+    "teacher", "designer", "technician", "recruiter", "generalist", "executive",
+    "officer", "intern", "student",
+}
+# Words from skills or titles that are also people's names, such as Bi, To and
+# Deep. They only count inside a whole skill ("power bi", "deep learning").
+_ALSO_A_NAME = {"bi", "to", "deep", "power", "brand", "spring", "head", "vision", "care", "case"}
+_NOT_A_NAME = (
+    _TOOL_WORDS
+    | _JOB_TITLE_WORDS
+    | {word for skill in ALL_SKILLS for word in re.findall(r"[a-z]{2,}", skill)}
+) - _ALSO_A_NAME
+_SKILL_PHRASE = re.compile(
+    r"\b(?:" + "|".join(sorted((re.escape(s) for s in ALL_SKILLS if " " in s), key=len, reverse=True)) + r")\b"
+)
+
 # How many of the document's leading non-empty lines count as "the header"
 # for the name-line heuristic. Kept small and deliberately conservative: a
 # false positive here only costs a section-header word (still redacted, but
@@ -94,6 +134,14 @@ def _redact_intl_phone(match: re.Match[str]) -> str:
     return "[PHONE]"
 
 
+def _is_tool_or_job_title(text: str) -> bool:
+    text = " ".join(text.lower().split())
+    if not re.search(r"[^\W\d_]", text):
+        return False
+    words = re.findall(r"[^\W\d_]+", _SKILL_PHRASE.sub(" ", text))
+    return all(word in _NOT_A_NAME for word in words)
+
+
 def _looks_like_name_line(line: str) -> bool:
     """A short line made only of capitalized Latin words and/or short CJK
     runs, with nothing (digits, '@', '/') suggesting a sentence, date, or
@@ -108,6 +156,8 @@ def _looks_like_name_line(line: str) -> bool:
     if not words or len(words) > 5:
         return False
     if {w.lower().strip(":,.") for w in words} & _NON_NAME_HEADER_WORDS:
+        return False
+    if _is_tool_or_job_title(stripped):
         return False
 
     return all(_CJK_RUN_RE.fullmatch(w) or (w[:1].isalpha() and w[:1].isupper()) for w in words)
@@ -137,7 +187,9 @@ def anonymize_text(text: str) -> str:
     nlp = get_nlp()
     doc = nlp(text)
     person_spans = sorted(
-        (ent.start_char, ent.end_char) for ent in doc.ents if ent.label_ == "PERSON"
+        (ent.start_char, ent.end_char)
+        for ent in doc.ents
+        if ent.label_ == "PERSON" and not _is_tool_or_job_title(ent.text)
     )
 
     redacted = text

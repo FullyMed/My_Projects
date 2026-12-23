@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { friendlyAuthError } from "@/lib/authErrors";
+import { EMAIL_TAKEN, friendlyAuthError } from "@/lib/authErrors";
 import { Button, Card, ErrorText, Field, Input, Logo } from "@/components/ui";
 
 export default function SignupPage() {
@@ -32,6 +32,13 @@ export default function SignupPage() {
     setLoading(false);
     if (signUpError) {
       setError(friendlyAuthError(signUpError, "sign up"));
+      return;
+    }
+    // For an email that already has an account, Supabase sends no email and
+    // answers with a made-up user that has no identities. "Check your email"
+    // would leave them waiting for a message that never comes.
+    if (data.user?.identities?.length === 0) {
+      setError(EMAIL_TAKEN);
       return;
     }
     // With email confirmation on (as in production), signUp returns no
@@ -88,6 +95,7 @@ export default function SignupPage() {
               autoComplete="organization"
               value={companyName}
               onChange={(event) => setCompanyName(event.target.value)}
+              maxLength={100}
               required
             />
           </Field>

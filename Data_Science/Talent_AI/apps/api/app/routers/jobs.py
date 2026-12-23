@@ -8,6 +8,7 @@ from talent_ai_core.extraction.nlp_extractor import extract_skills
 
 from ..deps import CurrentUser, get_current_user, get_scoped_client
 from ..messages import JOB_NOT_FOUND
+from ..rate_limit import HEAVY
 from ..services.db_utils import fetch_one
 from ..services.ranking_service import (
     get_latest_ranking,
@@ -60,6 +61,7 @@ def _clean_job(payload: JobCreateRequest) -> tuple[str, str, set[str]]:
 def create_job(
     payload: JobCreateRequest, user: CurrentUser = Depends(get_current_user)
 ) -> dict:
+    HEAVY.check(user.user_id)
     try:
         title, raw_text, typed_skills = _clean_job(payload)
     except ValueError as exc:
@@ -120,6 +122,16 @@ def get_job(job_id: str, user: CurrentUser = Depends(get_current_user)) -> dict:
     return job
 
 
+@router.delete("/{job_id}", status_code=204)
+def delete_job(job_id: str, user: CurrentUser = Depends(get_current_user)) -> None:
+    client = get_scoped_client(user.token)
+    # Its saved rankings and AI reviews go with it (foreign keys, on delete
+    # cascade). Candidates stay.
+    result = client.table("job_descriptions").delete().eq("id", job_id).execute()
+    if not result.data:
+        raise HTTPException(status_code=404, detail=JOB_NOT_FOUND)
+
+
 class EmailReportsRequest(BaseModel):
     enabled: bool
 
@@ -169,6 +181,7 @@ def rank_job(
     method: str = "semantic",
     user: CurrentUser = Depends(get_current_user),
 ) -> list[dict]:
+    HEAVY.check(user.user_id)
     if method not in ("semantic", "tfidf"):
         raise HTTPException(status_code=400, detail="method must be 'semantic' or 'tfidf'")
     client = get_scoped_client(user.token)

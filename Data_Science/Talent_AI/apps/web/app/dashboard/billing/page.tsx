@@ -29,6 +29,33 @@ export default function BillingPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Stripe tells our server about the payment a few seconds after it sends the
+  // customer back here, so look again until the plan changes.
+  const [checks, setChecks] = useState(0);
+  const waitingForPlan = checkoutResult === "success" && usage?.plan === "trial" && checks < 10;
+  useEffect(() => {
+    if (!waitingForPlan) return;
+    const timer = setTimeout(async () => {
+      try {
+        setUsage(await apiFetch<UsageSummary>("/usage"));
+      } catch {
+        // The next check tries again.
+      }
+      setChecks((n) => n + 1);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [waitingForPlan, checks]);
+
+  // Back from Stripe can show this page exactly as it was left, with the
+  // button still loading.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setRedirecting(null);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   async function handleUpgrade() {
     setRedirecting("checkout");
     setError(null);
@@ -78,9 +105,12 @@ export default function BillingPage() {
 
       {checkoutResult === "success" && (
         <Card className="border-accent/30 bg-accent/5 p-4">
-          <p className="text-sm text-foreground">
-            Thanks for subscribing. Your plan can take a few seconds to update here, so refresh
-            the page if it still says Trial.
+          <p role="status" className="text-sm text-foreground">
+            {isPro
+              ? "Thanks for subscribing. You're on the Pro plan now."
+              : waitingForPlan
+                ? "Thanks for subscribing. We're updating your plan, which can take a few seconds."
+                : "Thanks for subscribing. Your plan hasn't updated yet, so refresh the page in a minute."}
           </p>
         </Card>
       )}

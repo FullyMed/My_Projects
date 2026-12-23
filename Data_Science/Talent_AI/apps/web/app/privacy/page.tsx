@@ -2,21 +2,23 @@ import type { Metadata } from "next";
 import { LegalPageLayout } from "@/components/LegalPageLayout";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Talent AI",
+  title: "Privacy Policy",
+  description: "What Talent AI collects from recruiters and resumes, how we use it, and how to delete it.",
+  alternates: { canonical: "/privacy" },
 };
 
 // [PLACEHOLDER] Same note as terms/page.tsx: fill in your legal entity name
 // and jurisdiction, and have this reviewed before relying on it, especially
 // if candidate data from the EU/UK (GDPR) or California (CCPA) ever passes
 // through the Service. The sub-processor list and data flows below match the
-// code as of 2026-10-16. Keep them in step if you add a third-party service
+// code as of 2026-12-23. Keep them in step if you add a third-party service
 // (a different email provider, a new AI vendor).
 const LEGAL_ENTITY = "Talent AI";
 const CONTACT_EMAIL = "maxfelix05@gmail.com";
 
 export default function PrivacyPage() {
   return (
-    <LegalPageLayout title="Privacy Policy" lastUpdated="October 16, 2026">
+    <LegalPageLayout title="Privacy Policy" lastUpdated="December 23, 2026">
       <section>
         <h2>1. Overview</h2>
         <p>
@@ -87,8 +89,8 @@ export default function PrivacyPage() {
         <p>
           We keep candidate records until you delete them. You can delete a candidate at any time
           with the Delete button on that candidate&apos;s page. That also deletes their resume
-          file and any AI reviews of them. To delete jobs or the rest of your account data, email
-          us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+          file and any AI reviews of them. You can delete a job on its own page, along with its
+          ranking and AI reviews. To delete the rest of your account data, email us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
       </section>
 

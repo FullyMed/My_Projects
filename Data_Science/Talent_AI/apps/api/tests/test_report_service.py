@@ -123,3 +123,13 @@ def test_report_service_never_imports_openai_insights():
             imported.add(node.module)
 
     assert not any("insight" in name.lower() or "openai" in name.lower() for name in imported)
+
+
+def test_a_failing_job_is_logged(caplog):
+    # Nobody reads the scheduler's response, so the log is where a failure shows.
+    admin = _admin([JOB], [{"email": "owner@acme.com", "role": "owner"}])
+    admin.rpc.side_effect = RuntimeError("db down")
+    with patch.object(rs, "get_admin_client", return_value=admin):
+        result = rs.run_weekly_reports()
+    assert result["results"][0]["status"] == "error"
+    assert "job-1" in caplog.text and "db down" in caplog.text

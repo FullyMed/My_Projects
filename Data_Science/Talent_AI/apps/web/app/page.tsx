@@ -1,4 +1,18 @@
+import type { Metadata } from "next";
 import { Badge, Logo } from "@/components/ui";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "Talent AI",
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Any",
+};
 
 // An illustration of a ranking, so a visitor sees what the product produces
 // before signing up. It's labeled as an example, and the numbers are made
@@ -12,6 +26,10 @@ const EXAMPLE_RANKING = [
 export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-10 px-4 py-16 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+      />
       <Logo className="text-lg" />
       <div className="flex flex-col items-center gap-3 text-center">
         <h1 className="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -42,7 +60,7 @@ export default function Home() {
         <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
           <p className="mb-3 text-sm font-medium">Backend Engineer</p>
           <ol className="flex flex-col gap-3">
-            {EXAMPLE_RANKING.map((row) => (
+            {EXAMPLE_RANKING.map((row, i) => (
               <li key={row.rank} className="flex items-center gap-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent">
                   {row.rank}
@@ -53,7 +71,10 @@ export default function Home() {
                     <span className="text-xs text-muted tabular-nums">{row.score}% match</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-surface-hover">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${row.score}%` }} />
+                    <div
+                      className="grow-bar h-full rounded-full bg-accent"
+                      style={{ width: `${row.score}%`, animationDelay: `${i * 80}ms` }}
+                    />
                   </div>
                   {row.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1">

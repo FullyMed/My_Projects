@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch, errorMessage } from "@/lib/api";
-import { Badge, Button, Card, EmptyState, ErrorText, Field, Input, Spinner } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorText, Field, Input, LoadError, Spinner } from "@/components/ui";
 
 const PAGE_SIZE = 20;
 
@@ -46,6 +46,7 @@ function toBatches(files: File[]): File[][] {
 export default function CandidatesPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -66,8 +67,7 @@ export default function CandidatesPage() {
     setFiles(pdfs);
   }
 
-  async function loadCandidates(atOffset: number) {
-    setLoadingList(true);
+  const loadCandidates = useCallback(async (atOffset: number) => {
     try {
       const data = await apiFetch<Candidate[]>(
         // One more than a page, to know whether there is a next page.
@@ -75,17 +75,25 @@ export default function CandidatesPage() {
       );
       setCandidates(data.slice(0, PAGE_SIZE));
       setHasMore(data.length > PAGE_SIZE);
+      setListError(null);
     } catch (err) {
-      setError(errorMessage(err));
+      setListError(errorMessage(err));
     } finally {
       setLoadingList(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadCandidates(offset);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offset]);
+    // Every setState in there comes after an await, which the rule can't see.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadCandidates(0);
+  }, [loadCandidates]);
+
+  function goTo(newOffset: number) {
+    setOffset(newOffset);
+    setLoadingList(true);
+    return loadCandidates(newOffset);
+  }
 
   function uploadBody(field: "file" | "files", batch: File[]) {
     const formData = new FormData();
@@ -137,8 +145,7 @@ export default function CandidatesPage() {
       // Clear the native input too, or choosing the same file again fires no change event.
       if (fileInputRef.current) fileInputRef.current.value = "";
       setCategory("");
-      setOffset(0);
-      await loadCandidates(0);
+      await goTo(0);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -252,6 +259,8 @@ export default function CandidatesPage() {
         <div className="flex justify-center py-12">
           <Spinner className="h-6 w-6 text-muted" />
         </div>
+      ) : listError ? (
+        <LoadError message={listError} onRetry={() => goTo(offset)} />
       ) : candidates.length === 0 && offset === 0 ? (
         <EmptyState
           title="No candidates yet"
@@ -307,14 +316,14 @@ export default function CandidatesPage() {
             <Button
               variant="secondary"
               disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+              onClick={() => goTo(Math.max(0, offset - PAGE_SIZE))}
             >
               Previous
             </Button>
             <Button
               variant="secondary"
               disabled={!hasMore}
-              onClick={() => setOffset(offset + PAGE_SIZE)}
+              onClick={() => goTo(offset + PAGE_SIZE)}
             >
               Next
             </Button>

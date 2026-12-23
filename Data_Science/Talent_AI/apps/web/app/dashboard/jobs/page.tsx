@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, errorMessage } from "@/lib/api";
-import { Button, Card, EmptyState, ErrorText, Field, Input, Spinner, Textarea } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorText, Field, Input, LoadError, Spinner, Textarea } from "@/components/ui";
 import { SAMPLE_JDS } from "@/lib/sampleJds";
 
 const PAGE_SIZE = 20;
@@ -20,27 +20,35 @@ export default function JobsPage() {
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loadingJobs, setLoadingJobs] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
 
-  async function loadJobs(atOffset: number) {
-    setLoadingJobs(true);
+  const loadJobs = useCallback(async (atOffset: number) => {
     try {
       // One more than a page, to know whether there is a next page.
       const data = await apiFetch<Job[]>(`/jobs?limit=${PAGE_SIZE + 1}&offset=${atOffset}`);
       setJobs(data.slice(0, PAGE_SIZE));
       setHasMore(data.length > PAGE_SIZE);
+      setListError(null);
     } catch (err) {
-      setError(errorMessage(err));
+      setListError(errorMessage(err));
     } finally {
       setLoadingJobs(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadJobs(offset);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offset]);
+    // Every setState in there comes after an await, which the rule can't see.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadJobs(0);
+  }, [loadJobs]);
+
+  function goTo(newOffset: number) {
+    setOffset(newOffset);
+    setLoadingJobs(true);
+    loadJobs(newOffset);
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -59,7 +67,7 @@ export default function JobsPage() {
       });
       // The job is saved by now. If ranking it fails, still open its page, where
       // Re-rank tries again. Staying here would invite a second submit, and that
-      // makes a second job, which can't be deleted and counts toward the plan.
+      // makes a second job, which counts toward the plan.
       try {
         await apiFetch(`/jobs/${job.id}/rank`, { method: "POST" });
       } catch {
@@ -144,6 +152,8 @@ export default function JobsPage() {
           <div className="flex justify-center py-8">
             <Spinner className="h-6 w-6 text-muted" />
           </div>
+        ) : listError ? (
+          <LoadError message={listError} onRetry={() => goTo(offset)} />
         ) : jobs.length === 0 && offset === 0 ? (
           <EmptyState
             title="No jobs yet"
@@ -171,14 +181,14 @@ export default function JobsPage() {
               <Button
                 variant="secondary"
                 disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                onClick={() => goTo(Math.max(0, offset - PAGE_SIZE))}
               >
                 Previous
               </Button>
               <Button
                 variant="secondary"
                 disabled={!hasMore}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
+                onClick={() => goTo(offset + PAGE_SIZE)}
               >
                 Next
               </Button>

@@ -122,8 +122,21 @@ Then run `claude` to start Claude Code in that project.
   after a failed renewal, late Stripe webhooks, hand-typed skills that always
   looked missing, duplicate jobs, big bulk uploads and more (list under
   "2026-12-17 fix pass" in its `CLAUDE.md`). 175 tests, tsc, the build and a
-  browser check pass; committed (`a535356`). Still open: the billing upgrade, then the Cloud Run redeploy, which ships
-  both the writing pass and these fixes, rotating the
+  browser check pass; committed (`a535356`). A 2026-12-23 fix and improvement
+  pass found that ranking read only the first half page of a resume (the
+  embedding model stops at 256 tokens) and that the anonymizer removed tools
+  such as Kotlin and Docker as if they were names; both are fixed, along with
+  candidates that couldn't be deleted once their PDF was gone, an old
+  subscription ending taking Pro away, and pages that said "No candidates yet"
+  when loading failed. It added deleting a job, password reset, rate limits, a
+  Content-Security-Policy, SEO basics, exact Python pins (Dockerfile now 3.13)
+  and a GitHub Actions workflow (`.github/workflows/talent-ai.yml`: tests, lint
+  and build, no secrets, no deploy). 240 tests, tsc, lint, the build and a
+  browser check pass; **not committed yet, and migration `0016` isn't applied
+  to the live database yet**. Still open: the billing upgrade, then the Cloud
+  Run redeploy, which ships
+  the writing pass and all these fixes, the reset page's address in Supabase's
+  Redirect URLs, rotating the
   OpenAI key, switching on the weekly email (SMTP + Cloud Scheduler), the
   Supabase free-tier pause, and legal/Stripe go-live before paying customers.
   The full list for the next chat is under "Next steps" at the top of its

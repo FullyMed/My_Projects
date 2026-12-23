@@ -60,6 +60,12 @@ export default function LoginPage() {
               required
             />
           </Field>
+          <a
+            href="/forgot-password"
+            className="-mt-2 self-start rounded-sm py-1 text-sm text-accent hover:text-accent-hover"
+          >
+            Forgot your password?
+          </a>
           {error && <ErrorText>{error}</ErrorText>}
           <Button type="submit" loading={loading} className="mt-1 w-full">
             {loading ? "Logging in..." : "Log in"}
