@@ -14,16 +14,14 @@ class NotFoundPage extends StatelessWidget {
     final l10n = TffLocalizations.of(context);
     return TffPageScaffold(
       title: l10n.notFoundTitle,
-      child: Center(
-        child: TffEmptyState(
-          title: l10n.notFoundTitle,
-          body: l10n.notFoundBody,
-          icon: Icons.signpost_outlined,
-          action: TffPrimaryButton(
-            label: l10n.notFoundBackToSearch,
-            icon: Icons.home_rounded,
-            onPressed: () => context.go(AppRoutes.search),
-          ),
+      child: TffEmptyState(
+        title: l10n.notFoundTitle,
+        body: l10n.notFoundBody,
+        icon: Icons.signpost_outlined,
+        action: TffPrimaryButton(
+          label: l10n.notFoundBackToSearch,
+          icon: Icons.search_rounded,
+          onPressed: () => context.go(AppRoutes.search),
         ),
       ),
     );

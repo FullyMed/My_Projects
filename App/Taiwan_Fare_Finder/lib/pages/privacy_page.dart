@@ -15,14 +15,7 @@ class PrivacyPolicyPage extends StatelessWidget {
 
     return TffPageScaffold(
       title: l10n.privacyPolicyTitle,
-      actions: [
-        IconButton(
-          tooltip: l10n.cancel,
-          onPressed: () => closePushedPage(context),
-          icon: Icon(Icons.close_rounded, color: cs.onSurface),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-      ],
+      onClose: () => closePushedPage(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           const maxContentWidth = 720.0;
@@ -34,7 +27,7 @@ class PrivacyPolicyPage extends StatelessWidget {
                 maxWidth: constraints.maxWidth < maxContentWidth ? constraints.maxWidth : maxContentWidth,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xxl),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.lg, AppSpacing.md, AppSpacing.xxl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -45,7 +38,7 @@ class PrivacyPolicyPage extends StatelessWidget {
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       l10n.privacyPolicyIntro,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
+                      style: Theme.of(context).textTheme.bodyLarge,
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     LegalSection(title: l10n.privacySection1Title, body: l10n.privacySection1Body),

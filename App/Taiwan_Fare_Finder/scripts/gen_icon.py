@@ -11,47 +11,29 @@ from PIL import Image, ImageDraw
 SCALE = 2  # supersample for anti-aliased edges, then downsample
 W = H = 1024 * SCALE
 
-TEAL = (15, 118, 110)       # LightModeColors.lightPrimary #0F766E
-BLUE = (2, 132, 199)        # LightModeColors.lightSecondary #0284C7
+BLUE = (22, 65, 168)  # the sign field in lib/theme.dart, #1641A8
 WHITE = (255, 255, 255)
 
-img = Image.new("RGB", (W, H), TEAL)
+img = Image.new("RGB", (W, H), BLUE)
 draw = ImageDraw.Draw(img)
 
-# A fare ticket: rounded card, semicircular notches bitten out of the left
-# and right edges, a perforation line separating a stub, and two "route
-# line" bars printed on the main section.
+# The app's route line: an origin ring and a destination dot, joined by a solid
+# line, printed on a white station sign. It rises to the right so it reads as a
+# trip and not as a slider. Everything stays inside the middle 66%, because
+# Android and maskable web icons crop to a circle.
 cx, cy = W / 2, H / 2
-ticket_w, ticket_h = 1320, 740
-left, right = cx - ticket_w / 2, cx + ticket_w / 2
-top, bottom = cy - ticket_h / 2, cy + ticket_h / 2
+half_w, half_h = 640, 400
+draw.rounded_rectangle([cx - half_w, cy - half_h, cx + half_w, cy + half_h], radius=110, fill=WHITE)
 
-draw.rounded_rectangle([left, top, right, bottom], radius=64, fill=WHITE)
+stroke = 68
+mark = 146  # outer radius of both ends
+ax, ay = cx - 360, cy + 150
+bx, by = cx + 360, cy - 150
 
-notch_r = 175
-draw.ellipse([left - notch_r, cy - notch_r, left + notch_r, cy + notch_r], fill=TEAL)
-draw.ellipse([right - notch_r, cy - notch_r, right + notch_r, cy + notch_r], fill=TEAL)
-
-# Perforation dividing the stub (left ~30%) from the main section.
-perf_x = left + ticket_w * 0.32
-dot_r = 14
-dot_gap = 64
-y = top + 50
-while y < bottom - 30:
-    draw.ellipse([perf_x - dot_r, y - dot_r, perf_x + dot_r, y + dot_r], fill=TEAL)
-    y += dot_gap
-
-# Route-line bars printed on the main section.
-bar_h = 68
-bar_left = perf_x + 90
-bar_right = right - 110
-for bar_cy, color, width_frac in ((cy - 90, BLUE, 1.0), (cy + 90, TEAL, 0.62)):
-    bw = (bar_right - bar_left) * width_frac
-    draw.rounded_rectangle(
-        [bar_left, bar_cy - bar_h / 2, bar_left + bw, bar_cy + bar_h / 2],
-        radius=bar_h / 2,
-        fill=color,
-    )
+draw.line([(ax, ay), (bx, by)], fill=BLUE, width=stroke)
+draw.ellipse([ax - mark, ay - mark, ax + mark, ay + mark], fill=BLUE)
+draw.ellipse([ax - mark + 68, ay - mark + 68, ax + mark - 68, ay + mark - 68], fill=WHITE)
+draw.ellipse([bx - mark, by - mark, bx + mark, by + mark], fill=BLUE)
 
 img = img.resize((1024, 1024), Image.LANCZOS)
 img.save("assets/icons/app_icon.png")

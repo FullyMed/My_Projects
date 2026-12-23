@@ -8,21 +8,23 @@ import 'package:taiwan_fare_finder/controllers/settings_controller.dart';
 import 'package:taiwan_fare_finder/localization/tff_localizations.dart';
 import 'package:taiwan_fare_finder/models/fare_result.dart';
 import 'package:taiwan_fare_finder/models/location.dart';
+import 'package:taiwan_fare_finder/models/route_query.dart';
 import 'package:taiwan_fare_finder/models/search_history_entry.dart';
 import 'package:taiwan_fare_finder/models/transport_mode.dart';
 import 'package:taiwan_fare_finder/services/favorites_service.dart';
 import 'package:taiwan_fare_finder/services/location_service.dart';
 import 'package:taiwan_fare_finder/services/analytics_service.dart';
 import 'package:taiwan_fare_finder/theme.dart';
-import 'package:taiwan_fare_finder/ui/location_field.dart';
-import 'package:taiwan_fare_finder/ui/tff_adaptive.dart';
 import 'package:taiwan_fare_finder/ui/tff_button.dart';
-import 'package:taiwan_fare_finder/ui/tff_card.dart';
 import 'package:taiwan_fare_finder/ui/tff_empty_state.dart';
 import 'package:taiwan_fare_finder/ui/fare_result_card.dart';
-import 'package:taiwan_fare_finder/ui/tff_mode_chip.dart';
+import 'package:taiwan_fare_finder/ui/fare_format.dart';
+import 'package:taiwan_fare_finder/ui/tff_field_layout.dart';
+import 'package:taiwan_fare_finder/ui/tff_mode_picker.dart';
 import 'package:taiwan_fare_finder/ui/tff_page_scaffold.dart';
-import 'package:taiwan_fare_finder/ui/tff_swap_button.dart';
+import 'package:taiwan_fare_finder/ui/tff_route_board.dart';
+import 'package:taiwan_fare_finder/ui/tff_route_line.dart';
+import 'package:taiwan_fare_finder/ui/tff_route_sign.dart';
 import 'package:taiwan_fare_finder/ui/tff_error_card.dart';
 import 'package:taiwan_fare_finder/ui/tff_skeleton.dart';
 
@@ -46,15 +48,14 @@ class _SearchPageState extends State<SearchPage> {
     final last = fare.lastQuery;
     if (last == null || last.id == _syncedQueryId) return;
     _syncedQueryId = last.id;
-    _origin = LocationService.findByAnyName(last.origin) ?? Location.fromRaw(last.origin);
-    _destination = LocationService.findByAnyName(last.destination) ?? Location.fromRaw(last.destination);
+    _origin = LocationService.resolve(last.origin);
+    _destination = LocationService.resolve(last.destination);
     if (last.modes.isNotEmpty) _mode = last.modes.first;
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
     final fare = context.watch<FareController>();
     _syncFormWith(fare);
     final snack = fare.snackMessage;
@@ -90,106 +91,70 @@ class _SearchPageState extends State<SearchPage> {
     final lastQuery = fare.lastQuery;
     final resultsEmpty = fare.results.isEmpty;
     final result = resultsEmpty ? null : fare.results.first;
-    final routeLabel = lastQuery == null ? null : LocationService.routeLabel(lastQuery.origin, lastQuery.destination, l10n.locale);
 
     return TffPageScaffold(
       title: l10n.tabSearch,
+      edgeToEdge: true,
       actions: [
         IconButton(
           tooltip: l10n.settings,
           onPressed: () => context.push('/settings'),
-          icon: Icon(Icons.tune_rounded, color: cs.onSurface),
+          icon: const Icon(Icons.tune_rounded),
         ),
-        const SizedBox(width: AppSpacing.sm),
       ],
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = TffAdaptive.isWide(context);
-          final form = _SearchFormCard(
-            origin: _origin,
-            destination: _destination,
-            mode: _mode,
-            recent: recentLocations,
-            popular: LocationService.popular(),
-            onOriginChanged: (v) => setState(() => _origin = v),
-            onDestinationChanged: (v) => setState(() => _destination = v),
-            onSwap: () {
-              setState(() {
-                final a = _origin;
-                _origin = _destination;
-                _destination = a;
-              });
-            },
-            onModeChanged: (m) => setState(() => _mode = m),
-            onSearch: canSearch
-                ? () async {
-                    final mode = _mode;
-                    if (mode == null) return;
-                    final fareCtrl = context.read<FareController>();
-                    final histCtrl = context.read<HistoryController>();
-                    context.read<AnalyticsService>().logEvent('search_run', params: {'type': 'single', 'mode': mode.storageKey});
-                    // Read before the await: the form can change while it loads.
-                    final origin = _origin!.queryToken;
-                    final destination = _destination!.queryToken;
-                    await fareCtrl.search(origin: origin, destination: destination, modes: [mode], offline: settings.offlineMode, dataMode: settings.dataMode);
-                    await histCtrl.add(origin: origin, destination: destination, modes: [mode]);
-                  }
-                : null,
-            isLoading: fare.isLoading,
-          );
-
-          final results = _ResultsCard(
-            result: result,
-            routeLabel: routeLabel,
-            resultsEmpty: resultsEmpty,
-            unservedModes: fare.unservedModes,
-            splitFare: fare.splitFareModes.isNotEmpty,
-            isLoading: fare.isLoading,
-            errorKey: fare.errorMessage,
-            hasSearched: fare.hasSearched,
-            inputsComplete: canSearch,
-            isFavorite: lastQuery != null && favorites.isFavorite(origin: lastQuery.origin, destination: lastQuery.destination, modes: lastQuery.modes),
-            onToggleFavorite: lastQuery == null
-                ? null
-                : () async {
-                    context.read<AnalyticsService>().logEvent('favorite_toggle', params: {'mode': lastQuery.modes.map((m) => m.storageKey).join(',')});
-                    final messenger = ScaffoldMessenger.of(context);
-                    final done = await context.read<FavoritesController>().toggleFavorite(origin: lastQuery.origin, destination: lastQuery.destination, modes: lastQuery.modes);
-                    if (!done) messenger.showSnackBar(SnackBar(content: Text(l10n.favoritesFull(FavoritesService.maxItems)), behavior: SnackBarBehavior.floating));
-                  },
-            onRetry: fare.canRetry ? () => context.read<FareController>().retryLast(offline: settings.offlineMode, dataMode: settings.dataMode) : null,
-          );
-
-          if (!isWide) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xxl),
-              child: Column(
-                children: [form, const SizedBox(height: AppSpacing.lg), results],
-              ),
-            );
-          }
-
-          // Each column scrolls on its own so short desktop windows don't
-          // overflow. Capped at 1200 so the columns don't stretch across a
-          // big monitor and push the price far from its label.
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
-            child: Align(
-              alignment: AlignmentDirectional.topStart,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(flex: 5, child: SingleChildScrollView(padding: const EdgeInsets.only(bottom: AppSpacing.xxl), child: form)),
-                    const SizedBox(width: AppSpacing.lg),
-                    Flexible(flex: 6, child: SingleChildScrollView(padding: const EdgeInsets.only(bottom: AppSpacing.xxl), child: results)),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+      child: TffFieldLayout(
+        form: (context) => _SearchForm(
+          origin: _origin,
+          destination: _destination,
+          mode: _mode,
+          recent: recentLocations,
+          onOriginChanged: (v) => setState(() => _origin = v),
+          onDestinationChanged: (v) => setState(() => _destination = v),
+          onSwap: () {
+            setState(() {
+              final a = _origin;
+              _origin = _destination;
+              _destination = a;
+            });
+          },
+          onModeChanged: (m) => setState(() => _mode = m),
+          onSearch: canSearch
+              ? () async {
+                  final mode = _mode;
+                  if (mode == null) return;
+                  final fareCtrl = context.read<FareController>();
+                  final histCtrl = context.read<HistoryController>();
+                  context.read<AnalyticsService>().logEvent('search_run', params: {'type': 'single', 'mode': mode.storageKey});
+                  // Read before the await: the form can change while it loads.
+                  final origin = _origin!.queryToken;
+                  final destination = _destination!.queryToken;
+                  await fareCtrl.search(origin: origin, destination: destination, modes: [mode], offline: settings.offlineMode, dataMode: settings.dataMode);
+                  await histCtrl.add(origin: origin, destination: destination, modes: [mode]);
+                }
+              : null,
+          isLoading: fare.isLoading,
+        ),
+        results: _ResultsCard(
+          result: result,
+          lastQuery: lastQuery,
+          resultsEmpty: resultsEmpty,
+          unservedModes: fare.unservedModes,
+          splitFare: fare.splitFareModes.isNotEmpty,
+          isLoading: fare.isLoading,
+          errorKey: fare.errorMessage,
+          hasSearched: fare.hasSearched,
+          inputsComplete: canSearch,
+          isFavorite: lastQuery != null && favorites.isFavorite(origin: lastQuery.origin, destination: lastQuery.destination, modes: lastQuery.modes),
+          onToggleFavorite: lastQuery == null
+              ? null
+              : () async {
+                  context.read<AnalyticsService>().logEvent('favorite_toggle', params: {'mode': lastQuery.modes.map((m) => m.storageKey).join(',')});
+                  final messenger = ScaffoldMessenger.of(context);
+                  final done = await context.read<FavoritesController>().toggleFavorite(origin: lastQuery.origin, destination: lastQuery.destination, modes: lastQuery.modes);
+                  if (!done) messenger.showSnackBar(SnackBar(content: Text(l10n.favoritesFull(FavoritesService.maxItems)), behavior: SnackBarBehavior.floating));
+                },
+          onRetry: fare.canRetry ? () => context.read<FareController>().retryLast(offline: settings.offlineMode, dataMode: settings.dataMode) : null,
+        ),
       ),
     );
   }
@@ -210,13 +175,13 @@ List<Location> _recentFromHistory(List<SearchHistoryEntry> history) {
   return out;
 }
 
-class _SearchFormCard extends StatelessWidget {
-  const _SearchFormCard({
+/// The search form, for the blue field.
+class _SearchForm extends StatelessWidget {
+  const _SearchForm({
     required this.origin,
     required this.destination,
     required this.mode,
     required this.recent,
-    required this.popular,
     required this.onOriginChanged,
     required this.onDestinationChanged,
     required this.onSwap,
@@ -229,7 +194,6 @@ class _SearchFormCard extends StatelessWidget {
   final Location? destination;
   final TransportMode? mode;
   final List<Location> recent;
-  final List<Location> popular;
   final ValueChanged<Location?> onOriginChanged;
   final ValueChanged<Location?> onDestinationChanged;
   final VoidCallback onSwap;
@@ -240,84 +204,42 @@ class _SearchFormCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
-    final isDisabled = onSearch == null;
 
-    return TffCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(l10n.searchFares, style: Theme.of(context).textTheme.titleLarge)),
-              TffSwapButton(tooltip: l10n.swap, onPressed: onSwap, enabled: !isLoading),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TffRouteBoard(
+          origin: origin,
+          destination: destination,
+          recent: recent,
+          onOriginChanged: onOriginChanged,
+          onDestinationChanged: onDestinationChanged,
+          onSwap: onSwap,
+          enabled: !isLoading,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: l10n.transportMode,
+          child: TffModePicker(
+            selected: {if (mode != null) mode!},
+            // Tapping the picked mode again clears it.
+            onToggle: (m) => onModeChanged(m == mode ? null : m),
+            enabled: !isLoading,
           ),
-          const SizedBox(height: AppSpacing.md),
-          LocationField(label: l10n.origin, value: origin, recent: recent, popular: popular, onChanged: onOriginChanged, enabled: !isLoading),
-          const SizedBox(height: AppSpacing.md),
-          LocationField(label: l10n.destination, value: destination, recent: recent, popular: popular, onChanged: onDestinationChanged, enabled: !isLoading),
-          const SizedBox(height: AppSpacing.lg),
-          Text(l10n.transportMode, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: 10,
-            runSpacing: 2, // chips pad their own 48 dp tap target
-            children: [
-              TffModeChip(
-                mode: TransportMode.hsr,
-                selected: mode == TransportMode.hsr,
-                label: l10n.modesHSR,
-                onSelected: (v) => onModeChanged(v ? TransportMode.hsr : null),
-                enabled: !isLoading,
-              ),
-              TffModeChip(
-                mode: TransportMode.tra,
-                selected: mode == TransportMode.tra,
-                label: l10n.modesTRA,
-                onSelected: (v) => onModeChanged(v ? TransportMode.tra : null),
-                enabled: !isLoading,
-              ),
-              TffModeChip(
-                mode: TransportMode.mrt,
-                selected: mode == TransportMode.mrt,
-                label: l10n.modesMRT,
-                onSelected: (v) => onModeChanged(v ? TransportMode.mrt : null),
-                enabled: !isLoading,
-              ),
-              TffModeChip(
-                mode: TransportMode.bus,
-                selected: mode == TransportMode.bus,
-                label: l10n.modesBus,
-                onSelected: (v) => onModeChanged(v ? TransportMode.bus : null),
-                enabled: !isLoading,
-              ),
-              TffModeChip(
-                mode: TransportMode.youBike,
-                selected: mode == TransportMode.youBike,
-                label: l10n.modesYouBike,
-                onSelected: (v) => onModeChanged(v ? TransportMode.youBike : null),
-                enabled: !isLoading,
-              ),
-            ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TffPrimaryButton(label: l10n.searchFares, icon: Icons.search_rounded, isLoading: isLoading, onPressed: onSearch),
+        if (!isLoading && onSearch == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              l10n.searchDisabledHelper,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          TffPrimaryButton(label: l10n.searchFares, icon: Icons.search_rounded, isLoading: isLoading, onPressed: onSearch),
-          AnimatedSwitcher(
-            duration: TffMotion.of(context, TffMotion.fast),
-            child: (!isLoading && isDisabled)
-                ? Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.sm),
-                    child: Text(
-                      l10n.searchDisabledHelper,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -325,7 +247,7 @@ class _SearchFormCard extends StatelessWidget {
 class _ResultsCard extends StatelessWidget {
   const _ResultsCard({
     required this.result,
-    required this.routeLabel,
+    required this.lastQuery,
     required this.resultsEmpty,
     required this.unservedModes,
     required this.splitFare,
@@ -339,7 +261,9 @@ class _ResultsCard extends StatelessWidget {
   });
 
   final FareResult? result;
-  final String? routeLabel;
+
+  /// The route that was searched, which the form may no longer show.
+  final RouteQuery? lastQuery;
   final bool resultsEmpty;
   final List<TransportMode> unservedModes;
   final bool splitFare;
@@ -355,8 +279,18 @@ class _ResultsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
 
+    TffRouteSign? sign(RouteLineKind line, {String? facts}) => lastQuery == null
+        ? null
+        : TffRouteSign(
+            origin: LocationService.resolve(lastQuery!.origin),
+            destination: LocationService.resolve(lastQuery!.destination),
+            line: line,
+            facts: facts,
+            showFacts: true,
+          );
+
     if (isLoading) {
-      return const FareResultSkeletonCard();
+      return FareResultSkeletonCard(sign: sign(RouteLineKind.pending));
     }
 
     if (errorKey == 'offline_no_cache') {
@@ -402,7 +336,7 @@ class _ResultsCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return FareResultCard(
       result: result!,
-      subtitle: routeLabel,
+      sign: sign(RouteLineKind.of([result!]), facts: formatFacts(l10n, result!)),
       trailing: IconButton(
         tooltip: isFavorite ? l10n.unfavorite : l10n.favorite,
         onPressed: onToggleFavorite,

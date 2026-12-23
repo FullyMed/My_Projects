@@ -271,6 +271,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sourceMock => '模擬';
 
   @override
+  String get estimateLineLegend => '虛線是估算，不是官方票價。';
+
+  @override
   String get sourceCached => '快取';
 
   @override
@@ -803,6 +806,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get sourceMock => '模擬';
+
+  @override
+  String get estimateLineLegend => '虛線是估算，不是官方票價。';
 
   @override
   String get sourceCached => '快取';

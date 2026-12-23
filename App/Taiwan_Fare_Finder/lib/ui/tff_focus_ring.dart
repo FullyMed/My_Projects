@@ -11,15 +11,20 @@ import 'package:flutter/material.dart';
 ///
 /// ```dart
 /// TffFocusRing(
-///   radius: BorderRadius.circular(999),
+///   radius: BorderRadius.circular(AppRadius.sm),
 ///   builder: (context, onFocusChange) => InkWell(onFocusChange: onFocusChange, ...),
 /// )
 /// ```
 class TffFocusRing extends StatefulWidget {
-  const TffFocusRing({super.key, required this.builder, required this.radius});
+  const TffFocusRing({super.key, required this.builder, required this.radius, this.onFill});
 
   final Widget Function(BuildContext context, ValueChanged<bool> onFocusChange) builder;
   final BorderRadius radius;
+
+  /// The text color of a filled control. The ring then takes that color and
+  /// sits 3 dp inside the fill: on the edge it would blend into whatever is
+  /// around the control.
+  final Color? onFill;
 
   @override
   State<TffFocusRing> createState() => _TffFocusRingState();
@@ -36,13 +41,28 @@ class _TffFocusRingState extends State<TffFocusRing> {
   Widget build(BuildContext context) {
     final keyboard = FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     final show = _focused && keyboard;
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: widget.radius,
-        border: show ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2) : null,
-      ),
-      child: widget.builder(context, _onFocusChange),
+    final inset = widget.onFill == null ? 0.0 : 3.0;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.builder(context, _onFocusChange),
+        if (show)
+          Positioned.fill(
+            left: inset,
+            top: inset,
+            right: inset,
+            bottom: inset,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: widget.radius - BorderRadius.circular(inset),
+                  border: Border.all(color: widget.onFill ?? Theme.of(context).colorScheme.primary, width: 2),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -86,6 +86,7 @@
   "locationPickerNoResultsBody": "試試其他名稱，或輸入英文名稱。",
   "lastUpdated": "更新時間",
   "sourceMock": "模擬",
+  "estimateLineLegend": "虛線是估算，不是官方票價。",
   "sourceCached": "快取",
   "sourceLive": "即時",
   "sourceOfficial": "官方票價",

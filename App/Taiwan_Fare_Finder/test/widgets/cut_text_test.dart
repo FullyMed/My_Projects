@@ -24,15 +24,15 @@ import 'package:taiwan_fare_finder/nav.dart';
 // words at normal size. The app's real font is loaded, because the test font
 // is much wider and would report cuts that don't happen.
 
-const _font = 'Plus Jakarta Sans';
+const _font = 'Radio Canada';
 
 void main() {
   testWidgets('no text is cut off on a phone', (tester) async {
     await tester.runAsync(() async {
       final loader = FontLoader(_font);
-      for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+      for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
         loader.addFont(Future.value(ByteData.sublistView(
-            File('assets/fonts/PlusJakartaSans-$w.ttf').readAsBytesSync())));
+            File('assets/fonts/RadioCanada-$w.ttf').readAsBytesSync())));
       }
       await loader.load();
     });
@@ -60,6 +60,7 @@ void main() {
     final context = tester.element(find.byType(Scaffold).first);
     final settings = context.read<SettingsController>();
     final fare = context.read<FareController>();
+    final compare = context.read<CompareFareController>();
 
     final cut = <String>{};
     void check(String where) {
@@ -67,6 +68,11 @@ void main() {
       for (final element in find.byType(RichText).evaluate()) {
         final p = element.renderObject! as RenderParagraph;
         if (p.didExceedMaxLines) cut.add('$where: "${p.text.toPlainText()}"');
+        // Narrower than its longest word: that word breaks in the middle.
+        // (Chinese may wrap between any two characters.)
+        if (!where.startsWith('zh') && p.getMinIntrinsicWidth(double.infinity) > p.size.width + 0.5) {
+          cut.add('$where, broken word: "${p.text.toPlainText()}"');
+        }
       }
     }
 
@@ -99,6 +105,11 @@ void main() {
         await search('$at not served', 'Keelung', 'Taipei', TransportMode.hsr);
         await search('$at nothing saved', 'Taipei', 'Tainan', TransportMode.tra, offline: true);
         await search('$at failed', 'Taipei', 'Tainan', TransportMode.tra);
+        AppRouter.router.go(AppRoutes.compare);
+        await tester.runAsync(() => compare.search(
+            origin: 'New Taipei', destination: 'Kaohsiung', modes: TransportMode.values, offline: false, dataMode: DataMode.mock));
+        await tester.pumpAndSettle();
+        check('$at compare');
       }
     }
     expect(cut, isEmpty, reason: cut.join('\n'));

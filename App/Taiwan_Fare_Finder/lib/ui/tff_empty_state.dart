@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:taiwan_fare_finder/theme.dart';
-import 'package:taiwan_fare_finder/ui/tff_card.dart';
+import 'package:taiwan_fare_finder/ui/tff_plate.dart';
 
-/// A message with an icon, for a page or list with nothing to show. In a space
-/// with a fixed height (a tab, the picker with the keyboard open) it scrolls
-/// when it doesn't fit.
+/// A sign plate and a message, for a page or list with nothing to show. Where
+/// it fills a space with a fixed height (a tab, the picker with the keyboard
+/// open) it brings its own margins and scrolls when it doesn't fit.
 class TffEmptyState extends StatelessWidget {
   const TffEmptyState({super.key, required this.title, required this.body, this.icon, this.action});
 
@@ -16,38 +16,36 @@ class TffEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final message = Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: TffCard(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: cs.primaryContainer.withValues(alpha: 0.55),
-                    border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
-                  ),
-                  child: Icon(icon ?? Icons.route_rounded, color: cs.primary, size: 24),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(title, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
-                const SizedBox(height: AppSpacing.sm),
-                Text(body, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant), textAlign: TextAlign.center),
-                if (action != null) ...[const SizedBox(height: AppSpacing.lg), action!],
-              ],
+    final text = Theme.of(context).textTheme;
+    final message = Align(
+      alignment: AlignmentDirectional.topStart,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TffPlate(icon: icon ?? Icons.route_rounded),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 6),
+                  Text(title, style: text.titleLarge),
+                  const SizedBox(height: 6),
+                  Text(body, style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                  if (action != null) ...[const SizedBox(height: AppSpacing.md), action!],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
     return LayoutBuilder(
-      builder: (context, constraints) => constraints.hasBoundedHeight ? Center(child: SingleChildScrollView(child: message)) : message,
+      builder: (context, constraints) =>
+          constraints.hasBoundedHeight ? SingleChildScrollView(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.lg), child: message) : message,
     );
   }
 }

@@ -86,6 +86,7 @@
   "locationPickerNoResultsBody": "Try another spelling, or the Chinese name.",
   "lastUpdated": "Last updated",
   "sourceMock": "Mock data",
+  "estimateLineLegend": "Dashed line: an estimate, not an official price.",
   "sourceCached": "Saved",
   "sourceLive": "Live",
   "sourceOfficial": "Official price",

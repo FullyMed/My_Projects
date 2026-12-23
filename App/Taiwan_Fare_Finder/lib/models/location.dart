@@ -60,6 +60,13 @@ class Location {
   String nameForLocale(Locale locale) =>
       locale.languageCode == 'zh' ? nameZhHant : nameEn;
 
+  /// The name in the other language, as Taiwan's station signs show both. Null
+  /// when there's only one (an unresolved name from an old save).
+  String? otherNameForLocale(Locale locale) {
+    final other = locale.languageCode == 'zh' ? nameEn : nameZhHant;
+    return other == nameForLocale(locale) ? null : other;
+  }
+
   String cityForLocale(Locale locale) =>
       locale.languageCode == 'zh' ? cityZhHant : cityEn;
 

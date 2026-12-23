@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Bundled font family: five static weights (400-800) in `assets/fonts/`,
+/// Bundled font family: four static weights (400-700) in `assets/fonts/`,
 /// declared in `pubspec.yaml`. No runtime download, no third-party origin.
-const String _fontFamily = 'Plus Jakarta Sans';
+const String _fontFamily = 'Radio Canada';
+
+/// Tabular figures so prices line up digit for digit down a column.
+const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];
 
 /// Motion tokens. Durations stay short (UI feedback, not decoration) and every
 /// animation goes through [TffMotion.of] so "reduce motion" turns it off.
@@ -11,6 +14,9 @@ class TffMotion {
   static const Duration press = Duration(milliseconds: 100);
   static const Duration fast = Duration(milliseconds: 160);
   static const Duration medium = Duration(milliseconds: 220);
+
+  /// The route line on a result, drawn once from origin to destination.
+  static const Duration draw = Duration(milliseconds: 450);
 
   /// Strong ease-out: moves at once, settles softly.
   static const Curve easeOut = Cubic(0.23, 1, 0.32, 1);
@@ -23,409 +29,289 @@ class TffMotion {
 }
 
 class AppSpacing {
-  // Spacing values
   static const double xs = 4.0;
   static const double sm = 8.0;
   static const double md = 16.0;
   static const double lg = 24.0;
   static const double xl = 32.0;
   static const double xxl = 48.0;
-
-  // Edge insets shortcuts
-  static const EdgeInsets paddingXs = EdgeInsets.all(xs);
-  static const EdgeInsets paddingSm = EdgeInsets.all(sm);
-  static const EdgeInsets paddingMd = EdgeInsets.all(md);
-  static const EdgeInsets paddingLg = EdgeInsets.all(lg);
-  static const EdgeInsets paddingXl = EdgeInsets.all(xl);
-
-  // Horizontal padding
-  static const EdgeInsets horizontalXs = EdgeInsets.symmetric(horizontal: xs);
-  static const EdgeInsets horizontalSm = EdgeInsets.symmetric(horizontal: sm);
-  static const EdgeInsets horizontalMd = EdgeInsets.symmetric(horizontal: md);
-  static const EdgeInsets horizontalLg = EdgeInsets.symmetric(horizontal: lg);
-  static const EdgeInsets horizontalXl = EdgeInsets.symmetric(horizontal: xl);
-
-  // Vertical padding
-  static const EdgeInsets verticalXs = EdgeInsets.symmetric(vertical: xs);
-  static const EdgeInsets verticalSm = EdgeInsets.symmetric(vertical: sm);
-  static const EdgeInsets verticalMd = EdgeInsets.symmetric(vertical: md);
-  static const EdgeInsets verticalLg = EdgeInsets.symmetric(vertical: lg);
-  static const EdgeInsets verticalXl = EdgeInsets.symmetric(vertical: xl);
 }
 
-/// Border radius constants for consistent rounded corners
+/// Corners are tight, like a sheet-metal sign: small plates and badges [sm],
+/// boards, fields and buttons [md], and only the bottom sheet [lg].
 class AppRadius {
-  static const double sm = 8.0;
-  static const double md = 12.0;
+  static const double sm = 6.0;
+  static const double md = 10.0;
   static const double lg = 16.0;
-  static const double xl = 24.0;
-}
-
-// =============================================================================
-// TEXT STYLE EXTENSIONS
-// =============================================================================
-
-/// Extension to add text style utilities to BuildContext
-/// Access via context.textStyles
-extension TextStyleContext on BuildContext {
-  TextTheme get textStyles => Theme.of(this).textTheme;
-}
-
-/// Helper methods for common text style modifications
-extension TextStyleExtensions on TextStyle {
-  /// Make text bold
-  TextStyle get bold => copyWith(fontWeight: FontWeight.bold);
-
-  /// Make text semi-bold
-  TextStyle get semiBold => copyWith(fontWeight: FontWeight.w600);
-
-  /// Make text medium weight
-  TextStyle get medium => copyWith(fontWeight: FontWeight.w500);
-
-  /// Make text normal weight
-  TextStyle get normal => copyWith(fontWeight: FontWeight.w400);
-
-  /// Make text light
-  TextStyle get light => copyWith(fontWeight: FontWeight.w300);
-
-  /// Add custom color
-  TextStyle withColor(Color color) => copyWith(color: color);
-
-  /// Add custom size
-  TextStyle withSize(double size) => copyWith(fontSize: size);
 }
 
 // =============================================================================
 // COLORS
 // =============================================================================
 
-/// Modern, neutral color palette for light mode
-/// Uses soft grays and blues instead of purple for a contemporary look
-class LightModeColors {
-  // Primary: Soft blue-gray for a modern, professional look
-  static const lightPrimary = Color(0xFF0F766E);
-  static const lightOnPrimary = Color(0xFFFFFFFF);
-  static const lightPrimaryContainer = Color(0xFFCFF7F2);
-  static const lightOnPrimaryContainer = Color(0xFF064E48);
+/// The blue sign field and what's printed on it. Material's [ColorScheme] has
+/// no slot for a colored area that stays dark in both themes.
+@immutable
+class TffSignColors extends ThemeExtension<TffSignColors> {
+  const TffSignColors({required this.field, required this.fieldDeep, required this.onField, required this.onFieldMuted});
 
-  // Secondary: Sky blue — complements teal without clashing
-  static const lightSecondary = Color(0xFF0284C7);
-  static const lightOnSecondary = Color(0xFFFFFFFF);
-  static const lightSecondaryContainer = Color(0xFFE0F2FE);
-  static const lightOnSecondaryContainer = Color(0xFF0C4A6E);
+  /// The app bar, the search form and the route sign.
+  final Color field;
 
-  // Tertiary: amber, used only for "estimate / mock data" cautions
-  static const lightTertiary = Color(0xFFC2410C);
-  static const lightOnTertiary = Color(0xFFFFFFFF);
-  static const lightTertiaryContainer = Color(0xFFFFEDD5);
-  static const lightOnTertiaryContainer = Color(0xFF7C2D12);
+  /// The strip under a route sign, the mode picker's track, the side rail.
+  final Color fieldDeep;
+  final Color onField;
+  final Color onFieldMuted;
 
-  // Error colors
-  static const lightError = Color(0xFFBA1A1A);
-  static const lightOnError = Color(0xFFFFFFFF);
-  static const lightErrorContainer = Color(0xFFFFDAD6);
-  static const lightOnErrorContainer = Color(0xFF410002);
+  static TffSignColors of(BuildContext context) => Theme.of(context).extension<TffSignColors>()!;
 
-  // Surfaces: a teal-tinted grey page with white cards on top, so cards
-  // separate from the page without heavy borders or shadows.
-  static const lightSurface = Color(0xFFFFFFFF); // cards, sheets
-  static const lightOnSurface = Color(0xFF1A1C1E);
-  static const lightBackground = Color(0xFFEEF3F4); // page
-  static const lightSurfaceVariant = Color(0xFFE4ECEE); // chips, tiles, fields
-  static const lightOnSurfaceVariant = Color(0xFF44474E);
+  @override
+  TffSignColors copyWith({Color? field, Color? fieldDeep, Color? onField, Color? onFieldMuted}) => TffSignColors(
+        field: field ?? this.field,
+        fieldDeep: fieldDeep ?? this.fieldDeep,
+        onField: onField ?? this.onField,
+        onFieldMuted: onFieldMuted ?? this.onFieldMuted,
+      );
 
-  // Outline and shadow
-  static const lightOutline = Color(0xFF74777F);
-  static const lightShadow = Color(0xFF000000);
-  static const lightInversePrimary = Color(0xFF2DD4BF);
+  @override
+  TffSignColors lerp(TffSignColors? other, double t) => other == null
+      ? this
+      : TffSignColors(
+          field: Color.lerp(field, other.field, t)!,
+          fieldDeep: Color.lerp(fieldDeep, other.fieldDeep, t)!,
+          onField: Color.lerp(onField, other.onField, t)!,
+          onFieldMuted: Color.lerp(onFieldMuted, other.onFieldMuted, t)!,
+        );
 }
 
-/// Dark mode colors with good contrast
-class DarkModeColors {
-  // Primary: Lighter blue for dark background
-  static const darkPrimary = Color(0xFF2DD4BF);
-  static const darkOnPrimary = Color(0xFF042F2E);
-  static const darkPrimaryContainer = Color(0xFF115E59);
-  static const darkOnPrimaryContainer = Color(0xFFCFF7F2);
+const _lightSign = TffSignColors(
+  field: Color(0xFF1641A8),
+  fieldDeep: Color(0xFF0F3187),
+  onField: Color(0xFFFFFFFF),
+  onFieldMuted: Color(0xFFC9D6F7),
+);
 
-  // Secondary: Sky blue tonal — lighter for dark backgrounds
-  static const darkSecondary = Color(0xFF38BDF8);
-  static const darkOnSecondary = Color(0xFF082F49);
-  static const darkSecondaryContainer = Color(0xFF0369A1);
-  static const darkOnSecondaryContainer = Color(0xFFE0F2FE);
+const _darkSign = TffSignColors(
+  field: Color(0xFF17378C),
+  fieldDeep: Color(0xFF102968),
+  onField: Color(0xFFFFFFFF),
+  onFieldMuted: Color(0xFFC3D0F2),
+);
 
-  // Tertiary: amber, used only for "estimate / mock data" cautions
-  static const darkTertiary = Color(0xFFFDBA74);
-  static const darkOnTertiary = Color(0xFF7C2D12);
-  static const darkTertiaryContainer = Color(0xFF5A2410);
-  static const darkOnTertiaryContainer = Color(0xFFFFEDD5);
+const Color _lightPage = Color(0xFFEDF0F5);
+const Color _darkPage = Color(0xFF0C111B);
 
-  // Error colors
-  static const darkError = Color(0xFFFFB4AB);
-  static const darkOnError = Color(0xFF690005);
-  static const darkErrorContainer = Color(0xFF93000A);
-  static const darkOnErrorContainer = Color(0xFFFFDAD6);
+/// Light: white boards on a cool grey page. Blue is the only accent; amber
+/// (tertiary) is used only for "this is an estimate".
+const ColorScheme _lightScheme = ColorScheme(
+  brightness: Brightness.light,
+  primary: Color(0xFF1641A8),
+  onPrimary: Color(0xFFFFFFFF),
+  primaryContainer: Color(0xFFD9E3FB),
+  onPrimaryContainer: Color(0xFF0C2A73),
+  secondary: Color(0xFF1641A8),
+  onSecondary: Color(0xFFFFFFFF),
+  secondaryContainer: Color(0xFFD9E3FB),
+  onSecondaryContainer: Color(0xFF0C2A73),
+  tertiary: Color(0xFF8F5B00),
+  onTertiary: Color(0xFFFFFFFF),
+  tertiaryContainer: Color(0xFFFFE7B8),
+  onTertiaryContainer: Color(0xFF5C3B00),
+  error: Color(0xFFBA1A1A),
+  onError: Color(0xFFFFFFFF),
+  errorContainer: Color(0xFFFFDAD6),
+  onErrorContainer: Color(0xFF410002),
+  surface: Color(0xFFFFFFFF),
+  onSurface: Color(0xFF0F1A2E),
+  surfaceContainerHighest: Color(0xFFE3E8F1),
+  onSurfaceVariant: Color(0xFF4A566B),
+  outline: Color(0xFF6B778D),
+  outlineVariant: Color(0xFFCBD3E0),
+  inverseSurface: Color(0xFF1C273B),
+  onInverseSurface: Color(0xFFF1F4FA),
+  inversePrimary: Color(0xFFA3BDFF),
+  shadow: Color(0xFF000000),
+  scrim: Color(0xFF000000),
+  surfaceTint: Colors.transparent,
+);
 
-  // Surfaces: an off-black, teal-tinted page with lifted cards.
-  static const darkSurface = Color(0xFF1C2325); // cards, sheets
-  static const darkOnSurface = Color(0xFFE2E8F0);
-  static const darkBackground = Color(0xFF111617); // page
-  static const darkSurfaceVariant = Color(0xFF263033); // chips, tiles, fields
-  static const darkOnSurfaceVariant = Color(0xFFC4C7CF);
-
-  // Outline and shadow
-  static const darkOutline = Color(0xFF8E9099);
-  static const darkShadow = Color(0xFF000000);
-  static const darkInversePrimary = Color(0xFF0F766E);
-}
-
-/// Font size constants
-class FontSizes {
-  static const double displayLarge = 57.0;
-  static const double displayMedium = 45.0;
-  static const double displaySmall = 36.0;
-  static const double headlineLarge = 32.0;
-  static const double headlineMedium = 28.0;
-  static const double headlineSmall = 24.0;
-  static const double titleLarge = 22.0;
-  static const double titleMedium = 16.0;
-  static const double titleSmall = 14.0;
-  static const double labelLarge = 14.0;
-  static const double labelMedium = 12.0;
-  static const double labelSmall = 11.0;
-  static const double bodyLarge = 16.0;
-  static const double bodyMedium = 14.0;
-  static const double bodySmall = 12.0;
-}
+const ColorScheme _darkScheme = ColorScheme(
+  brightness: Brightness.dark,
+  primary: Color(0xFFA3BDFF),
+  onPrimary: Color(0xFF0A2360),
+  primaryContainer: Color(0xFF1E3F94),
+  onPrimaryContainer: Color(0xFFDCE6FF),
+  secondary: Color(0xFFA3BDFF),
+  onSecondary: Color(0xFF0A2360),
+  secondaryContainer: Color(0xFF1E3F94),
+  onSecondaryContainer: Color(0xFFDCE6FF),
+  tertiary: Color(0xFFF2BE5C),
+  onTertiary: Color(0xFF3F2A00),
+  tertiaryContainer: Color(0xFF4A3200),
+  onTertiaryContainer: Color(0xFFFFDFA3),
+  error: Color(0xFFFFB4AB),
+  onError: Color(0xFF690005),
+  errorContainer: Color(0xFF93000A),
+  onErrorContainer: Color(0xFFFFDAD6),
+  surface: Color(0xFF161D2A),
+  onSurface: Color(0xFFE6EBF5),
+  surfaceContainerHighest: Color(0xFF222C3D),
+  onSurfaceVariant: Color(0xFFAEB9CC),
+  outline: Color(0xFF7F8BA1),
+  outlineVariant: Color(0xFF2C3749),
+  inverseSurface: Color(0xFFE6EBF5),
+  onInverseSurface: Color(0xFF161D2A),
+  inversePrimary: Color(0xFF1641A8),
+  shadow: Color(0xFF000000),
+  scrim: Color(0xFF000000),
+  surfaceTint: Colors.transparent,
+);
 
 // =============================================================================
 // THEMES
 // =============================================================================
 
+/// Kept as single instances: [fieldTheme] and [boardTheme] hand them out on
+/// every build.
+final ThemeData lightTheme = _buildTheme(_lightScheme, _lightSign, _lightPage);
+final ThemeData darkTheme = _buildTheme(_darkScheme, _darkSign, _darkPage);
+
+final ThemeData _lightFieldTheme = _buildFieldTheme(lightTheme, _lightSign);
+final ThemeData _darkFieldTheme = _buildFieldTheme(darkTheme, _darkSign);
+
+/// The theme for anything that sits on the blue field: white text, and white
+/// controls with blue labels.
+ThemeData fieldTheme(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? _darkFieldTheme : _lightFieldTheme;
+
+/// The app's normal theme again, for a white board placed on the blue field.
+ThemeData boardTheme(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? darkTheme : lightTheme;
+
 /// A 2 dp outline on keyboard focus for every Material button, on top of the
 /// default focus tint (which is too faint to find on its own).
-WidgetStateProperty<BorderSide?> _focusSide(Color color) =>
-    WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.focused) ? BorderSide(color: color, width: 2) : null);
+WidgetStateProperty<BorderSide?> _focusSide(Color color, {double align = BorderSide.strokeAlignInside}) =>
+    WidgetStateProperty.resolveWith((states) =>
+        states.contains(WidgetState.focused) ? BorderSide(color: color, width: 2, strokeAlign: align) : null);
 
-ButtonStyle _focusStyle(Color color) => ButtonStyle(side: _focusSide(color));
+ThemeData _buildTheme(ColorScheme cs, TffSignColors sign, Color page) {
+  // The family is set here too: ThemeData.fontFamily reaches its own text theme,
+  // but not the styles handed to the app bar, buttons and dialogs below.
+  final text = _textTheme.apply(fontFamily: _fontFamily, bodyColor: cs.onSurface, displayColor: cs.onSurface);
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md));
+  OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md), borderSide: BorderSide(color: color, width: width));
 
-/// Button and chip themes that share the keyboard focus outline.
-ThemeData _withFocusRings(ThemeData base) {
-  final c = base.colorScheme.primary;
-  // Filled primary buttons get an onSurface ring: a primary one would vanish
-  // into the fill.
-  final onFill = base.colorScheme.onSurface;
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: cs,
+    brightness: cs.brightness,
+    fontFamily: _fontFamily,
+    textTheme: text,
+    extensions: [sign],
+    scaffoldBackgroundColor: page,
+    // Keyboard focus on web/desktop: a clearly visible tint, not the faint default.
+    focusColor: cs.primary.withValues(alpha: 0.18),
+    dividerTheme: DividerThemeData(color: cs.outlineVariant, thickness: 1, space: 1),
+    appBarTheme: AppBarTheme(
+      backgroundColor: sign.field,
+      foregroundColor: sign.onField,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: text.titleLarge?.copyWith(color: sign.onField),
+      // The bar is blue in both themes, so the clock and battery are white.
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(side: _focusSide(cs.primary), shape: WidgetStatePropertyAll(shape), textStyle: WidgetStatePropertyAll(text.labelLarge)),
+    ),
+    // The ring on a filled button sits 3 dp outside it: on the fill itself no
+    // single color would show on both blue and white.
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ButtonStyle(side: _focusSide(cs.primary, align: 4), shape: WidgetStatePropertyAll(shape))),
+    filledButtonTheme: FilledButtonThemeData(style: ButtonStyle(side: _focusSide(cs.primary, align: 4), shape: WidgetStatePropertyAll(shape))),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: ButtonStyle(side: _focusSide(cs.primary), shape: WidgetStatePropertyAll(shape))),
+    iconButtonTheme: IconButtonThemeData(style: ButtonStyle(side: _focusSide(cs.primary), shape: WidgetStatePropertyAll(shape))),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: cs.surfaceContainerHighest,
+      hintStyle: text.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      border: inputBorder(cs.outline),
+      enabledBorder: inputBorder(cs.outline),
+      disabledBorder: inputBorder(cs.outlineVariant),
+      focusedBorder: inputBorder(cs.primary, 2),
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: cs.primary,
+      selectionHandleColor: cs.primary,
+      selectionColor: cs.primary.withValues(alpha: 0.28),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: cs.surface,
+      dragHandleColor: cs.outline,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: cs.surface,
+      shape: shape,
+      titleTextStyle: text.titleLarge,
+      contentTextStyle: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: cs.inverseSurface,
+      contentTextStyle: text.bodyMedium?.copyWith(color: cs.onInverseSurface),
+      behavior: SnackBarBehavior.floating,
+      shape: shape,
+    ),
+  );
+}
+
+ThemeData _buildFieldTheme(ThemeData base, TffSignColors sign) {
+  final cs = base.colorScheme.copyWith(
+    primary: sign.onField,
+    onPrimary: sign.field,
+    surface: sign.field,
+    onSurface: sign.onField,
+    onSurfaceVariant: sign.onFieldMuted,
+    surfaceContainerHighest: sign.fieldDeep,
+    outline: sign.onFieldMuted,
+    outlineVariant: sign.onField.withValues(alpha: 0.28),
+  );
+  final focus = _focusSide(sign.onField);
+  final outside = _focusSide(sign.onField, align: 4);
   return base.copyWith(
-    textButtonTheme: TextButtonThemeData(style: _focusStyle(c)),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: _focusStyle(onFill)),
-    filledButtonTheme: FilledButtonThemeData(style: _focusStyle(c)),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: _focusStyle(c)),
-    iconButtonTheme: IconButtonThemeData(style: _focusStyle(c)),
+    colorScheme: cs,
+    textTheme: base.textTheme.apply(bodyColor: sign.onField, displayColor: sign.onField),
+    iconTheme: IconThemeData(color: sign.onField),
+    focusColor: sign.onField.withValues(alpha: 0.22),
+    dividerTheme: DividerThemeData(color: cs.outlineVariant, thickness: 1, space: 1),
+    textButtonTheme: TextButtonThemeData(style: base.textButtonTheme.style!.copyWith(side: focus)),
+    iconButtonTheme: IconButtonThemeData(style: base.iconButtonTheme.style!.copyWith(side: focus, foregroundColor: WidgetStatePropertyAll(sign.onField))),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: base.elevatedButtonTheme.style!.copyWith(side: outside)),
   );
 }
 
-/// Light theme with modern, neutral aesthetic
-ThemeData get lightTheme => _withFocusRings(ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.light(
-    primary: LightModeColors.lightPrimary,
-    onPrimary: LightModeColors.lightOnPrimary,
-    primaryContainer: LightModeColors.lightPrimaryContainer,
-    onPrimaryContainer: LightModeColors.lightOnPrimaryContainer,
-    secondary: LightModeColors.lightSecondary,
-    onSecondary: LightModeColors.lightOnSecondary,
-    secondaryContainer: LightModeColors.lightSecondaryContainer,
-    onSecondaryContainer: LightModeColors.lightOnSecondaryContainer,
-    tertiary: LightModeColors.lightTertiary,
-    onTertiary: LightModeColors.lightOnTertiary,
-    tertiaryContainer: LightModeColors.lightTertiaryContainer,
-    onTertiaryContainer: LightModeColors.lightOnTertiaryContainer,
-    error: LightModeColors.lightError,
-    onError: LightModeColors.lightOnError,
-    errorContainer: LightModeColors.lightErrorContainer,
-    onErrorContainer: LightModeColors.lightOnErrorContainer,
-    surface: LightModeColors.lightSurface,
-    onSurface: LightModeColors.lightOnSurface,
-    surfaceContainerHighest: LightModeColors.lightSurfaceVariant,
-    onSurfaceVariant: LightModeColors.lightOnSurfaceVariant,
-    outline: LightModeColors.lightOutline,
-    shadow: LightModeColors.lightShadow,
-    inversePrimary: LightModeColors.lightInversePrimary,
-  ),
-  brightness: Brightness.light,
-  fontFamily: _fontFamily,
-  scaffoldBackgroundColor: LightModeColors.lightBackground,
-  // Keyboard focus on web/desktop: a clearly visible tint, not the faint default.
-  focusColor: LightModeColors.lightPrimary.withValues(alpha: 0.18),
-  appBarTheme: const AppBarTheme(
-    backgroundColor: Colors.transparent,
-    foregroundColor: LightModeColors.lightOnSurface,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    // Set here because Flutter takes the transparent color above for black
-    // and would draw white icons on the pale page.
-    systemOverlayStyle: SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-      statusBarBrightness: Brightness.light,
-    ),
-  ),
-  cardTheme: CardThemeData(
-    elevation: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(
-        color: LightModeColors.lightOutline.withValues(alpha: 0.2),
-        width: 1,
-      ),
-    ),
-  ),
-  textTheme: _buildTextTheme(Brightness.light),
-));
-
-/// Dark theme with good contrast and readability
-ThemeData get darkTheme => _withFocusRings(ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.dark(
-    primary: DarkModeColors.darkPrimary,
-    onPrimary: DarkModeColors.darkOnPrimary,
-    primaryContainer: DarkModeColors.darkPrimaryContainer,
-    onPrimaryContainer: DarkModeColors.darkOnPrimaryContainer,
-    secondary: DarkModeColors.darkSecondary,
-    onSecondary: DarkModeColors.darkOnSecondary,
-    secondaryContainer: DarkModeColors.darkSecondaryContainer,
-    onSecondaryContainer: DarkModeColors.darkOnSecondaryContainer,
-    tertiary: DarkModeColors.darkTertiary,
-    onTertiary: DarkModeColors.darkOnTertiary,
-    tertiaryContainer: DarkModeColors.darkTertiaryContainer,
-    onTertiaryContainer: DarkModeColors.darkOnTertiaryContainer,
-    error: DarkModeColors.darkError,
-    onError: DarkModeColors.darkOnError,
-    errorContainer: DarkModeColors.darkErrorContainer,
-    onErrorContainer: DarkModeColors.darkOnErrorContainer,
-    surface: DarkModeColors.darkSurface,
-    onSurface: DarkModeColors.darkOnSurface,
-    surfaceContainerHighest: DarkModeColors.darkSurfaceVariant,
-    onSurfaceVariant: DarkModeColors.darkOnSurfaceVariant,
-    outline: DarkModeColors.darkOutline,
-    shadow: DarkModeColors.darkShadow,
-    inversePrimary: DarkModeColors.darkInversePrimary,
-  ),
-  brightness: Brightness.dark,
-  fontFamily: _fontFamily,
-  scaffoldBackgroundColor: DarkModeColors.darkBackground,
-  focusColor: DarkModeColors.darkPrimary.withValues(alpha: 0.22),
-  appBarTheme: const AppBarTheme(
-    backgroundColor: Colors.transparent,
-    foregroundColor: DarkModeColors.darkOnSurface,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    systemOverlayStyle: SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
-    ),
-  ),
-  cardTheme: CardThemeData(
-    elevation: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(
-        color: DarkModeColors.darkOutline.withValues(alpha: 0.2),
-        width: 1,
-      ),
-    ),
-  ),
-  textTheme: _buildTextTheme(Brightness.dark),
-));
-
-/// Build text theme using the bundled Plus Jakarta Sans font family.
-///
-/// Each [FontWeight] used here has its own static font file (see pubspec.yaml).
-TextTheme _buildTextTheme(Brightness brightness) {
-  return const TextTheme(
-    displayLarge: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.displayLarge,
-      fontWeight: FontWeight.w400,
-      letterSpacing: -0.25,
-    ),
-    displayMedium: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.displayMedium,
-      fontWeight: FontWeight.w400,
-    ),
-    displaySmall: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.displaySmall,
-      fontWeight: FontWeight.w400,
-    ),
-    headlineLarge: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.headlineLarge,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.5,
-    ),
-    headlineMedium: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.headlineMedium,
-      fontWeight: FontWeight.w600,
-    ),
-    headlineSmall: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.headlineSmall,
-      fontWeight: FontWeight.w600,
-    ),
-    titleLarge: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.titleLarge,
-      fontWeight: FontWeight.w600,
-    ),
-    titleMedium: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.titleMedium,
-      fontWeight: FontWeight.w500,
-    ),
-    titleSmall: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.titleSmall,
-      fontWeight: FontWeight.w500,
-    ),
-    labelLarge: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.labelLarge,
-      fontWeight: FontWeight.w500,
-      letterSpacing: 0.1,
-    ),
-    labelMedium: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.labelMedium,
-      fontWeight: FontWeight.w500,
-      letterSpacing: 0.5,
-    ),
-    labelSmall: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.labelSmall,
-      fontWeight: FontWeight.w500,
-      letterSpacing: 0.5,
-    ),
-    bodyLarge: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.bodyLarge,
-      fontWeight: FontWeight.w400,
-      letterSpacing: 0.15,
-    ),
-    bodyMedium: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.bodyMedium,
-      fontWeight: FontWeight.w400,
-      letterSpacing: 0.25,
-    ),
-    bodySmall: TextStyle(
-      fontFamily: _fontFamily,
-      fontSize: FontSizes.bodySmall,
-      fontWeight: FontWeight.w400,
-      letterSpacing: 0.4,
-    ),
-  );
-}
+/// One family, four weights; each [FontWeight] used here has its own static
+/// font file (see pubspec.yaml). Nothing in the app is smaller than 12.
+const TextTheme _textTheme = TextTheme(
+  // The fare.
+  displaySmall: TextStyle(fontSize: 42, fontWeight: FontWeight.w700, height: 1.1, letterSpacing: -0.5),
+  // Place names on a route sign.
+  headlineSmall: TextStyle(fontSize: 25, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -0.2),
+  // Page titles, place names on the search board, the mode on a fare card.
+  titleLarge: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: 0),
+  titleMedium: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.25, letterSpacing: 0),
+  titleSmall: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, letterSpacing: 0),
+  bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.45, letterSpacing: 0),
+  bodyMedium: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, height: 1.45, letterSpacing: 0),
+  bodySmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.4, letterSpacing: 0),
+  labelLarge: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.25, letterSpacing: 0),
+  labelMedium: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.25, letterSpacing: 0),
+  labelSmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.25, letterSpacing: 0),
+);

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taiwan_fare_finder/main.dart';
 import 'package:taiwan_fare_finder/ui/fare_result_card.dart';
 import 'package:taiwan_fare_finder/ui/location_picker_sheet.dart';
+import 'package:taiwan_fare_finder/ui/tff_time_board.dart';
 
 Map<String, dynamic> _arb(String tag) =>
     jsonDecode(File('lib/l10n/app_$tag.arb').readAsStringSync())
@@ -54,6 +55,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    // The route sign draws the two names apart, so its label is what counts.
+    final semantics = tester.ensureSemantics();
     await tester.pumpWidget(const TffApp());
     await tester.pumpAndSettle();
 
@@ -64,7 +67,7 @@ void main() {
     await _tapButton(tester, en['searchFares'] as String);
 
     expect(find.byType(FareResultCard), findsOneWidget);
-    expect(find.text('Taipei → Kaohsiung'), findsOneWidget);
+    expect(find.bySemanticsLabel('Taipei → Kaohsiung'), findsOneWidget);
     expect(find.text(en['sourceMock'] as String), findsOneWidget);
 
     // ── Compare: Taoyuan → Tainan with the default HSR + TRA + MRT ──
@@ -75,13 +78,14 @@ void main() {
     await _tapButton(tester, en['compareFares'] as String);
 
     expect(find.byType(FareResultCard), findsNWidgets(3));
-    expect(find.text('Taoyuan → Tainan'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Taoyuan → Tainan'), findsOneWidget);
+    expect(find.byType(TffTimeBoard), findsOneWidget);
 
     // ── Back on Search, the earlier result is untouched ──
     await tester.tap(find.text(en['tabSearch'] as String).last);
     await tester.pumpAndSettle();
     expect(find.byType(FareResultCard), findsOneWidget);
-    expect(find.text('Taipei → Kaohsiung'), findsOneWidget);
+    expect(find.bySemanticsLabel('Taipei → Kaohsiung'), findsOneWidget);
 
     // ── Favorite it, then find it on the Saved tab ──
     await tester.tap(find.byTooltip(en['favorite'] as String));
@@ -92,5 +96,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Taipei → Kaohsiung'), findsOneWidget);
     expect(find.text(en['modesHSR'] as String), findsOneWidget);
+    semantics.dispose();
   });
 }

@@ -130,7 +130,7 @@ test/
 | Concern | Library |
 |---|---|
 | UI | Flutter (Material 3), 3.50.1 (Android build: Gradle 9.5, Android Gradle Plugin 9.3.1, Kotlin 2.4.20, JDK 17 or 21) |
-| Font | Plus Jakarta Sans, five static weights bundled in `assets/fonts/` (SIL OFL), cut from the variable font by `scripts/gen_fonts.py` |
+| Font | Radio Canada, four static weights bundled in `assets/fonts/` (SIL OFL), cut from the variable font by `scripts/gen_fonts.py` |
 | State | `provider` |
 | Navigation | `go_router` |
 | Local storage | `shared_preferences` |
@@ -148,7 +148,7 @@ test/
 
 Leave the generated `AppLocalizations` class alone. The app doesn't use it.
 
-The app's copy follows a plain, friendly style: short sentences, written to "you", no hype, and honest about which fares are estimates. "Writing style" in [`CLAUDE.md`](CLAUDE.md) lists the rules, and "Design rules" there covers color, touch targets, focus, motion and large text.
+The app's copy follows a plain, friendly style: short sentences, written to "you", no hype, and honest about which fares are estimates. "Writing style" in [`CLAUDE.md`](CLAUDE.md) lists the rules, and [`DESIGN.md`](DESIGN.md) describes the look: colors, type, the parts and the motion.
 
 ---
 
@@ -158,7 +158,7 @@ The app's copy follows a plain, friendly style: short sentences, written to "you
 flutter pub get       # install dependencies
 flutter run           # run on a connected device or emulator
 flutter analyze       # lint
-flutter test          # unit and widget tests (103, no network needed)
+flutter test          # unit and widget tests (115, no network needed)
 python scripts/update_stations.py check   # compare the app's stations with a new TDX snapshot
 python scripts/gen_fonts.py      # regenerate the static font weights (needs fontTools)
 flutter gen-l10n      # regenerate the ARB stubs (rarely needed)
@@ -191,6 +191,7 @@ A Play Store build also needs `android/key.properties` (gitignored) with `storeP
 - [ ] Confirm category, age rating and price for both stores. The store listing files suggest Travel, Everyone/4+ and Free, and Felix still needs to say yes.
 - [ ] Set up Android release signing. Create the upload keystore and fill in `android/key.properties`.
 - [x] Run the app on an Android emulator. Done 2026-10-24 on a Pixel 6 (Android 14) with a release build. It caught a missing `INTERNET` permission that broke every live search in release builds, plus fixes for TalkBack, the place picker, 200% text and some Indonesian wording. See "Open items" in [`CLAUDE.md`](CLAUDE.md). It ran again on 2026-12-23 after the Flutter and Gradle upgrade.
+- [x] Redesign the app as a station sign (2026-12-24): blue sign field, white boards, a solid line for official prices and a dashed one for estimates, a new typeface and a new icon. See [`DESIGN.md`](DESIGN.md).
 - [ ] Try it on a real Android phone and on iOS.
 - [x] Stop tracking three generated files (2026-12-24). `.gitignore` covers them.
 - [x] Redeploy the proxy (done 2026-12-24). It now stops waiting for a stalled TDX early enough to send its backup copy. See [`proxy/README.md`](proxy/README.md).

@@ -10,7 +10,7 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 flutter pub get          # install dependencies
 flutter run              # run on a connected device or emulator
 flutter analyze          # lint (flutter_lints)
-flutter test             # unit + widget tests (test/, 103 tests, real TDX fixtures)
+flutter test             # unit + widget tests (test/, 115 tests, real TDX fixtures)
 flutter gen-l10n         # regenerate the ARB localization stubs (rarely needed)
 flutter build apk        # build Android
 flutter build ios        # build iOS
@@ -91,7 +91,7 @@ All user-facing text (the ARB strings in every language, the store listings, the
 - `DataMode.api`: `_searchApi` sends HSR and TRA to `TdxFareService`, MRT to `MetroFareService`, and uses the mock for bus and YouBike. A mode that can't make the trip (Keelung has no HSR; New Taipei and Banqiao share one station) throws `RouteNotServedException` (`lib/services/route_exceptions.dart`). `_searchApi` catches it per mode, skips that mode and returns it in `FareSearchResponse.unservedModes` → `FareController.unservedModes`. The UI shows "Not served on this route: HSR" above the other results on Compare, or a "No service on this route" empty state on Search. A metro trip that needs two companies' tickets throws `SplitFareException` and lands in `splitFareModes`, which the UI explains instead of adding two prices together. All modes are fetched at the same time, and one that fails doesn't stop the others (since 2026-12-23; before, one failed download threw away every fare). A failed mode shows its own saved fare with the "Saved" badge and the `'showing_cached_results'` snack key. With nothing saved it lands in `failedModes`, and Compare says "Couldn't get a fare right now: HSR". The search fails with `'search_failed'` only when there is nothing at all to show. It never falls back to mock, and a saved mock fare never stands in for a real one.
 - Estimates: up to 30 km (`cityBusMaxKm`) a bus is priced as a city bus. Past that it's a coach: about NT$1.75 a km at 70 km/h. YouBike costs NT$10 per started half hour for 4 hours, then NT$20, then NT$40, with one price for everyone. In API mode a YouBike trip over 30 km is "not served".
 - Cache: up to 100 queries, evicted least-recently-used by `updatedAt`, kept per `userId` (`_writeForUser` leaves other users' rows alone). `replaceCache` drops every older row of the same query first, so a mock HSR fare can't come back offline after API mode said "not served". The card's "Last updated" shows `fetchedAt` (`createdAt`), never `updatedAt`, which moves each time a saved result is opened.
-- `FareSource`: `mock` (deterministic fake, "Mock data" badge), `live` (from TDX, teal "Live" badge), `official` (metro fares shipped with the app, teal "Official price" badge, date without a time), `cache` (from local storage, grey "Saved" badge). `replaceCache` stores everything as `cache`; `FareResult.isMock` still knows a saved estimate by its `mock_` ID, and the card then shows "Mock data" next to "Saved".
+- `FareSource`: `mock` (deterministic fake, "Mock data" badge), `live` (from TDX, blue "Live" badge), `official` (metro fares shipped with the app, blue "Official price" badge, date without a time), `cache` (from local storage, grey "Saved" badge). `replaceCache` stores everything as `cache`; `FareResult.isMock` still knows a saved estimate by its `mock_` ID, and the card then shows "Mock data" next to "Saved".
 - `FareBreakdown`'s student, child and senior are nullable, and the card skips a missing one. `FareResult.notes` (`FareNote`) holds the lines under the prices, as keys the card translates.
 
 Error and snack keys (`'offline_no_cache'`, `'search_failed'`, `'showing_cached_results'`) are raw strings the UI looks up through `TffLocalizations`.
@@ -132,7 +132,8 @@ Tests (`test/`):
 - `localization/arb_files_test.dart` checks that all four ARB files have the same keys and placeholders, that `zh` and `zh_Hant` match, and that every key has a getter.
 - `controllers/fare_controller_test.dart` covers the stale-response guard and Search/Compare independence.
 - `widgets/` drives the real `TffApp`: the search → compare → favorite → Saved flow, Settings open/close, a zh_Hant history re-run onto Compare, overflow checks of every page at 375 dp in Indonesian and in a 1280×640 desktop window, every page with real content at 375 dp with 200% system text in Indonesian, with no price or route name cut off (`large_text_layout_test.dart`), and keyboard Tab/Space on the Settings choices with a visible focus ring (`keyboard_focus_test.dart`).
-- `widgets/cut_text_test.dart` renders every page with the real font in three languages at 100, 130 and 200% text and fails on any cut-off text. `widgets/landscape_test.dart` checks that Search and Compare use the full height on a sideways phone, `widgets/status_bar_test.dart` the status bar icons, `widgets/compare_offline_test.dart` the offline notes on Compare, and `widgets/search_form_test.dart` the swap button with one place and the "list full" message.
+- `widgets/cut_text_test.dart` renders every page with the real font in three languages at 100, 130 and 200% text and fails on any cut-off text and on any word that breaks in the middle (not for Chinese, which may wrap anywhere). `widgets/landscape_test.dart` checks that Search and Compare use the full height on a sideways phone, `widgets/status_bar_test.dart` the status bar icons, `widgets/compare_offline_test.dart` the offline notes on Compare, and `widgets/search_form_test.dart` the swap button with one place and the "list full" message.
+- `theme_contrast_test.dart` checks every color pair in use against WCAG AA in both themes. `widgets/route_sign_test.dart` covers the station-sign parts: solid or dashed line, the drawn line, reduced motion, stacked names, the dashed-line legend, the mode picker and its focus ring.
 
 `AppRouter.router` is a static singleton that a second `TffApp` in the same isolate can't reuse, so each widget test file pumps `TffApp` exactly once (one `testWidgets` per file, unless it pumps something smaller).
 
@@ -158,22 +159,27 @@ Tokens are what history, saved routes and the cache store. The 13 old places kee
 
 | Widget | Purpose |
 |---|---|
-| `TffPageScaffold` | Standard page wrapper (safe area, padding) |
-| `TffCard` | Solid surface card (white on the tinted page in light mode, lifted charcoal in dark). Its child sits on a transparent `Material`, so `InkWell` ripples inside it are visible |
+| `TffPageScaffold` | Standard page: blue app bar, safe area, padding (`onClose` for pushed pages, `edgeToEdge` for Search and Compare) |
+| `TffFieldLayout` | What Search and Compare share: the form on the blue field, the results on the page. Two columns from 840 dp |
+| `TffRouteBoard` | White board with both `LocationField`s, the line between them and `TffSwapButton`. The names cross on a swap |
+| `TffModePicker` | The five modes in one strip, single or multiple choice. Chips that wrap when the labels don't fit |
+| `TffRouteSign` | Blue sign with both places in both languages, over a result. Names stack when they don't fit |
+| `tff_route_line.dart` | `RouteLineKind` (`pending`, `official`, `estimate`) and the painters. Solid = official price, dashed = estimate |
+| `TffTimeBoard` | Compare's overview: price and a line as long as the trip takes, plus the dashed-line legend |
+| `FareResultCard` | One fare result: mode title + source badge, the adult price, then the passenger types that have a price as label-and-price rows, then notes. Search puts a `TffRouteSign` on top (`sign`) |
+| `TffPlate` / `TffModeIcon` | Small blue square with an icon; the mode icons (HSR has its own drawn glyph) |
+| `TffCard` | White board with a hairline edge. Its child sits on a transparent `Material`, so `InkWell` ripples inside it are visible |
 | `TffButton` | `TffPrimaryButton` (presses scale to 0.97) and `TffTextButton` (48 dp minimum, label can shrink) |
 | `TffOneLine` | One line of text that shrinks to fit instead of ending in "…" (buttons, page titles, Compare's sort menu) |
-| `TffBadge` | Small solid label chip ("Live", "Mock data", "Saved") |
-| `TffModeChip` | Selectable transport-mode chip with a 48 dp tap target |
-| `TffFocusRing` | Draws a 2 dp primary outline around an `InkWell` control while it has keyboard focus |
-| `FareResultCard` | One fare result: mode title + source badge (they wrap onto two lines when space runs out), the route on its own line, the adult price, then the passenger types that have a price as label-and-price rows with tabular figures, then notes |
+| `TffBadge` | Small solid label ("Live", "Mock data", "Saved"); `dashed` for estimates |
+| `TffFocusRing` | Draws a 2 dp outline on an `InkWell` control while it has keyboard focus. Pass `onFill` on a filled control |
 | `TffErrorCard` | Inline error with an optional retry action |
-| `TffEmptyState` | Empty state with an icon and short copy |
-| `TffSkeleton` | Shimmer placeholders: `FareResultSkeletonCard` / `CompareResultsSkeletonList` (Search, Compare) and `RouteTileSkeleton` / `RouteTileSkeletonList` (Saved) |
-| `TffSwapButton` | Animated origin ↔ destination swap button |
+| `TffEmptyState` | Empty state: plate, title, short copy |
+| `TffSkeleton` | Shimmer placeholders shaped like the result card, the time board and the saved routes |
 | `TffAdaptive` | Breakpoints (phone / tablet / desktop) and navigation helpers (`useNavRail`, `isWide`, …) |
-| `LocationField` | Origin/destination field |
-| `LocationPickerSheet` | Bottom sheet for picking a `Location` |
+| `LocationField` / `LocationPickerSheet` | Origin/destination field, and the bottom sheet for picking a `Location` |
 | `LegalSection` | Titled paragraph block for the Terms of Use and Privacy Policy pages |
+| `fare_format.dart` / `text_width.dart` | `formatFare`, `formatMinutes`, `formatFacts`; `textWidth` measures a label to choose between side by side and stacked |
 
 ### Routes
 
@@ -190,18 +196,18 @@ Defined in `lib/nav.dart` with `go_router`:
 
 `/search`, `/compare` and `/saved` sit in a `StatefulShellRoute.indexedStack` that `ShellPage` renders. `AppRoutes` holds the path constants. Settings, Terms and Privacy close with `closePushedPage(context)` (in `nav.dart`), which pops when it can and otherwise goes to Search. On web you can open these pages straight from a URL with nothing to pop, and `context.pop()` threw there. `GoRouter.errorBuilder` renders `NotFoundPage` (`lib/pages/not_found_page.dart`) for unknown routes. It reuses `TffPageScaffold`, `TffEmptyState` and `TffPrimaryButton` and links back to `AppRoutes.search`; its strings (`notFoundTitle`, `notFoundBody`, `notFoundBackToSearch`) follow the normal ARB + getter pattern.
 
-`TermsPage` (`lib/pages/terms_page.dart`) and `PrivacyPolicyPage` (`lib/pages/privacy_page.dart`) are scrollable legal pages built from `LegalSection` blocks. You reach them from Settings: the "Terms of Use" row in `AboutCard` and the "Read more" button in `PrivacyCard`. Their text lives only in the ARB files (`terms*` / `privacy*` keys). The Contact sections use `maxfelix05@gmail.com` as a stand-in support address; swap it for a dedicated one before a wide release. The store listing files cover the matching Privacy Policy URL requirement.
+`TermsPage` (`lib/pages/terms_page.dart`) and `PrivacyPolicyPage` (`lib/pages/privacy_page.dart`) are scrollable legal pages built from `LegalSection` blocks. You reach them from Settings: the "Read more" and "Terms of Use" rows under Privacy. Their text lives only in the ARB files (`terms*` / `privacy*` keys). The Contact sections use `maxfelix05@gmail.com` as a stand-in support address; swap it for a dedicated one before a wide release. The store listing files cover the matching Privacy Policy URL requirement.
 
 ### Theme and design tokens
 
 `lib/theme.dart` defines:
-- `lightTheme` / `darkTheme` (Material 3). `ThemeData.fontFamily` is Plus Jakarta Sans, so every Material component uses it, not only the text theme. Both themes add a 2 dp focus outline to every Material button (`_withFocusRings`).
+- `lightTheme` / `darkTheme` (Material 3) and the `TffSignColors` extension (the blue field, which stays dark in both themes). Every Material button gets a 2 dp focus outline (`_focusSide`).
+- `fieldTheme(context)` for anything on the blue field, `boardTheme(context)` for a white board on it. Use these instead of setting colors by hand.
 - `AppSpacing`: spacing scale (`xs` 4 → `xxl` 48)
-- `AppRadius`: radius scale (`sm` 8 → `xl` 24)
-- `TffMotion`: duration tokens (`press` 100 ms, `fast` 160 ms, `medium` 220 ms), a strong ease-out curve, and `TffMotion.of(context, d)`, which returns zero when the OS asks for reduced motion
-- `TextStyleExtensions`: `.bold`, `.semiBold`, `.medium`, … on `TextStyle`
+- `AppRadius`: `sm` 6, `md` 10, `lg` 16 (bottom sheet only)
+- `TffMotion`: duration tokens (`press` 100 ms, `fast` 160 ms, `medium` 220 ms, `draw` 450 ms for the route line), a strong ease-out curve, and `TffMotion.of(context, d)`, which returns zero when the OS asks for reduced motion
 
-Fonts: `pubspec.yaml` declares five static weights (`PlusJakartaSans-Regular/Medium/SemiBold/Bold/ExtraBold.ttf`). Flutter doesn't map `FontWeight` onto a variable font's `wght` axis: with only the variable file bundled, every weight rendered as Regular (measured, 2026-10-22). `scripts/gen_fonts.py` cuts the static files from `PlusJakartaSans-VariableFont_wght.ttf`, which stays in `assets/fonts/` as the source but isn't bundled. If you need a new weight, add it to the script and to `pubspec.yaml`.
+Fonts: `pubspec.yaml` declares four static weights (`RadioCanada-Regular/Medium/SemiBold/Bold.ttf`). Flutter doesn't map `FontWeight` onto a variable font's `wght` axis: with only the variable file bundled, every weight rendered as Regular (measured, 2026-10-22). `scripts/gen_fonts.py` cuts the static files from `RadioCanada-VariableFont_wdth,wght.ttf` at width 90 and draws in the "→" the font lacks. The variable file stays in `assets/fonts/` as the source but isn't bundled. `_buildTheme` sets the family on the text styles too: `ThemeData.fontFamily` alone doesn't reach the app bar, button and dialog styles, which fell back to Roboto.
 
 ### Responsive layout
 
@@ -235,23 +241,26 @@ Narrow-width rules, learned from real overflows:
 
 ### Design rules
 
-A design pass on 2026-10-22 used the UI/UX Pro Max, taste-skill (redesign-existing-projects), Frontend Design and Emil Kowalski design-engineering skills. It fixed problems rather than redesigning. Keep these rules:
+The app was redesigned on 2026-12-24 as "the station sign". [`DESIGN.md`](DESIGN.md) describes the look and the reasons; `PRODUCT.md` says who it's for. These rules, most of them from the 2026-10-22 pass, still hold:
 
-- Color: one accent. Teal (`primary`) is the brand and means "trustworthy / live". Amber (`tertiary`, `tertiaryContainer`) is used only to flag estimates (the "Mock data" badge). Sky blue (`secondary`) is defined but not used for anything that matters. Don't add more accents.
-- Surfaces: the page is a flat tinted grey (`#EEF3F4` light, `#111617` dark, `scaffoldBackgroundColor`). Cards are solid `surface` (white / `#1C2325`) with a hairline border, plus a soft teal shadow in light mode only. No page gradient and no `BackdropFilter` blur: there's nothing behind a card to blur, and the blur cost frames.
+- Color: one accent, blue. Amber (`tertiaryContainer`) is used only to flag estimates (the "Mock data" badge). Don't add more accents, and no color per transport mode.
+- Line: solid = official price, dashed = estimate, everywhere (`RouteLineKind`). Never use a dashed line for anything else.
+- Surfaces: a flat page, solid boards with a hairline edge, and the blue field. No shadows, gradients or blur.
 - Badges use solid container colors, never a color with opacity over the card, so their contrast doesn't depend on what's underneath. Live = `primaryContainer`, Mock data = `tertiaryContainer`, Saved = `surfaceContainerHighest`.
-- Contrast: every text pair passes WCAG AA (4.5:1) in both themes, and icons and control fills pass 3:1. Checked with a script that composites the real colors. Recheck when you change a color token.
-- Touch: interactive elements are at least 48 dp. Chips use `MaterialTapTargetSize.padded` (so the `Wrap` around them uses `runSpacing: 2`), `TffTextButton` has `minimumSize: 48`, Settings choices have `minHeight: 48`, and the swap button is a 48 dp `IconButton`.
+- Contrast: every text pair passes WCAG AA (4.5:1) in both themes, and icons and control fills pass 3:1. `test/theme_contrast_test.dart` checks them. Add a pair there when you use a new one.
+- Touch: interactive elements are at least 48 dp. The mode picker's cells are at least 48 dp, `TffTextButton` has `minimumSize: 48`, Settings choices have `minHeight: 48`, and the swap button is a 48 dp `IconButton`.
 - Feedback: anything tappable inside a `TffCard` uses `InkWell` (never a bare `GestureDetector`). Use `Ink` instead of `Container` when the tappable thing has its own background, so the ripple paints above it.
-- Keyboard: Material buttons and chips get a 2 dp outline when focused (from the theme). Custom `InkWell` controls are wrapped in `TffFocusRing`. Filled controls (the primary button, a selected chip) use an `onSurface` ring, because a teal ring disappears into a teal fill. The ring shows only in keyboard highlight mode.
+- Keyboard: Material buttons get a 2 dp outline when focused (from the theme; 3 dp outside a filled button). Custom `InkWell` controls are wrapped in `TffFocusRing`; a filled one passes `onFill`, which puts the ring 3 dp inside the fill, because on the edge it blends into the blue around it. The ring shows only in keyboard highlight mode.
 - Screen readers: Settings choices announce `selected` in a mutually exclusive group; the offline switch is merged with its label; location fields read as a button with their value ("Origin, Taipei"); fare tier rows read as one item ("Child, NT$745"); city groups announce `expanded`; picker items announce `selected`. A `Semantics(excludeSemantics: true)` drops its child's tap action, so give it its own `onTap` (as `LocationField` does). Without it the location fields weren't clickable for TalkBack (found on the emulator, 2026-10-24).
 - Bottom sheets use `useRootNavigator: true`. On a tab's own navigator the sheet sat above the shell's bottom bar, and the nav tabs stayed tappable under it.
-- Type: tabular figures (`FontFeature.tabularFigures()`) on every price and count so digits line up. The adult price is `displaySmall` ExtraBold. Section titles use `titleLarge` SemiBold.
-- Motion: use `TffMotion` tokens with `TffMotion.of(context, …)`. Presses take 100 ms; small state changes 160–220 ms with the strong ease-out; pushed pages 260 ms in and 180 ms out. With reduced motion, pushed pages only fade (no slide), the swap icon doesn't turn, the skeleton holds still, and the button press doesn't scale. Mode chips don't scale on selection, because you switch them many times a session.
+- Type: tabular figures (`FontFeature.tabularFigures()`) on every price and count so digits line up. The adult price is the largest text on a page.
+- Motion: use `TffMotion` tokens with `TffMotion.of(context, …)`. Presses take 100 ms; small state changes 160–220 ms with the strong ease-out; pushed pages 260 ms in and 180 ms out. With reduced motion, pushed pages only fade (no slide), the swap icon doesn't turn, the skeleton holds still, and the button press doesn't scale, and the route and time lines are there at once. Mode cells don't move on selection, because you switch them many times a session.
 - Large text: don't put fixed-ratio grids or fixed-height boxes around text. Rows that pair a label with a button or value need `Expanded`/`Flexible` on the text side; a `TffTextButton` inside a `Row` goes in `Flexible` (plus `Align` to keep it at the end). `large_text_layout_test.dart` renders every page at 200% text in Indonesian.
-- No text ends in "…" anywhere (widened from prices and route names on 2026-12-23). Let it wrap, or use `TffOneLine` where only one line fits. Don't add `maxLines` with `TextOverflow.ellipsis`; the few left are on short labels (badges, mode chips) that `cut_text_test.dart` checks. The adult price sits in a `FittedBox(scaleDown)` so it shrinks instead; the student/child/senior rows are a `Wrap`, so the price drops under the label; and Saved tiles move their buttons under the route above 150% text. The Saved page's tab labels sit in a `FittedBox(scaleDown)` too, since a `Tab` is one line and "Rute tersimpan" was clipped at 200%. On the emulator at 200%, NT$1,490 showed as "NT$1.4…" and a saved route as "Taipei → Ka…". The large-text test now fails if any `NT$…` or `A → B` text is cut off (an ellipsis is not an overflow error, so `takeException()` missed it).
-- Status bar: the app bar is transparent, which Flutter reads as black, so both themes set `systemOverlayStyle` themselves. Without it the clock and battery were white on the pale page in light mode.
-- Wide screens: Search and Compare cap their two columns at 1200 px. Their bottom padding goes inside each scrolling column, not around both: outside, a sideways phone loses that strip for good. In the Saved page's two-column layout, both column headers have the same 48 dp minimum height so the lists start level.
+- No text ends in "…" anywhere (widened from prices and route names on 2026-12-23). Let it wrap, or use `TffOneLine` where only one line fits. Don't add `maxLines` with `TextOverflow.ellipsis`; the few left are on short labels that `cut_text_test.dart` checks. The adult price sits in a `FittedBox(scaleDown)` so it shrinks instead; the student/child/senior rows are a `Wrap`, so the price drops under the label; and Saved tiles move their buttons under the route above 150% text. The Saved page's tab labels sit in a `FittedBox(scaleDown)` too, since a `Tab` is one line and "Rute tersimpan" was clipped at 200%. On the emulator at 200%, NT$1,490 showed as "NT$1.4…" and a saved route as "Taipei → Ka…". The large-text test now fails if any `NT$…` or `A → B` text is cut off (an ellipsis is not an overflow error, so `takeException()` missed it).
+- Words don't break in the middle either: when a label shares a row, measure it with `textWidth` and stack it if a word won't fit (see `_SortControl` in `compare_page.dart`).
+- In a `Row`, don't put `Flexible` beside `Expanded` to right-align something: the unused half stays empty at the end. Use `Expanded` + `Align`, or a `Wrap` with `spaceBetween`.
+- Status bar: the app bar is blue in both themes, so both set `systemOverlayStyle` to white icons themselves.
+- Wide screens: Search and Compare show the form as a blue panel (340 to 460 dp) beside the results. Their bottom padding goes inside each scrolling column, not around both: outside, a sideways phone loses that strip for good. In the Saved page's two-column layout, both column headers have the same 48 dp minimum height so the lists start level.
 
 ### Utilities
 
@@ -261,7 +270,7 @@ A design pass on 2026-10-22 used the UI/UX Pro Max, taste-skill (redesign-existi
 
 ### App icon
 
-`assets/icons/app_icon.png` (1024×1024) is a fare-ticket glyph in the app's teal and blue, drawn by `scripts/gen_icon.py` with plain Pillow shapes. `flutter_launcher_icons` reads it for Android, iOS and web, driven by its block in `pubspec.yaml`. Regenerate every platform's icons with:
+`assets/icons/app_icon.png` (1024×1024) is a white sign on blue with a ring, a line and a dot (from here to there), drawn by `scripts/gen_icon.py` with plain Pillow shapes. `flutter_launcher_icons` reads it for Android, iOS and web, driven by its block in `pubspec.yaml`. Regenerate every platform's icons with:
 
 ```bash
 dart run flutter_launcher_icons
@@ -274,7 +283,7 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 ## Key constraints
 
 - Never break localization. Every new user-facing string needs an entry in all four ARB files and a getter in `TffLocalizations`, written in the voice described in "Writing style".
-- Follow "Design rules": one accent, solid cards, 48 dp targets, `InkWell` + `TffFocusRing` for custom controls, `TffMotion` for every animation.
+- Follow `DESIGN.md` and "Design rules": one accent, solid = official and dashed = estimate, 48 dp targets, `InkWell` + `TffFocusRing` for custom controls, `TffMotion` for every animation.
 - Never hardcode fare values. All fares go through the mock in `FareService._mock`, the TDX path or the generated metro table.
 - Keep the TDX credit (logo and the line 資料介接「交通部TDX平臺」) in Settings → About. TDX's terms ask for it.
 - Keep the fallbacks. `DataMode.api` uses mock for bus and YouBike, a mode that fails falls back to its own saved fare, and a missing station or a failed download affects only that mode, never the whole search. All of them must keep working.
@@ -282,7 +291,7 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 - HSR and TRA are live through TDX. Don't revert them to `UnimplementedError`. Adding a mode to the API path means a branch in `FareService._fetchMode` (and `_serves`) and its stations in `scripts/update_stations.py`.
 - Offline must always work. The cache and the offline toggle have to function whatever the API is doing.
 - Use `Location` for UI inputs. Never pass raw city-name strings from the UI to controllers; resolve them through `LocationService` and pass `location.queryToken` for cache keys and station lookups. To display a stored token, go through `LocationService.routeLabel` / `displayName` so it's localized.
-- Run `flutter analyze` and `flutter test` before calling a change done. Last clean on 2026-12-23 (103 tests; 55 `deprecated_member_use` infos and nothing else).
+- Run `flutter analyze` and `flutter test` before calling a change done. Last clean on 2026-12-24 (115 tests; 65 `deprecated_member_use` infos and nothing else).
 - Flutter version: the old laptop ran Flutter 3.29.3; on 2026-12-07 the project moved to a new laptop with Flutter 3.50.1 (`C:\flutter`). That Flutter's `flutter_localizations` needs `intl ^0.20.3`, so `pubspec.yaml` now says `intl: ^0.20.2` instead of the exact `0.20.2` (still fine on 3.29.3), and `pubspec.lock` moved 13 packages. Flutter also added an `analyzer: exclude:` block (build and platform folders) to `analysis_options.yaml`. On 3.50.1, `flutter analyze` reports 41 infos and no errors or warnings: all `deprecated_member_use`, because Flutter 3.47 deprecated `package:flutter/material.dart` in favour of `package:material_ui/material_ui.dart`. Moving the imports over is a separate change; 32 tests pass.
 - Android build on Flutter 3.50.1 (2026-12-07): Flutter 3.50.1 refuses Gradle below 9.3.1, so the Android build moved to Gradle 9.5.0 (`gradle-wrapper.properties`), Android Gradle Plugin 9.3.1 and Kotlin 2.4.20 (`settings.gradle`), the versions in Flutter 3.50.1's own template. Flutter's migrator added `android.builtInKotlin=false` and `android.newDsl=false` to `gradle.properties`, which keep the old DSL (`kotlinOptions`, `minifyEnabled`) and the `kotlin-android` plugin working under AGP 9; leave them until `app/build.gradle` is moved to the new DSL. Also in `gradle.properties`: the hardcoded `org.gradle.java.home` (the old laptop's JDK 17 path) is gone, and Flutter now picks the JDK through `flutter config --jdk-dir` (JDK 21 on the new laptop, because Java 25 is too new for Gradle 8 and the default there). `kotlin.incremental=false` is new too, because Kotlin's incremental cache fails with "Could not close incremental caches" when the project (D:) and the pub cache (C:) are on different drives. NDK 28.2.13676358 was installed with `sdkmanager --package_file`, because cmd splits `ndk;28.2...` on the semicolon. Debug and release APKs both build (the release one debug-signed until the upload keystore is back). The release APK is 51.7 MB instead of 24.3 MB only because AGP 9 stores native libraries uncompressed; the dex is smaller. The release APK ran on the emulator on 2026-12-23 without problems. The build warns that `package_info_plus` and `shared_preferences_android` still apply the Kotlin Gradle Plugin, which a future Flutter won't accept; upgrade those two packages before the next Flutter upgrade.
 - Upload keystore: `android/key.properties` points to `C:\Users\felix\keys\taiwan-fare-finder-upload.jks` on the old laptop. It wasn't copied to the new laptop as of 2026-12-07. Until it is, and `storeFile` points to the new location, release builds are debug-signed (the build prints a warning).
@@ -297,6 +306,16 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 ## Open items
 
 Carried over between sessions. Read this before assuming the project is finished.
+
+### Redesign: the station sign (2026-12-24, not committed yet)
+
+At Felix's request, every screen was redesigned (Impeccable, taste-skill and Emil Kowalski skills). `DESIGN.md` has the concept and rules. What a fare is, where it comes from and how search works didn't change. New: both languages on the route sign, the time board on Compare, the sort menu only when there are two or more results, a new icon, and the `estimateLineLegend` string in all four ARB files. Terms of Use moved from About to Privacy in Settings. `TffModeChip` and the Plus Jakarta Sans files are gone (in git history).
+
+Checks: analyze, 115 Flutter tests, 15 Worker tests, a web run at 320 to 1920 px (light and dark, three languages, loading, error, not served, empty, keyboard focus), and the release APK on the emulator with live fares, dark mode and 200% text in Indonesian.
+
+Still to do:
+- Look at it on a real phone, and at the icon on a home screen (not seen there yet).
+- Take the store screenshots from this version (none exist yet).
 
 ### 2026-12-23 fix pass (committed in `697524f`, Worker deployed 2026-12-24)
 
@@ -321,7 +340,7 @@ Checks: analyze, 103 Flutter tests, 15 Worker tests, `npm audit` with 0 problems
 Still to do:
 - ~~Deploy the Worker~~. Claude deployed it on 2026-12-24 at Felix's request (version `0102802d`; the one before was `af32a3dd`, for `npx wrangler rollback`). Checked live: `/health`, HSR fares and timetable, a fresh TRA table, and a 403 for anything else.
 - ~~Check the stations after TDX's light rail change~~. On 2026-12-24 every station, metro fare and TRA train time was compared with TDX, through its guest mode (no key, browser only, 20 calls a day), and nothing had changed since 2026-12-17, so the app's data wasn't rebuilt. The one gap: the Ankeng fares weren't compared price by price. Their source date and number of station pairs are the same as before.
-- Felix: commit the removal of the three generated files. Claude ran `git rm --cached` on 2026-12-24, so it's already staged.
+- ~~Stop tracking the three generated files~~. Committed by Felix on 2026-12-24 (`46b15bd`).
 - Idea, not done: a first start could follow the phone's language. Today it always starts in English, on purpose (see "Localization").
 
 ### All stations and official metro fares (2026-12-17, committed, Worker deployed)
@@ -369,9 +388,9 @@ Done 2026-10-24: item 1, the Android emulator run (Pixel 6, Android 14, release 
 - Indonesian used "Langsung" for both Live and Direct on the same card, and "Favorit" / "Simpan" where the rest of the copy says "rute tersimpan".
 
 Small things seen on the device and left alone (Felix's call):
-- Settings has both a back arrow and a close ✕ in the app bar; they do the same thing.
+- ~~Settings has both a back arrow and a close ✕ in the app bar~~ (only the ✕ since the 2026-12-24 redesign).
 - Tapping the "Offline mode" label doesn't toggle the switch (only the switch does; TalkBack gets the merged row).
-- `TffEmptyState` adds its own 16 dp padding, so inside Search/Compare it's narrower than the cards around it.
+- ~~`TffEmptyState` is narrower than the cards around it~~ (lines up since the 2026-12-24 redesign).
 - ~~A fresh install defaults to Mock data~~ (API when the build can reach TDX, since 2026-12-17).
 - Right after a cold emulator boot the first lookup can fail with "Failed host lookup" even with the permission; Retry works once the emulator's network is up.
 
@@ -386,7 +405,7 @@ Only Felix can do these (Claude can explain the steps):
 6. Confirm category, age rating and price (suggested: Travel, Everyone/4+, Free).
 7. Register the iOS App ID `com.felix.taiwanfarefinder` (needs the Apple Developer account; an iOS build needs a Mac).
 8. Rotate the TDX client secret in the TDX portal, then `npx wrangler secret put TDX_CLIENT_SECRET` (see `SECURITY.md`).
-9. ~~Stop tracking three generated files~~ (staged 2026-12-24, Felix commits it).
+9. ~~Stop tracking three generated files~~ (committed 2026-12-24).
 
 ### Details
 

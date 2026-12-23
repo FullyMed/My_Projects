@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:taiwan_fare_finder/localization/tff_localizations.dart';
+import 'package:taiwan_fare_finder/theme.dart';
 import 'package:taiwan_fare_finder/ui/tff_adaptive.dart';
 
 class ShellPage extends StatelessWidget {
@@ -32,84 +33,85 @@ class ShellPage extends StatelessWidget {
 
     // ── Wide: NavigationRail on the left ─────────────────────────────────
     if (useRail) {
+      final sign = TffSignColors.of(context);
+      final label = textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600);
       return Scaffold(
         body: Row(
           children: [
-            NavigationRail(
-              extended: extendRail,
-              selectedIndex: navigationShell.currentIndex,
-              onDestinationSelected: _onDestinationSelected,
-              backgroundColor: cs.surface,
-              indicatorColor: cs.primaryContainer.withValues(alpha: 0.85),
-              selectedIconTheme: IconThemeData(color: cs.onPrimaryContainer),
-              unselectedIconTheme: IconThemeData(color: cs.onSurfaceVariant),
-              selectedLabelTextStyle: textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: cs.onSurface,
+            Theme(
+              data: fieldTheme(context),
+              child: NavigationRail(
+                extended: extendRail,
+                minExtendedWidth: 208,
+                // Icons alone would be a guess, so the narrow rail has labels too.
+                labelType: extendRail ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+                selectedIndex: navigationShell.currentIndex,
+                onDestinationSelected: _onDestinationSelected,
+                backgroundColor: sign.fieldDeep,
+                indicatorColor: sign.onField,
+                indicatorShape: _indicatorShape,
+                selectedIconTheme: IconThemeData(color: sign.field),
+                unselectedIconTheme: IconThemeData(color: sign.onFieldMuted),
+                selectedLabelTextStyle: label?.copyWith(color: sign.onField),
+                unselectedLabelTextStyle: label?.copyWith(color: sign.onFieldMuted),
+                destinations: [
+                  for (final d in destinations)
+                    NavigationRailDestination(
+                      icon: Icon(d.icon),
+                      label: Text(d.label),
+                    ),
+                ],
               ),
-              unselectedLabelTextStyle: textTheme.labelSmall?.copyWith(
-                color: cs.onSurfaceVariant,
+            ),
+            // The rail keeps clear of a notch on its side, so the page
+            // shouldn't leave room for it a second time.
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: true,
+                child: navigationShell,
               ),
-              destinations: [
-                for (final d in destinations)
-                  NavigationRailDestination(
-                    icon: Icon(d.icon),
-                    label: Text(d.label),
-                  ),
-              ],
             ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: cs.outline.withValues(alpha: 0.12),
-            ),
-            Expanded(child: navigationShell),
           ],
         ),
       );
     }
 
-    // ── Narrow: BottomNavigationBar ──────────────────────────────────────
+    // ── Narrow: bottom NavigationBar ─────────────────────────────────────
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: Container(
+      bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
-          color: cs.surface.withValues(alpha: 0.92),
-          border: Border(
-            top: BorderSide(
-              color: cs.outline.withValues(alpha: 0.12),
-              width: 0.5,
-            ),
-          ),
+          color: cs.surface,
+          border: Border(top: BorderSide(color: cs.outlineVariant)),
         ),
-        child: SafeArea(
-          top: false,
-          child: NavigationBarTheme(
-            data: NavigationBarThemeData(
-              backgroundColor: Colors.transparent,
-              indicatorColor: cs.primaryContainer.withValues(alpha: 0.85),
-              labelTextStyle: WidgetStatePropertyAll(
-                textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              iconTheme: WidgetStateProperty.resolveWith((states) {
-                final selected = states.contains(WidgetState.selected);
-                return IconThemeData(
-                  color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                );
-              }),
-            ),
-            child: NavigationBar(
-              height: 72,
-              selectedIndex: navigationShell.currentIndex,
-              onDestinationSelected: _onDestinationSelected,
-              destinations: [
-                for (final d in destinations)
-                  NavigationDestination(icon: Icon(d.icon), label: d.label),
-              ],
-            ),
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            indicatorColor: cs.primary,
+            indicatorShape: _indicatorShape,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) => textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: states.contains(WidgetState.selected) ? cs.onSurface : cs.onSurfaceVariant,
+                )),
+            iconTheme: WidgetStateProperty.resolveWith((states) =>
+                IconThemeData(color: states.contains(WidgetState.selected) ? cs.onPrimary : cs.onSurfaceVariant)),
+          ),
+          child: NavigationBar(
+            height: 72,
+            selectedIndex: navigationShell.currentIndex,
+            onDestinationSelected: _onDestinationSelected,
+            destinations: [
+              for (final d in destinations)
+                NavigationDestination(icon: Icon(d.icon), label: d.label),
+            ],
           ),
         ),
       ),
     );
   }
 }
+
+const _indicatorShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.sm)));

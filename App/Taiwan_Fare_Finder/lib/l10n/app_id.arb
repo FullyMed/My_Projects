@@ -86,6 +86,7 @@
   "locationPickerNoResultsBody": "Coba ejaan lain, atau nama Mandarinnya.",
   "lastUpdated": "Terakhir diperbarui",
   "sourceMock": "Simulasi",
+  "estimateLineLegend": "Garis putus-putus: perkiraan, bukan harga resmi.",
   "sourceCached": "Tersimpan",
   "sourceLive": "Terkini",
   "sourceOfficial": "Harga resmi",

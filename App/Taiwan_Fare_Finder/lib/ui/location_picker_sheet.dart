@@ -7,8 +7,8 @@ import 'package:taiwan_fare_finder/models/location.dart';
 import 'package:taiwan_fare_finder/models/transport_mode.dart';
 import 'package:taiwan_fare_finder/services/location_service.dart';
 import 'package:taiwan_fare_finder/theme.dart';
-import 'package:taiwan_fare_finder/ui/tff_focus_ring.dart';
 import 'package:taiwan_fare_finder/ui/tff_empty_state.dart';
+import 'package:taiwan_fare_finder/ui/tff_focus_ring.dart';
 
 /// Bottom-sheet location picker designed for large lists.
 ///
@@ -103,11 +103,10 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
     final bottomPad = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg + bottomPad),
+      padding: EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md + bottomPad),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.titleLarge)),
@@ -115,22 +114,16 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                 tooltip: l10n.cancel,
                 onPressed: () => Navigator.of(context).pop(),
                 icon: Icon(Icons.close_rounded, color: cs.onSurface),
-              )
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           TextField(
             controller: _controller,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               prefixIcon: Icon(Icons.search_rounded, color: cs.onSurfaceVariant),
               hintText: l10n.locationPickerSearchTitle,
-              filled: true,
-              fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.55),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.xl), borderSide: BorderSide(color: cs.outline.withValues(alpha: 0.15))),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.xl), borderSide: BorderSide(color: cs.outline.withValues(alpha: 0.15))),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.xl), borderSide: BorderSide(color: cs.primary.withValues(alpha: 0.75), width: 1.4)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -182,7 +175,7 @@ class _SearchResultsList extends StatelessWidget {
     }
     return ListView.separated(
       itemCount: results.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs),
+      separatorBuilder: (_, __) => const Divider(),
       itemBuilder: (context, i) => LocationListItem(location: results[i], selected: results[i].id == selectedId, onTap: () => onPick(results[i])),
     );
   }
@@ -202,31 +195,29 @@ class _BrowseSections extends StatelessWidget {
     final l10n = TffLocalizations.of(context);
     final groups = enableCityGrouping ? LocationService.groupByCityEn(places) : const <String, List<Location>>{};
 
+    List<Widget> list(List<Location> locations) => [
+          for (final l in locations) ...[
+            const Divider(),
+            LocationListItem(location: l, selected: l.id == selectedId, onTap: () => onPick(l)),
+          ],
+        ];
+
     return ListView(
       children: [
         if (recent.isNotEmpty) ...[
           _SectionHeader(title: l10n.locationPickerRecentTitle),
-          const SizedBox(height: AppSpacing.sm),
-          for (final l in recent) ...[
-            LocationListItem(location: l, selected: l.id == selectedId, onTap: () => onPick(l)),
-            const SizedBox(height: AppSpacing.xs),
-          ],
+          ...list(recent),
           const SizedBox(height: AppSpacing.lg),
         ],
         _SectionHeader(title: l10n.locationPickerPopularTitle),
-        const SizedBox(height: AppSpacing.sm),
-        for (final l in popular) ...[
-          LocationListItem(location: l, selected: l.id == selectedId, onTap: () => onPick(l)),
-          const SizedBox(height: AppSpacing.xs),
-        ],
+        ...list(popular),
         if (enableCityGrouping) ...[
           const SizedBox(height: AppSpacing.lg),
           _SectionHeader(title: l10n.locationPickerBrowseByCity),
-          const SizedBox(height: AppSpacing.sm),
           for (final entry in groups.entries) ...[
-            _CityGroupTile(cityEn: entry.key, locations: entry.value, onPick: onPick, selectedId: selectedId),
-            const SizedBox(height: AppSpacing.sm),
-          ]
+            const Divider(),
+            _CityGroupTile(locations: entry.value, onPick: onPick, selectedId: selectedId),
+          ],
         ],
         const SizedBox(height: AppSpacing.xxl),
       ],
@@ -242,18 +233,19 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(child: Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant, letterSpacing: 0.3))),
-      ],
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, AppSpacing.sm),
+        child: Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
+      ),
     );
   }
 }
 
 class _CityGroupTile extends StatefulWidget {
-  const _CityGroupTile({required this.cityEn, required this.locations, required this.onPick, required this.selectedId});
+  const _CityGroupTile({required this.locations, required this.onPick, required this.selectedId});
 
-  final String cityEn;
   final List<Location> locations;
   final ValueChanged<Location> onPick;
   final String? selectedId;
@@ -268,76 +260,74 @@ class _CityGroupTileState extends State<_CityGroupTile> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final l10n = TffLocalizations.of(context);
-    final locale = l10n.locale;
+    final text = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(AppRadius.sm);
 
-    final cityLocalized = widget.locations.first.cityForLocale(locale);
-    return Ink(
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: Border.all(color: cs.outline.withValues(alpha: 0.12)),
-      ),
-      child: Column(
-        children: [
-          Semantics(
-            expanded: _expanded,
-            child: TffFocusRing(
-              radius: BorderRadius.circular(AppRadius.xl),
-              builder: (context, onFocusChange) => InkWell(
+    return Column(
+      children: [
+        Semantics(
+          expanded: _expanded,
+          child: TffFocusRing(
+            radius: radius,
+            builder: (context, onFocusChange) => InkWell(
               onFocusChange: onFocusChange,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
-              child: Row(
-                children: [
-                  Expanded(child: Text(cityLocalized, style: Theme.of(context).textTheme.titleMedium)),
-                  AnimatedRotation(
-                    duration: TffMotion.of(context, TffMotion.medium),
-                    curve: TffMotion.easeOut,
-                    turns: _expanded ? 0.5 : 0,
-                    child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
-                  ),
-                ],
+              borderRadius: radius,
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 14),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(widget.locations.first.cityForLocale(TffLocalizations.of(context).locale), style: text.titleMedium)),
+                    // How many places are inside.
+                    Text('${widget.locations.length}', style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant, fontFeatures: tabularFigures)),
+                    const SizedBox(width: AppSpacing.sm),
+                    AnimatedRotation(
+                      duration: TffMotion.of(context, TffMotion.medium),
+                      curve: TffMotion.easeOut,
+                      turns: _expanded ? 0.5 : 0,
+                      child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ),
               ),
             ),
-          )),
           ),
-          // Built only when open: the biggest city has over 100 stations.
-          AnimatedSize(
-            duration: TffMotion.of(context, TffMotion.medium),
-            curve: TffMotion.easeOut,
-            alignment: Alignment.topCenter,
-            child: !_expanded
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
-                    child: Column(
-                      children: [
-                        for (final l in widget.locations) ...[
-                          LocationListItem(location: l, dense: true, selected: l.id == widget.selectedId, onTap: () => widget.onPick(l)),
-                          const SizedBox(height: AppSpacing.xs),
-                        ]
+        ),
+        // Built only when open: the biggest city has over 100 stations.
+        AnimatedSize(
+          duration: TffMotion.of(context, TffMotion.medium),
+          curve: TffMotion.easeOut,
+          alignment: Alignment.topCenter,
+          child: !_expanded
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(start: AppSpacing.md, bottom: AppSpacing.sm),
+                  child: Column(
+                    children: [
+                      for (final l in widget.locations) ...[
+                        const Divider(),
+                        LocationListItem(location: l, selected: l.id == widget.selectedId, onTap: () => widget.onPick(l)),
                       ],
-                    ),
+                    ],
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }
 
+/// One place in the picker: its name, then a line with the name in the other
+/// language, the city, and what stops there.
 class LocationListItem extends StatelessWidget {
-  const LocationListItem({super.key, required this.location, required this.onTap, required this.selected, this.dense = false});
+  const LocationListItem({super.key, required this.location, required this.onTap, required this.selected});
 
   final Location location;
   final VoidCallback onTap;
   final bool selected;
-  final bool dense;
 
-  /// The city, then what stops here: "Taipei • HSR • TRA • MRT".
+  /// "台北 • HSR • TRA • MRT", or with the city when the name doesn't already
+  /// say it: "礁溪 • Yilan • TRA".
   static String subtitleFor(Location l, TffLocalizations l10n) {
     final modes = [
       if (l.stationId('THSR') != null) TransportMode.hsr,
@@ -345,52 +335,52 @@ class LocationListItem extends StatelessWidget {
       if (l.metroStations.isNotEmpty) TransportMode.mrt,
     ];
     final city = l.cityForLocale(l10n.locale);
-    return modes.isEmpty ? city : '$city • ${l10n.modesLabel(modes)}';
+    return [
+      if (l.otherNameForLocale(l10n.locale) case final other?) other,
+      if (city != l.nameForLocale(l10n.locale)) city,
+      if (modes.isNotEmpty) l10n.modesLabel(modes),
+    ].join(' • ');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
-    final locale = l10n.locale;
+    final text = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(AppRadius.sm);
 
-    final title = location.nameForLocale(locale);
-    final subtitle = LocationListItem.subtitleFor(location, l10n);
     return Semantics(
       selected: selected,
       child: TffFocusRing(
-        radius: BorderRadius.circular(AppRadius.xl),
+        radius: radius,
         builder: (context, onFocusChange) => InkWell(
-        onFocusChange: onFocusChange,
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-      onTap: onTap,
-      child: Ink(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: dense ? 10 : 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          color: selected ? cs.primaryContainer.withValues(alpha: 0.55) : cs.surfaceContainerHighest.withValues(alpha: 0.22),
-          border: Border.all(color: selected ? cs.primary.withValues(alpha: 0.25) : cs.outline.withValues(alpha: 0.12)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.place_rounded, color: selected ? cs.primary : cs.onSurfaceVariant, size: 20),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          onFocusChange: onFocusChange,
+          borderRadius: radius,
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 11),
+            decoration: BoxDecoration(borderRadius: radius, color: selected ? cs.primaryContainer : null),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(location.nameForLocale(l10n.locale), style: text.titleMedium?.copyWith(color: selected ? cs.onPrimaryContainer : null)),
+                      const SizedBox(height: 2),
+                      Text(subtitleFor(location, l10n), style: text.bodySmall?.copyWith(color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 12),
+                  Icon(Icons.check_rounded, color: cs.onPrimaryContainer),
                 ],
-              ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.md),
-            Icon(selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded, color: selected ? cs.primary : cs.onSurfaceVariant),
-          ],
+          ),
         ),
       ),
-      )),
     );
   }
 }

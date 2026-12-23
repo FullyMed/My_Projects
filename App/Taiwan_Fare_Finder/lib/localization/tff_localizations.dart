@@ -134,6 +134,7 @@ class TffLocalizations {
   // Results UI
   String get lastUpdated => _t('lastUpdated');
   String get sourceMock => _t('sourceMock');
+  String get estimateLineLegend => _t('estimateLineLegend');
   String get sourceCached => _t('sourceCached');
   String get sourceLive => _t('sourceLive');
   String get sourceOfficial => _t('sourceOfficial');

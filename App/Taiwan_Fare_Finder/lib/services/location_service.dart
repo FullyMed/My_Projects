@@ -97,7 +97,11 @@ class LocationService {
   /// Localized display name for a stored query token (e.g. a history entry's
   /// "Taipei" → "台北"); unknown names are shown as-is.
   static String displayName(String raw, Locale locale) =>
-      (findByAnyName(raw) ?? Location.fromRaw(raw)).nameForLocale(locale);
+      resolve(raw).nameForLocale(locale);
+
+  /// The place for a stored query token, or a display-only one when the name
+  /// can't be found any more.
+  static Location resolve(String raw) => findByAnyName(raw) ?? Location.fromRaw(raw);
 
   /// Localized "Origin → Destination" label for stored query tokens.
   static String routeLabel(String origin, String destination, Locale locale) =>

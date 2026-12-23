@@ -281,6 +281,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceMock => 'Mock data';
 
   @override
+  String get estimateLineLegend =>
+      'Dashed line: an estimate, not an official price.';
+
+  @override
   String get sourceCached => 'Saved';
 
   @override

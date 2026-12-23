@@ -617,6 +617,12 @@ abstract class AppLocalizations {
   /// **'Mock data'**
   String get sourceMock;
 
+  /// No description provided for @estimateLineLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashed line: an estimate, not an official price.'**
+  String get estimateLineLegend;
+
   /// No description provided for @sourceCached.
   ///
   /// In en, this message translates to:

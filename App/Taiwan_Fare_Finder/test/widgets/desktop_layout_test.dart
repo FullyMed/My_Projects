@@ -4,8 +4,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taiwan_fare_finder/controllers/fare_controller.dart';
 import 'package:taiwan_fare_finder/main.dart';
+import 'package:taiwan_fare_finder/models/app_settings.dart';
+import 'package:taiwan_fare_finder/models/transport_mode.dart';
+import 'package:taiwan_fare_finder/pages/compare_page.dart';
+import 'package:taiwan_fare_finder/ui/tff_time_board.dart';
 import 'package:taiwan_fare_finder/nav.dart';
 
 // Own file on purpose: AppRouter.router is a static singleton, so each app
@@ -60,8 +66,16 @@ void main() {
 
     // A RenderFlex overflow is reported as a test exception.
     expect(tester.takeException(), isNull);
-    expect(find.text(en['compareSortLabel'] as String), findsOneWidget);
     expect(find.text(en['selectAll'] as String), findsOneWidget);
+
+    // With results: the sort control and the board of prices and times.
+    final compare = tester.element(find.byType(ComparePage)).read<CompareFareController>();
+    await tester.runAsync(() => compare.search(
+        origin: 'New Taipei', destination: 'Kaohsiung', modes: TransportMode.values, offline: false, dataMode: DataMode.mock));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text(en['compareSortLabel'] as String), findsOneWidget);
+    expect(find.byType(TffTimeBoard), findsOneWidget);
 
     // Every other page at the same width.
     for (final route in [

@@ -33,22 +33,20 @@ flutter:
     - assets/stations/
     - assets/credits/
   fonts:
-    - family: Plus Jakarta Sans
+    - family: Radio Canada
       fonts:
-        # Static weights cut from PlusJakartaSans-VariableFont_wght.ttf by
+        # Static weights cut from RadioCanada-VariableFont_wdth,wght.ttf by
         # scripts/gen_fonts.py. Flutter does NOT map FontWeight onto a variable
         # font's wght axis (every weight rendered as Regular), so each weight
         # the app uses ships as its own file.
-        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/RadioCanada-Regular.ttf
           weight: 400
-        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+        - asset: assets/fonts/RadioCanada-Medium.ttf
           weight: 500
-        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+        - asset: assets/fonts/RadioCanada-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+        - asset: assets/fonts/RadioCanada-Bold.ttf
           weight: 700
-        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
-          weight: 800
 
 flutter_launcher_icons:
   android: true
@@ -58,5 +56,5 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: assets/icons/app_icon.png
-    background_color: "#0F766E"
-    theme_color: "#0F766E"
+    background_color: "#1641A8"
+    theme_color: "#1641A8"

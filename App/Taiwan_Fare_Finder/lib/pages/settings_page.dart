@@ -12,7 +12,7 @@ import 'package:taiwan_fare_finder/localization/tff_localizations.dart';
 import 'package:taiwan_fare_finder/models/app_settings.dart';
 import 'package:taiwan_fare_finder/nav.dart';
 import 'package:taiwan_fare_finder/theme.dart';
-import 'package:taiwan_fare_finder/ui/tff_button.dart';
+import 'package:taiwan_fare_finder/ui/text_width.dart';
 import 'package:taiwan_fare_finder/ui/tff_card.dart';
 import 'package:taiwan_fare_finder/ui/tff_focus_ring.dart';
 import 'package:taiwan_fare_finder/ui/tff_page_scaffold.dart';
@@ -39,20 +39,14 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     final settings = context.watch<SettingsController>();
     final fare = context.watch<FareController>();
 
     return TffPageScaffold(
       title: l10n.settings,
-      actions: [
-        IconButton(
-          tooltip: l10n.cancel,
-          onPressed: () => closePushedPage(context),
-          icon: Icon(Icons.close_rounded, color: cs.onSurface),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-      ],
+      onClose: () => closePushedPage(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           const maxContentWidth = 720.0; // tablet/desktop sweet spot
@@ -66,103 +60,62 @@ class _SettingsPageState extends State<SettingsPage> {
                     : maxContentWidth,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                  AppSpacing.xxl,
-                ),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.lg, AppSpacing.md, AppSpacing.xxl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // =========================
-                    // Language
-                    // =========================
-                    TffCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.language,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          _SegmentRow(
-                            value: settings.settings?.localeTag ?? 'en',
-                            enabled: !settings.isLoading,
-                            onChanged: (v) => context
-                                .read<SettingsController>()
-                                .setLocaleTag(v),
-                            items: [
-                              _SegmentItem(
-                                value: 'en',
-                                label: l10n.settingsLanguageEnglish,
-                              ),
-                              _SegmentItem(
-                                value: 'zh_Hant',
-                                label: l10n.settingsLanguageChineseHant,
-                              ),
-                              _SegmentItem(
-                                value: 'id',
-                                label: l10n.settingsLanguageIndonesian,
-                              ),
-                            ],
-                          ),
+                    _Section(
+                      title: l10n.language,
+                      child: _SegmentRow(
+                        value: settings.settings?.localeTag ?? 'en',
+                        enabled: !settings.isLoading,
+                        onChanged: (v) => context.read<SettingsController>().setLocaleTag(v),
+                        items: [
+                          _SegmentItem(value: 'en', label: l10n.settingsLanguageEnglish),
+                          _SegmentItem(value: 'zh_Hant', label: l10n.settingsLanguageChineseHant),
+                          _SegmentItem(value: 'id', label: l10n.settingsLanguageIndonesian),
                         ],
                       ),
                     ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // =========================
-                    // Theme
-                    // =========================
-                    TffCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.theme,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          _SegmentRow(
-                            value: settings.themeMode.name,
-                            enabled: !settings.isLoading,
-                            onChanged: (v) {
-                              final mode = switch (v) {
-                                'light' => ThemeMode.light,
-                                'dark' => ThemeMode.dark,
-                                _ => ThemeMode.system,
-                              };
-                              context
-                                  .read<SettingsController>()
-                                  .setThemeMode(mode);
-                            },
-                            items: [
-                              _SegmentItem(
-                                value: ThemeMode.system.name,
-                                label: l10n.themeSystem,
-                              ),
-                              _SegmentItem(
-                                value: ThemeMode.light.name,
-                                label: l10n.themeLight,
-                              ),
-                              _SegmentItem(
-                                value: ThemeMode.dark.name,
-                                label: l10n.themeDark,
-                              ),
-                            ],
-                          ),
+                    _Section(
+                      title: l10n.theme,
+                      child: _SegmentRow(
+                        value: settings.themeMode.name,
+                        enabled: !settings.isLoading,
+                        onChanged: (v) {
+                          final mode = switch (v) {
+                            'light' => ThemeMode.light,
+                            'dark' => ThemeMode.dark,
+                            _ => ThemeMode.system,
+                          };
+                          context.read<SettingsController>().setThemeMode(mode);
+                        },
+                        items: [
+                          _SegmentItem(value: ThemeMode.system.name, label: l10n.themeSystem),
+                          _SegmentItem(value: ThemeMode.light.name, label: l10n.themeLight),
+                          _SegmentItem(value: ThemeMode.dark.name, label: l10n.themeDark),
                         ],
                       ),
                     ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // =========================
-                    // Offline mode
-                    // =========================
+                    _Section(
+                      title: l10n.dataMode,
+                      note: l10n.dataModeBody,
+                      child: _SegmentRow(
+                        value: settings.dataMode.name,
+                        enabled: !settings.isLoading,
+                        onChanged: (v) {
+                          final mode = switch (v) {
+                            'api' => DataMode.api,
+                            _ => DataMode.mock,
+                          };
+                          context.read<SettingsController>().setDataMode(mode);
+                        },
+                        items: [
+                          _SegmentItem(value: DataMode.mock.name, label: l10n.dataModeMock),
+                          _SegmentItem(value: DataMode.api.name, label: l10n.dataModeApi),
+                        ],
+                      ),
+                    ),
                     TffCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,170 +124,63 @@ class _SettingsPageState extends State<SettingsPage> {
                           // "Offline mode, switch, off".
                           MergeSemantics(
                             child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  l10n.offlineMode,
-                                  style: Theme.of(context).textTheme.titleLarge,
+                              children: [
+                                Expanded(child: Text(l10n.offlineMode, style: text.titleMedium)),
+                                Switch.adaptive(
+                                  value: settings.offlineMode,
+                                  onChanged: settings.isLoading ? null : (v) => context.read<SettingsController>().setOfflineMode(v),
                                 ),
-                              ),
-                              Switch.adaptive(
-                                value: settings.offlineMode,
-                                onChanged: settings.isLoading
-                                    ? null
-                                    : (v) => context
-                                        .read<SettingsController>()
-                                        .setOfflineMode(v),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            l10n.offlineModeBody,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(l10n.offlineModeBody, style: muted),
                         ],
                       ),
                     ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // =========================
-                    // Data source
-                    // =========================
-                    TffCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.dataMode,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          _SegmentRow(
-                            value: settings.dataMode.name,
-                            enabled: !settings.isLoading,
-                            onChanged: (v) {
-                              final mode = switch (v) {
-                                'api' => DataMode.api,
-                                _ => DataMode.mock,
-                              };
-                              context
-                                  .read<SettingsController>()
-                                  .setDataMode(mode);
-                            },
-                            items: [
-                              _SegmentItem(
-                                value: DataMode.mock.name,
-                                label: l10n.dataModeMock,
-                              ),
-                              _SegmentItem(
-                                value: DataMode.api.name,
-                                label: l10n.dataModeApi,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            l10n.dataModeBody,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
+                    const SizedBox(height: AppSpacing.xl),
+                    _Section(
+                      title: l10n.manageOfflineData,
+                      note: l10n.manageOfflineDataBody,
+                      child: _Rows([
+                        _InfoRow(label: l10n.cachedQueries, value: '${fare.cachedQueries}'),
+                        _InfoRow(label: l10n.cachedResults, value: '${fare.cachedResults}'),
+                        _DangerAction(
+                          icon: Icons.delete_outline_rounded,
+                          title: l10n.clearOfflineData,
+                          onConfirmed: () async {
+                            final compare = context.read<CompareFareController>();
+                            await context.read<FareController>().clearCache();
+                            await compare.clearResults();
+                          },
+                        ),
+                      ]),
                     ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // =========================
-                    // Manage offline data
-                    // =========================
-                    TffCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.manageOfflineData,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            l10n.manageOfflineDataBody,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          _InfoRow(
-                            icon: Icons.route_rounded,
-                            label: l10n.cachedQueries,
-                            value: '${fare.cachedQueries}',
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          _InfoRow(
-                            icon: Icons.layers_rounded,
-                            label: l10n.cachedResults,
-                            value: '${fare.cachedResults}',
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          _DangerAction(
-                            icon: Icons.delete_outline_rounded,
-                            title: l10n.clearOfflineData,
-                            onConfirmed: () async {
-                              final compare =
-                                  context.read<CompareFareController>();
-                              await context
-                                  .read<FareController>()
-                                  .clearCache();
-                              await compare.clearResults();
-                            },
-                          ),
-                        ],
-                      ),
+                    _Section(
+                      title: l10n.dataManagement,
+                      child: _Rows([
+                        _DangerAction(
+                          icon: Icons.history_rounded,
+                          title: l10n.clearHistory,
+                          onConfirmed: () => context.read<HistoryController>().clear(),
+                        ),
+                        _DangerAction(
+                          icon: Icons.bookmark_remove_rounded,
+                          title: l10n.clearFavorites,
+                          onConfirmed: () => context.read<FavoritesController>().clear(),
+                        ),
+                      ]),
                     ),
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // =========================
-                    // Data management
-                    // =========================
-                    TffCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.dataManagement,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          _DangerAction(
-                            icon: Icons.history_rounded,
-                            title: l10n.clearHistory,
-                            onConfirmed: () =>
-                                context.read<HistoryController>().clear(),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          _DangerAction(
-                            icon: Icons.bookmark_remove_rounded,
-                            title: l10n.clearFavorites,
-                            onConfirmed: () =>
-                                context.read<FavoritesController>().clear(),
-                          ),
-                        ],
-                      ),
+                    _Section(
+                      title: l10n.privacy,
+                      note: l10n.privacyBody,
+                      child: _Rows([
+                        _NavLinkRow(icon: Icons.policy_outlined, title: l10n.privacyReadMore, onTap: () => context.push('/privacy')),
+                        _NavLinkRow(icon: Icons.description_outlined, title: l10n.termsOfUse, onTap: () => context.push('/terms')),
+                      ]),
                     ),
-
-                    const SizedBox(height: AppSpacing.lg),
-                    PrivacyCard(onReadMore: () => context.push('/privacy')),
-                    const SizedBox(height: AppSpacing.lg),
-                    AboutCard(dataMode: settings.dataMode),
+                    _Section(title: l10n.about, child: _AboutRows(dataMode: settings.dataMode)),
+                    const _TdxCredit(),
                   ],
                 ),
               ),
@@ -344,59 +190,67 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
-
 }
 
-class PrivacyCard extends StatelessWidget {
-  const PrivacyCard({super.key, required this.onReadMore});
+/// A heading on the page, what it's about, then its board or choices.
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child, this.note});
 
-  final VoidCallback onReadMore;
+  final String title;
+  final String? note;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
-
-    return TffCard(
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.privacy,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            l10n.privacyBody,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          // Under the paragraph rather than beside the title, so long labels
-          // ("Baca selengkapnya") and large text never crowd the heading.
-          TffTextButton(
-            label: l10n.privacyReadMore,
-            icon: Icons.policy_outlined,
-            onPressed: onReadMore,
-          ),
+          Semantics(header: true, child: Text(title, style: text.titleLarge)),
+          if (note != null) ...[
+            const SizedBox(height: 6),
+            Text(note!, style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ],
+          const SizedBox(height: 12),
+          child,
         ],
       ),
     );
   }
 }
 
-class AboutCard extends StatefulWidget {
-  const AboutCard({super.key, required this.dataMode});
+/// Rows on one board with hairlines between them.
+class _Rows extends StatelessWidget {
+  const _Rows(this.rows);
+
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => TffCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final (i, row) in rows.indexed) ...[
+              if (i > 0) const Divider(),
+              row,
+            ],
+          ],
+        ),
+      );
+}
+
+class _AboutRows extends StatefulWidget {
+  const _AboutRows({required this.dataMode});
 
   final DataMode dataMode;
 
   @override
-  State<AboutCard> createState() => _AboutCardState();
+  State<_AboutRows> createState() => _AboutRowsState();
 }
 
-class _AboutCardState extends State<AboutCard> {
+class _AboutRowsState extends State<_AboutRows> {
   late final Future<PackageInfo> _infoFuture;
 
   @override
@@ -409,7 +263,7 @@ class _AboutCardState extends State<AboutCard> {
     try {
       return await PackageInfo.fromPlatform();
     } catch (e) {
-      debugPrint('AboutCard: failed to read package info: $e');
+      debugPrint('_AboutRows: failed to read package info: $e');
       return PackageInfo(
         appName: 'Taiwan Fare Finder',
         packageName: 'taiwan_fare_finder',
@@ -428,55 +282,15 @@ class _AboutCardState extends State<AboutCard> {
       _ => l10n.dataModeMock,
     };
 
-    final cs = Theme.of(context).colorScheme;
-
-    return TffCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.about, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.lg),
-          FutureBuilder<PackageInfo>(
-            future: _infoFuture,
-            builder: (context, snap) {
-              final loadingVersion = snap.connectionState != ConnectionState.done;
-              return Column(
-                children: [
-                  _InfoRow(
-                    icon: Icons.info_outline_rounded,
-                    label: l10n.aboutVersion,
-                    value: loadingVersion ? null : '${snap.data!.version} (${snap.data!.buildNumber})',
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _InfoRow(
-                    icon: Icons.storage_rounded,
-                    label: l10n.aboutDataSource,
-                    value: dataModeLabel,
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            l10n.dataModeBody,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: cs.onSurfaceVariant, height: 1.45),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const _TdxCredit(),
-          const SizedBox(height: AppSpacing.md),
-          const Divider(height: 1),
-          const SizedBox(height: AppSpacing.sm),
-          _NavLinkRow(
-            icon: Icons.description_outlined,
-            title: l10n.termsOfUse,
-            onTap: () => context.push('/terms'),
-          ),
-        ],
-      ),
+    return FutureBuilder<PackageInfo>(
+      future: _infoFuture,
+      builder: (context, snap) {
+        final loadingVersion = snap.connectionState != ConnectionState.done;
+        return _Rows([
+          _InfoRow(label: l10n.aboutVersion, value: loadingVersion ? null : '${snap.data!.version} (${snap.data!.buildNumber})'),
+          _InfoRow(label: l10n.aboutDataSource, value: dataModeLabel),
+        ]);
+      },
     );
   }
 }
@@ -500,7 +314,7 @@ class _TdxCredit extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: cs.outline.withValues(alpha: 0.15)),
+            border: Border.all(color: cs.outlineVariant),
           ),
           child: Image.asset('assets/credits/tdx_logo.png', height: 32, semanticLabel: 'TDX'),
         ),
@@ -529,11 +343,11 @@ class _NavLinkRow extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return TffFocusRing(
-      radius: BorderRadius.circular(AppRadius.lg),
+      radius: BorderRadius.circular(AppRadius.sm),
       builder: (context, onFocusChange) => InkWell(
       onTap: onTap,
       onFocusChange: onFocusChange,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
@@ -546,7 +360,7 @@ class _NavLinkRow extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
             Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
@@ -582,17 +396,13 @@ class _DangerActionState extends State<_DangerAction> {
   Future<void> _handleTap() async {
     if (_busy) return;
     final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
           title: Text(widget.title),
-          content: Text(
-            l10n.confirmDialogBody,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-          ),
+          content: Text(l10n.confirmDialogBody),
           actions: [
             TextButton(onPressed: () => context.pop(false), child: Text(l10n.cancel)),
             FilledButton(onPressed: () => context.pop(true), child: Text(l10n.confirm)),
@@ -619,11 +429,11 @@ class _DangerActionState extends State<_DangerAction> {
     final cs = Theme.of(context).colorScheme;
 
     return TffFocusRing(
-      radius: BorderRadius.circular(AppRadius.lg),
+      radius: BorderRadius.circular(AppRadius.sm),
       builder: (context, onFocusChange) => InkWell(
       onTap: _busy ? null : _handleTap,
       onFocusChange: onFocusChange,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
@@ -636,10 +446,7 @@ class _DangerActionState extends State<_DangerAction> {
             Expanded(
               child: Text(
                 widget.title,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: _busy ? cs.onSurfaceVariant : null,
-                    ),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(color: _busy ? cs.onSurfaceVariant : cs.error),
               ),
             ),
             _busy
@@ -658,13 +465,8 @@ class _DangerActionState extends State<_DangerAction> {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+  const _InfoRow({required this.label, required this.value});
 
-  final IconData icon;
   final String label;
 
   /// Null shows a shimmer placeholder instead (value still loading).
@@ -672,34 +474,25 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
 
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: cs.onSurfaceVariant),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            label,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: cs.onSurfaceVariant),
-          ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
+      // The value drops under its label when large text needs the room.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.md,
+          children: [
+            Text(label, style: text.bodyMedium),
+            value == null
+                ? const TffSkeletonBox(height: 14, width: 64)
+                : Text(value!, style: text.titleSmall?.copyWith(fontFeatures: tabularFigures)),
+          ],
         ),
-        const SizedBox(width: AppSpacing.sm),
-        value == null
-            ? const TffSkeletonBox(height: 14, width: 64, radius: 6)
-            : Flexible(
-                child: Text(
-                  value!,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()]),
-                ),
-              ),
-      ],
+      ),
     );
   }
 }
@@ -711,6 +504,8 @@ class _SegmentItem {
   final String label;
 }
 
+/// One choice out of a few, on a joined strip. The cells share the width in
+/// proportion to their labels; when a label doesn't fit, they stack.
 class _SegmentRow extends StatelessWidget {
   const _SegmentRow({
     required this.value,
@@ -727,58 +522,59 @@ class _SegmentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.labelLarge;
+    final radius = BorderRadius.circular(AppRadius.sm);
 
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final item in items)
-          // One radio-like choice: announced as selected / not selected
-          // within its group, 48 dp tall, ripple drawn above the fill (Ink).
-          Semantics(
-            button: true,
-            selected: item.value == value,
-            inMutuallyExclusiveGroup: true,
-            enabled: enabled,
-            child: TffFocusRing(
-              radius: BorderRadius.circular(999),
-              builder: (context, onFocusChange) => InkWell(
-              onTap: enabled ? () => onChanged(item.value) : null,
-              onFocusChange: onFocusChange,
-              borderRadius: BorderRadius.circular(999),
-              child: Ink(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  color: item.value == value
-                      ? cs.primary
-                      : cs.surfaceContainerHighest
-                          .withValues(alpha: enabled ? 1 : 0.6),
-                  border: Border.all(
-                    color: item.value == value
-                        ? cs.primary
-                        : cs.outline.withValues(alpha: 0.28),
-                  ),
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                    child: Text(
-                      item.label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            fontWeight: item.value == value ? FontWeight.w600 : FontWeight.w500,
-                            color: item.value == value
-                                ? cs.onPrimary
-                                : cs.onSurface.withValues(alpha: enabled ? 1 : 0.55),
-                          ),
-                    ),
+    // One radio-like choice: announced as selected / not selected within its
+    // group, 48 dp tall, ripple drawn above the fill (Ink).
+    Widget cell(_SegmentItem item) {
+      final on = item.value == value;
+      final fg = on ? cs.onPrimary : cs.onSurface;
+      return Semantics(
+        button: true,
+        selected: on,
+        inMutuallyExclusiveGroup: true,
+        enabled: enabled,
+        child: TffFocusRing(
+          radius: radius,
+          onFill: on ? cs.onPrimary : null,
+          builder: (context, onFocusChange) => InkWell(
+            onTap: enabled ? () => onChanged(item.value) : null,
+            onFocusChange: onFocusChange,
+            borderRadius: radius,
+            child: Ink(
+              decoration: BoxDecoration(borderRadius: radius, color: on ? cs.primary : null),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                  child: Center(
+                    heightFactor: 1,
+                    child: Text(item.label, textAlign: TextAlign.center, style: style?.copyWith(color: enabled ? fg : fg.withValues(alpha: 0.6))),
                   ),
                 ),
               ),
             ),
-            ),
           ),
-      ],
+        ),
+      );
+    }
+
+    return Material(
+      color: cs.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md), side: BorderSide(color: cs.outline)),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final widths = [for (final i in items) textWidth(context, i.label, style) + 20];
+            final fits = widths.reduce((a, b) => a + b) <= constraints.maxWidth;
+            if (!fits) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final i in items) cell(i)]);
+            final spare = (constraints.maxWidth - widths.reduce((a, b) => a + b)) / items.length;
+            return Row(children: [for (final (n, i) in items.indexed) SizedBox(width: widths[n] + spare, child: cell(i))]);
+          },
+        ),
+      ),
     );
   }
 }

@@ -22,6 +22,7 @@ import 'package:taiwan_fare_finder/ui/tff_button.dart';
 import 'package:taiwan_fare_finder/ui/tff_card.dart';
 import 'package:taiwan_fare_finder/ui/tff_empty_state.dart';
 import 'package:taiwan_fare_finder/ui/tff_page_scaffold.dart';
+import 'package:taiwan_fare_finder/ui/tff_plate.dart';
 import 'package:taiwan_fare_finder/ui/tff_skeleton.dart';
 
 class SavedPage extends StatefulWidget {
@@ -52,7 +53,6 @@ class _SavedPageState extends State<SavedPage>
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
     final fav = context.watch<FavoritesController>();
     final hist = context.watch<HistoryController>();
     final settings = context.watch<SettingsController>();
@@ -67,9 +67,8 @@ class _SavedPageState extends State<SavedPage>
         IconButton(
           tooltip: l10n.settings,
           onPressed: () => context.push('/settings'),
-          icon: Icon(Icons.tune_rounded, color: cs.onSurface),
+          icon: const Icon(Icons.tune_rounded),
         ),
-        const SizedBox(width: AppSpacing.sm),
       ],
       child: isWide
           ? _WideLayout(
@@ -159,134 +158,70 @@ class _WideLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Favorites column
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
-                  // Same minimum height on both columns (History's header has
-                  // a 48 dp "Clear all" button), so the two lists start level.
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Row(
-                      children: [
-                        Icon(Icons.bookmark_rounded,
-                            size: 18, color: cs.primary),
-                        const SizedBox(width: AppSpacing.sm),
-                        Text(
-                          l10n.favorites,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+    // Same minimum height on both headers (History's has a 48 dp "Clear all"
+    // button), so the two lists start level.
+    Widget column(String title, int count, Widget content, {Widget? action}) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.md, 12, AppSpacing.md, 0),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Row(
+                    children: [
+                      // Title and count sit together; the action goes to the right.
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+                            if (count > 0) ...[
+                              const SizedBox(width: 10),
+                              _Count(count),
+                            ],
+                          ],
                         ),
-                        if (favCount > 0) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          _CountChip(count: favCount, cs: cs),
-                        ],
-                      ],
-                    ),
+                      ),
+                      if (action != null) Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: action)),
+                    ],
                   ),
                 ),
-                Expanded(child: favContent),
-              ],
-            ),
+              ),
+              Expanded(child: content),
+            ],
           ),
-          // Divider
-          VerticalDivider(
-            width: 1,
-            thickness: 1,
-            color: cs.outline.withValues(alpha: 0.12),
-          ),
-          // History column
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.md),
-                  // Same minimum height on both columns (History's header has
-                  // a 48 dp "Clear all" button), so the two lists start level.
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Row(
-                      children: [
-                        Icon(Icons.history_rounded,
-                            size: 18, color: cs.primary),
-                        const SizedBox(width: AppSpacing.sm),
-                        // Title and count sit together on the left (like the
-                        // Saved routes column); "Clear all" goes to the right.
-                        Flexible(
-                          child: Text(
-                            l10n.history,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        if (histCount > 0) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          _CountChip(count: histCount, cs: cs),
-                          const Spacer(),
-                          Flexible(
-                            child: Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: TffTextButton(
-                                label: l10n.clearAll,
-                                icon: Icons.delete_sweep_rounded,
-                                onPressed: onClearHistory,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(child: histContent),
-              ],
-            ),
-          ),
-        ],
-      ),
+        );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        column(l10n.favorites, favCount, favContent),
+        const VerticalDivider(),
+        column(
+          l10n.history,
+          histCount,
+          histContent,
+          action: histCount == 0 ? null : TffTextButton(label: l10n.clearAll, icon: Icons.delete_sweep_rounded, onPressed: onClearHistory),
+        ),
+      ],
     );
   }
 }
 
-class _CountChip extends StatelessWidget {
-  const _CountChip({required this.count, required this.cs});
+class _Count extends StatelessWidget {
+  const _Count(this.count);
+
   final int count;
-  final ColorScheme cs;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: cs.primaryContainer,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
+  Widget build(BuildContext context) => Text(
         '$count',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: cs.onPrimaryContainer,
-              fontWeight: FontWeight.w700,
-            ),
-      ),
-    );
-  }
+        style: Theme.of(context)
+            .textTheme
+            .titleLarge
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500, fontFeatures: tabularFigures),
+      );
 }
 
 // ── Narrow layout: tabbed ─────────────────────────────────────────────────────
@@ -304,42 +239,48 @@ class _NarrowLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = TffLocalizations.of(context);
-    final cs = Theme.of(context).colorScheme;
-
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.md),
-          child: Container(
+        // The tabs belong to the blue field that continues from the app bar.
+        Theme(data: fieldTheme(context), child: Builder(builder: _tabs)),
+        Expanded(
+          child: TabBarView(
+            controller: tab,
+            children: [favContent, histContent],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tabs(BuildContext context) {
+    final l10n = TffLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final label = Theme.of(context).textTheme.labelLarge;
+    final radius = BorderRadius.circular(AppRadius.sm);
+
+    return Material(
+      color: cs.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.md),
+        child: Material(
+          color: cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Padding(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: cs.surface,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                  color: cs.outline.withValues(alpha: 0.14)),
-            ),
             child: TabBar(
               controller: tab,
               dividerHeight: 0,
-              // The pill fills the whole tab, so longer labels ("Saved
+              // The fill covers the whole tab, so longer labels ("Saved
               // routes", "Rute tersimpan") never spill outside it.
               indicatorSize: TabBarIndicatorSize.tab,
-              splashBorderRadius: BorderRadius.circular(999),
-              labelPadding:
-                  const EdgeInsets.symmetric(horizontal: 12),
-              indicator: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              labelColor: cs.onPrimaryContainer,
-              unselectedLabelColor: cs.onSurfaceVariant,
-              labelStyle: Theme.of(context)
-                  .textTheme
-                  .labelLarge
-                  ?.copyWith(fontWeight: FontWeight.w600),
-              unselectedLabelStyle: Theme.of(context).textTheme.labelLarge,
+              splashBorderRadius: radius,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+              indicator: BoxDecoration(color: cs.primary, borderRadius: radius),
+              labelColor: cs.onPrimary,
+              unselectedLabelColor: cs.onSurface,
+              labelStyle: label,
+              unselectedLabelStyle: label,
               // A tab label is one line; with large system text it shrinks
               // to fit instead of being clipped ("Rute tersim" at 200%).
               tabs: [
@@ -354,13 +295,7 @@ class _NarrowLayout extends StatelessWidget {
             ),
           ),
         ),
-        Expanded(
-          child: TabBarView(
-            controller: tab,
-            children: [favContent, histContent],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -384,9 +319,9 @@ class _FavoritesList extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xxl),
+          AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.xxl),
       itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, i) {
         final f = items[i];
         final favController = context.read<FavoritesController>();
@@ -398,7 +333,7 @@ class _FavoritesList extends StatelessWidget {
           child: _RouteTile(
             title: LocationService.routeLabel(
                 f.origin, f.destination, l10n.locale),
-            subtitle: l10n.modesLabel(f.modes),
+            modes: f.modes,
             onRun: () => _rerunSaved(context,
                 type: 'favorite',
                 origin: f.origin,
@@ -443,44 +378,29 @@ class _HistoryList extends StatelessWidget {
 
     return Column(
       children: [
+        // The tab above already says "History".
         if (showHeader)
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.history,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Flexible(
-                  child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TffTextButton(
-                  label: l10n.clearAll,
-                  icon: Icons.delete_sweep_rounded,
-                  onPressed: () async {
-                    final confirmed = await _confirmClearHistory(context);
-                    if (confirmed != true) return;
-                    await histController.clear();
-                  },
-                ),
-                ),
-                ),
-              ],
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.xs, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TffTextButton(
+                label: l10n.clearAll,
+                icon: Icons.delete_sweep_rounded,
+                onPressed: () async {
+                  final confirmed = await _confirmClearHistory(context);
+                  if (confirmed != true) return;
+                  await histController.clear();
+                },
+              ),
             ),
           ),
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xxl),
+            padding: EdgeInsets.fromLTRB(
+                AppSpacing.md, showHeader ? AppSpacing.xs : AppSpacing.md, AppSpacing.md, AppSpacing.xxl),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, i) {
               final h = items[i];
               return Dismissible(
@@ -491,7 +411,7 @@ class _HistoryList extends StatelessWidget {
                 child: _RouteTile(
                   title: LocationService.routeLabel(
                       h.origin, h.destination, l10n.locale),
-                  subtitle: l10n.modesLabel(h.modes),
+                  modes: h.modes,
                   onRun: () => _rerunSaved(context,
                       type: 'history',
                       origin: h.origin,
@@ -521,19 +441,20 @@ class _HistoryList extends StatelessWidget {
 class _RouteTile extends StatelessWidget {
   const _RouteTile({
     required this.title,
-    required this.subtitle,
+    required this.modes,
     required this.onRun,
     required this.trailing,
   });
 
   final String title;
-  final String subtitle;
+  final List<TransportMode> modes;
   final VoidCallback onRun;
   final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     final l10n = TffLocalizations.of(context);
 
     // An InkWell (not a bare GestureDetector) so tapping the tile shows a
@@ -541,77 +462,68 @@ class _RouteTile extends StatelessWidget {
     return TffCard(
       padding: EdgeInsets.zero,
       child: TffFocusRing(
-        radius: BorderRadius.circular(AppRadius.xl),
+        radius: BorderRadius.circular(AppRadius.md),
         builder: (context, onFocusChange) => InkWell(
-        onFocusChange: onFocusChange,
-        onTap: onRun,
-        child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // On phones the labelled button would squeeze the route name down
-            // to a few letters; the whole tile re-runs anyway, so go icon-only.
-            final compact = constraints.maxWidth < 480;
-            // With large system text on a phone, the two buttons beside the
-            // route left it ~175 dp, narrower than "Kaohsiung" at 200%, so
-            // the name got cut. Then the buttons move under the route.
-            final stacked = compact &&
-                MediaQuery.textScalerOf(context).scale(16) > 24;
-            final text = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ],
-            );
-            final actions = [
-              trailing,
-              const SizedBox(width: AppSpacing.sm),
-              if (compact)
-                IconButton(
-                  tooltip: l10n.rerun,
-                  onPressed: onRun,
-                  icon: Icon(Icons.play_arrow_rounded, color: cs.primary),
-                )
-              else
-                TffTextButton(
-                    label: l10n.rerun,
-                    icon: Icons.play_arrow_rounded,
-                    onPressed: onRun),
-            ];
-            if (stacked) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  text,
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
-                ],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: text),
-                const SizedBox(width: AppSpacing.md),
-                ...actions,
-              ],
-            );
-          },
+          onFocusChange: onFocusChange,
+          onTap: onRun,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 12, AppSpacing.xs, 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // On phones the labelled button would squeeze the route name
+                // down to a few letters; the whole tile re-runs anyway, so go
+                // icon-only.
+                final compact = constraints.maxWidth < 480;
+                // With large system text on a phone, the two buttons beside
+                // the route left it narrower than "Kaohsiung" at 200%, so the
+                // name got cut. Then the buttons move under the route.
+                final stacked = compact && MediaQuery.textScalerOf(context).scale(16) > 24;
+                final label = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: text.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(l10n.modesLabel(modes), style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ],
+                );
+                final actions = [
+                  trailing,
+                  if (compact)
+                    IconButton(
+                      tooltip: l10n.rerun,
+                      onPressed: onRun,
+                      icon: Icon(Icons.play_arrow_rounded, color: cs.primary),
+                    )
+                  else
+                    TffTextButton(label: l10n.rerun, icon: Icons.play_arrow_rounded, onPressed: onRun),
+                ];
+                if (stacked) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      label,
+                      Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    // The plate says which page the route opens on: its one
+                    // mode, or a comparison.
+                    if (constraints.maxWidth >= 300) ...[
+                      if (modes.length == 1) TffPlate.mode(modes.first) else const TffPlate(icon: Icons.compare_arrows_rounded),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(child: label),
+                    const SizedBox(width: AppSpacing.xs),
+                    ...actions,
+                  ],
+                );
+              },
+            ),
+          ),
         ),
-        ),
-      )),
+      ),
     );
   }
 }
@@ -654,19 +566,12 @@ void _rerunSaved(
 
 Future<bool?> _confirmClearHistory(BuildContext context) async {
   final l10n = TffLocalizations.of(context);
-  final cs = Theme.of(context).colorScheme;
   return showDialog<bool>(
     context: context,
     builder: (context) {
       return AlertDialog(
         title: Text(l10n.clearHistory),
-        content: Text(
-          l10n.confirmDialogBody,
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(color: cs.onSurfaceVariant),
-        ),
+        content: Text(l10n.confirmDialogBody),
         actions: [
           TextButton(
               onPressed: () => context.pop(false), child: Text(l10n.cancel)),
@@ -688,8 +593,8 @@ class _SwipeDeleteBg extends StatelessWidget {
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       decoration: BoxDecoration(
-        color: cs.errorContainer.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        color: cs.errorContainer,
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Icon(Icons.delete_rounded, color: cs.onErrorContainer),
     );

@@ -33,7 +33,6 @@ class _TffSwapButtonState extends State<TffSwapButton> {
       style: IconButton.styleFrom(
         backgroundColor: cs.primaryContainer,
         foregroundColor: cs.onPrimaryContainer,
-        side: BorderSide(color: cs.primary.withValues(alpha: 0.2)),
       ),
       icon: AnimatedRotation(
         duration: TffMotion.of(context, TffMotion.medium),

@@ -281,6 +281,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get sourceMock => 'Simulasi';
 
   @override
+  String get estimateLineLegend =>
+      'Garis putus-putus: perkiraan, bukan harga resmi.';
+
+  @override
   String get sourceCached => 'Tersimpan';
 
   @override
