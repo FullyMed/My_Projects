@@ -1,5 +1,7 @@
 import sys
 import html
+from pathlib import Path
+
 import streamlit as st
 from recommender import BoardGameDiscoveryEngine
 
@@ -227,7 +229,7 @@ def apply_theme(theme_mode: str):
 # -----------------------------
 @st.cache_resource
 def load_engine():
-    return BoardGameDiscoveryEngine(base_path=".")
+    return BoardGameDiscoveryEngine(base_path=str(Path(__file__).parent))
 
 
 engine = load_engine()
@@ -235,12 +237,6 @@ engine = load_engine()
 # -----------------------------
 # Helpers
 # -----------------------------
-def parse_csv_input(text: str):
-    if not text or not text.strip():
-        return []
-    return [x.strip() for x in text.split(",") if x.strip()]
-
-
 def shorten_reason(text, limit=180):
     if not isinstance(text, str):
         return "-"
@@ -390,11 +386,12 @@ publisher_input = st.text_input(
     max_chars=INPUT_MAX_CHARS,
 )
 
-query_titles = parse_csv_input(title_input)
-wanted_categories = parse_csv_input(category_input)
-wanted_mechanics = parse_csv_input(mechanic_input)
-wanted_families = parse_csv_input(family_input)
-wanted_publishers = parse_csv_input(publisher_input)
+# The engine splits on commas but keeps names that contain one ("Deck, Bag, and Pool Building")
+query_titles = engine.split_titles(title_input)
+wanted_categories = engine.split_traits(category_input, engine.THEME_COL)
+wanted_mechanics = engine.split_traits(mechanic_input, engine.MECH_COL)
+wanted_families = engine.split_traits(family_input, engine.FAMILY_COL)
+wanted_publishers = engine.split_traits(publisher_input, engine.PUB_COL)
 
 st.markdown("---")
 
@@ -516,7 +513,7 @@ if run_btn:
             st.info("No results found for the given inputs.")
 
     except Exception as e:
-        print(f"[app.py] error handling request: {e}", file=sys.stderr)
+        print(f"[app.py] error handling request: {type(e).__name__}", file=sys.stderr)
         st.error("Something went wrong while generating recommendations. Please try a different query.")
 
 # -----------------------------

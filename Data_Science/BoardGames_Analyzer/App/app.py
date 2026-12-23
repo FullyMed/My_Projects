@@ -25,7 +25,7 @@ theme.apply_theme(selected_theme)
 
 # Header
 st.markdown(
-    f'<div class="main-title">{theme.icon_svg("dice", "brand-mark")}Board Game Discovery Engine</div>',
+    f'<div class="main-title" role="heading" aria-level="1">{theme.icon_svg("dice", "brand-mark")}Board Game Discovery Engine</div>',
     unsafe_allow_html=True,
 )
 st.markdown(
@@ -44,7 +44,7 @@ with col1:
     with st.container(key="home_card_recommend"):
         st.markdown(f"""
         <div class="home-card-icon">{theme.icon_svg("search")}</div>
-        <div class="home-card-title">Get recommendations</div>
+        <div class="home-card-title" role="heading" aria-level="2">Get recommendations</div>
         <div class="home-card-desc">
             Type a few games you like, pick the traits you want, or do both.
             Each suggestion lists the mechanics and categories it shares with your picks.
@@ -56,7 +56,7 @@ with col2:
     with st.container(key="home_card_data"):
         st.markdown(f"""
         <div class="home-card-icon">{theme.icon_svg("chart")}</div>
-        <div class="home-card-title">Explore the data</div>
+        <div class="home-card-title" role="heading" aria-level="2">Explore the data</div>
         <div class="home-card-desc">
             Charts of the BoardGameGeek games behind the recommender: ratings, complexity,
             the most common mechanics, and how many games came out each year.
@@ -67,7 +67,7 @@ with col2:
 st.markdown("---")
 
 # Key stats
-st.markdown('<div class="section-title">At a glance</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-title" role="heading" aria-level="2">At a glance</div>', unsafe_allow_html=True)
 
 s1, s2, s3, s4 = st.columns(4)
 
@@ -106,7 +106,7 @@ with s4:
 st.markdown("---")
 
 # How it works
-st.markdown('<div class="section-title">How it works</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-title" role="heading" aria-level="2">How it works</div>', unsafe_allow_html=True)
 
 h1, h2, h3 = st.columns(3)
 

@@ -20,8 +20,8 @@ Run from the project root:
     .venv\\Scripts\\python.exe Notebooks\\05b_embeddings_full_coverage.py
 """
 
+import hashlib
 import html
-import os
 import time
 from pathlib import Path
 
@@ -34,6 +34,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 META_PATH = PROJECT_ROOT / "Dataset" / "Raw" / "games_detailed_info.csv"
 PROCESSED = PROJECT_ROOT / "Dataset" / "Processed"
 EMB_CACHE = PROCESSED / "game_description_embeddings.npy"
+EMB_CACHE_TEXTS = PROCESSED / "game_description_embeddings.sha256"  # which texts the cache was made from
 OUT_PATH = PROCESSED / "emb_topk_csr.joblib"
 
 MODEL_NAME = "all-MiniLM-L6-v2"
@@ -62,14 +63,23 @@ def game_texts(df):
     return (names + ". " + descriptions).str.strip().tolist()
 
 
-def embed(texts):
-    if EMB_CACHE.exists():
-        cached = np.load(EMB_CACHE)
-        if cached.shape[0] == len(texts):
-            log(f"using cached embeddings {cached.shape}")
-            return cached
+def fingerprint(texts):
+    """Changes whenever a text, or the order of the texts, changes."""
+    digest = hashlib.sha256()
+    for text in texts:
+        digest.update(text.encode("utf-8", "surrogatepass") + b"\0")
+    return digest.hexdigest()
 
-    os.environ.setdefault("HF_HUB_OFFLINE", "1")  # model is already in the local HF cache
+
+def embed(texts):
+    # The same number of games doesn't mean the same games, so compare the texts themselves
+    current = fingerprint(texts)
+    if EMB_CACHE.exists() and EMB_CACHE_TEXTS.exists() and EMB_CACHE_TEXTS.read_text().strip() == current:
+        cached = np.load(EMB_CACHE)
+        log(f"using cached embeddings {cached.shape}")
+        return cached
+
+    # The first run downloads the model (about 90 MB); later runs also work offline
     from sentence_transformers import SentenceTransformer
 
     model = SentenceTransformer(MODEL_NAME)
@@ -78,6 +88,7 @@ def embed(texts):
     vectors = model.encode(texts, batch_size=32, normalize_embeddings=True, show_progress_bar=False)
     log(f"embedded in {(time.time() - started) / 60:.1f} min")
     np.save(EMB_CACHE, vectors.astype(np.float32))
+    EMB_CACHE_TEXTS.write_text(current)
     return vectors.astype(np.float32)
 
 

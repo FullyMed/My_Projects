@@ -79,14 +79,14 @@ Instead, it focuses on:
 - Notebooks and paper figures: matplotlib, seaborn
 
 ### App framework
-- Streamlit 1.52.2
+- Streamlit 1.68.0 (since 2026-12-23; its widgets are React Aria now, not BaseWeb)
 
 ### Notebook environment
 - Jupyter Notebook
 
 ### Local `.venv` (rebuilt 2026-12-07 on a new laptop)
 - Python 3.11.9 (`py -3.11`). Don't use 3.13 or newer: numpy 1.26.4 has no wheels for them.
-- Packages were reinstalled at the exact versions the old laptop's venv had (153 packages, including torch 2.9.1, streamlit 1.52.2, jupyter); `pip check` is clean, and the app starts and passes Streamlit's health check.
+- Packages were reinstalled at the exact versions the old laptop's venv had (153 packages, including torch 2.9.1 and jupyter). On 2026-12-23 `App/requirements.txt` was installed on top (streamlit 1.68.0, pyarrow 25.0.1, pillow 13.0.0 and their dependencies). `pip check` is clean.
 - `scikit-surprise` 1.1.4 (used only by Notebook 04) has no Windows wheel and needs the MSVC C++ build tools to compile. It was copied from the old venv instead (`surprise/` plus its `dist-info`), which works because it's the same Python 3.11.9 on Windows x64. If the venv is ever rebuilt from scratch, copy it the same way or install the "Desktop development with C++" build tools first.
 
 ---
@@ -102,7 +102,7 @@ BoardGames_Analyzer/
 │   ├── app.py                      ← Home / landing page (the sidebar labels it "app"; see "Deployment" in Section 4)
 │   ├── recommender.py              ← Self-contained copy of the engine
 │   ├── theme.py                    ← Shared CSS (light/dark) + chart color helpers
-│   ├── requirements.txt            ← Pinned minimal deps for Streamlit Cloud deployment
+│   ├── requirements.txt            ← What Streamlit Cloud installs: every package pinned, indirect ones too
 │   └── pages/
 │       ├── 1_Recommendation.py     ← Recommendation engine UI
 │       ├── 2_Analytics.py         ← EDA / analytics dashboard
@@ -139,6 +139,7 @@ BoardGames_Analyzer/
 │       ├── sentiment_summary.csv   ← Per-game mean P(positive) review sentiment (from 02b)
 │       ├── sentiment_review_sample.parquet / sentiment_review_scored.parquet ← 02b working files (gitignored)
 │       ├── game_description_embeddings.npy ← 05b embedding cache (gitignored)
+│       ├── game_description_embeddings.sha256 / sentiment_review_scored.sha256 ← which texts those caches were made from (gitignored)
 │       ├── merged_clean_sample.csv
 │       └── ...
 │
@@ -157,7 +158,9 @@ BoardGames_Analyzer/
 │       ├── architecture.png       ← old Fig. 1 (web-style mockup); no longer used by the paper
 │       └── performance_chart.png
 │
-├── tests/test_search.py            ← Engine input and Recommendation page tests (unittest)
+├── tests/
+│   ├── test_search.py              ← Engine input and Recommendation page tests (unittest)
+│   └── test_project.py             ← Every page loads, engine copies and configs match, all pins exact
 ├── app.py                          ← Original single-page Streamlit app (root)
 ├── recommender.py                  ← Synced copy of engine (kept in sync with App/recommender.py)
 ├── Requirements.txt
@@ -187,6 +190,7 @@ Contains:
 - `_LIGHT_CSS`: light theme (indigo/lavender background gradient, gradient text titles, indigo accent borders on cards)
 - Both theme blocks **pin every colour Streamlit would otherwise take from its own base theme** (alerts, widget labels, captions, links, metric values, slider ticks, sidebar icons, and the `help=` tooltip icon; that last one was added 2026-10-15 after the Analytics slider gained a tooltip and it came out dark-on-navy). Streamlit's base theme follows the visitor's OS light/dark setting, not this app's toggle, so anything left unpinned becomes unreadable in the mismatched combination (see Bug 13). If you add a new native widget, check it in both themes with the OS in both modes.
 - Result cards are `st.container(key="result_card_N")`, styled via `[class*="st-key-result_card_"]` alongside `.result-card`, because a `st.markdown('<div class="result-card">')` / `st.markdown('</div>')` pair can't wrap widgets (see Bug 11)
+- Widget selectors were rewritten for Streamlit 1.68 on 2026-12-23. There is no `data-baseweb` any more: text boxes are `stTextInputRootElement`, dropdowns `stSelectbox [role="group"]`, radio options `stRadioOption`, and slider thumbs the `div` around `input[type="range"]`. **After a Streamlit upgrade, check these in the browser**: a selector that stops matching fails silently
 - `sidebar_theme()`: renders the theme toggle and returns selected mode
 - `apply_theme(mode)`: injects both base + theme CSS
 - `chart_colors(mode)`: returns the Altair chart palette (text, grid, three bar colours) for the active theme
@@ -209,6 +213,12 @@ Features:
 - Three modes: Title-Based, Trait-Based, Combined
 - Sidebar: theme, mode, top-N slider, difficulty filter
 - "Try an example" button pre-fills a Splendor/Azul query
+- The text boxes are in `st.form("search_form")`, so Enter searches. Text typed but not submitted is lost on a page change; submitted text is kept
+- The last search lives in `st.session_state` (`last_search`, `search_key`, `search`), so results survive sidebar changes and page visits. It always computes 20 results and shows the first N. Never move this to `st.cache_data`: that cache is shared between visitors
+- Boxes the chosen mode ignores are disabled and keep their text
+- A trait typed in the wrong box gets a hint (`engine.locate_trait()`): `"Cooperative Game" (try it under Mechanics)`
+- Cards show year, players, time, weight and a BGG link; publishers past the first few become "and N more" (the engine's own reasons are not shortened)
+- Errors log the exception type and traceback frames, never the message, because it could quote what a visitor typed
 - The "What we searched for" section shows which catalog game each typed title matched ("catan → Catan") plus expanded categories/mechanics; a warning lists any title that matched nothing
 - Input placeholders are real BGG values that return results (families are "Group: Name" strings such as `Components: Miniatures`; the publisher is `CMON Global Limited`, not `CMON`)
 - Full results dataframe + top-5 result cards ("Top picks") with a "Why this game" reason
@@ -240,7 +250,7 @@ Main recommendation system notebook.
 Evaluation notebook, the source of every number in the paper. It **imports `App/recommender.py`** (since 2026-10-01), so the numbers describe the deployed app. Since 2026-11-27 it runs protocol v2 (Section 7): 2,000 random users, random seeds, rating ≥ 7 as relevant, Recall@K / NDCG@K with 95% bootstrap CIs, paired bootstrap differences, and four discovery measures (coverage, long-tail share, novelty, intra-list diversity). It also evaluates a popularity baseline, a content-only baseline and a no-sentiment ablation, saves the CSVs in `Reports/`, prints the verbatim case-study explanations used in the paper's Table I, and regenerates `Reports/images/performance_chart.png` (with CI error bars). It checkpoints every 100 users to `Dataset/Processed/nb09_eval_checkpoint_seed2026_n{N}.parquet` (gitignored), so an interrupted run resumes; delete that file to start fresh. `NB09_N_USERS` overrides the sample size (handy for a 20-user smoke test). The pre-v2 notebook is in git at `27ac547`.
 
 ### `Notebooks/02b_sentiment_full_coverage.py` / `Notebooks/05b_embeddings_full_coverage.py`
-Standalone, resumable scripts (run from the project root with the venv's python) that rebuild `sentiment_summary.csv` and `emb_topk_csr.joblib`. They exist because Notebooks 02 and 05 built both signals from a 500,000-row slice of the reviews file that covered only 20 games (see Bugs 14 and 15). The docstring at the top of each explains the method.
+Standalone, resumable scripts (run from the project root with the venv's python) that rebuild `sentiment_summary.csv` and `emb_topk_csr.joblib`. They exist because Notebooks 02 and 05 built both signals from a 500,000-row slice of the reviews file that covered only 20 games (see Bugs 14 and 15). The docstring at the top of each explains the method. Since 2026-12-23 each cache has a `.sha256` file next to it that says which texts it was made from: if the texts change, 05b recomputes its embeddings and 02b moves its old checkpoint to `.old.parquet` and starts again. The first run on a new computer downloads the model.
 
 ### `Reports/paper.tex`
 Main IEEE research paper.
@@ -285,7 +295,7 @@ In Claude Code's desktop app, the `boardgames-analyzer` entry in `.claude/launch
 **New laptop check (2026-12-11):** every gitignored data file came across (the large review and rating CSVs, the `*.npy` similarity and embedding caches, the 02b sentiment parquets and the NB09 checkpoint with all 2,000 users), the three `*_topk_csr.joblib` matrices load at 21,631 × 21,631, `pip check` is clean, and Jupyter and `scikit-surprise` import. The App runs locally: Splendor + Azul returns the same five top picks as the 2026-10-26 live check, and Analytics draws 8 charts with no errors (21,510 games with sentiment, mean 0.584). The live app was up the same day. The same day MiKTeX 25.12 (per-user, `%LOCALAPPDATA%\Programs\MiKTeX`, on the user PATH) and Strawberry Perl 5.42 (`C:\Strawberry`, needed by MiKTeX's `latexmk`) were installed with winget, and MiKTeX's on-the-fly package install was set to "always" (`initexmf --set-config-value=[MPM]AutoInstall=1`). A test build of `paper.tex` in a scratch folder matched the committed build: 7 pages, an identical `paper.bbl`, and the same few Underfull warnings with no Overfull boxes. The committed `Reports/` files were left as they were. Open a new terminal before running `latexmk` so it picks up the new PATH. MiKTeX prints "you have not checked for MiKTeX updates" until an update check is run once in MiKTeX Console; it's harmless.
 
 ## Deployment (Streamlit Community Cloud)
-The live app is https://boardgamediscovery.streamlit.app/, and its entrypoint is `Data_Science/BoardGames_Analyzer/App/app.py` in the `FullyMed/My_Projects` repo. Cloud runs it from the **repo root**, so it reads `.streamlit/config.toml` only at the repo root (`My Projects/.streamlit/config.toml`), never this project's copy. Since 2026-10-26 the repo root has a copy for the live app, and this project's copy stays for local runs from this folder. **Keep the two files identical** (the root one only adds a header comment); change both whenever you change one. See "Live app check" in Section 12. **Community Cloud cannot change an existing app's entrypoint path**: it identifies an app by repo + branch + entrypoint, so renaming or moving `App/app.py` and pushing leaves the live app broken and "view-only". The documented procedure is delete the app → push the change → redeploy, and the docs don't guarantee the same `*.streamlit.app` URL. That's why the sidebar's "app" label was kept (2026-10-01). Dependencies come from `App/requirements.txt`. The deployed data files are the git-tracked ones: `games_detailed_info.csv`, the three `*_topk_csr.joblib` matrices and `sentiment_summary.csv`.
+The live app is https://boardgamediscovery.streamlit.app/, and its entrypoint is `Data_Science/BoardGames_Analyzer/App/app.py` in the `FullyMed/My_Projects` repo. Cloud runs it from the **repo root**, so it reads `.streamlit/config.toml` only at the repo root (`My Projects/.streamlit/config.toml`), never this project's copy. Since 2026-10-26 the repo root has a copy for the live app, and this project's copy stays for local runs from this folder. **Keep the two files identical** (the root one only adds a header comment); change both whenever you change one. See "Live app check" in Section 12. **Community Cloud cannot change an existing app's entrypoint path**: it identifies an app by repo + branch + entrypoint, so renaming or moving `App/app.py` and pushing leaves the live app broken and "view-only". The documented procedure is delete the app → push the change → redeploy, and the docs don't guarantee the same `*.streamlit.app` URL. That's why the sidebar's "app" label was kept (2026-10-01). Dependencies come from `App/requirements.txt`, and **every** package in it is pinned, indirect ones too (Bug 26 shows what happens otherwise). To update packages: change the versions there, `pip install -r App/requirements.txt` in the `.venv`, run the tests, look at the app in a browser in both themes, then copy the versions into `Requirements.txt` (a test compares the two). Cloud redeploys on its own after a push. The deployed data files are the git-tracked ones: `games_detailed_info.csv`, the three `*_topk_csr.joblib` matrices and `sentiment_summary.csv`.
 
 ---
 
@@ -328,7 +338,7 @@ All user-facing text went through the Humanizer and Stop Slop skills on 2026-10-
 - US spelling ("favorite", "behavior"), the same as the paper.
 - The mode names `Title-Based`, `Trait-Based` and `Combined` are logic keys in `1_Recommendation.py`; don't rename the option values. Difficulty values `low/medium/high` are engine inputs; the page shows them through `DIFFICULTY_LABELS` ("Light (BGG weight up to 2)" and so on).
 
-**Legal pages**: same plain voice, but the meaning must stay exactly what the code supports (see "Legal pages" in Section 6). Bump "Last updated" when the wording changes (it's October 15, 2026 now).
+**Legal pages**: same plain voice, but the meaning must stay exactly what the code supports (see "Legal pages" in Section 6). Bump "Last updated" when the wording changes (October 15, 2026 for the terms, December 23, 2026 for the privacy policy).
 
 **Paper** (`Reports/paper.tex`): formal academic register with an active "we" voice, US spelling, no em dashes, no promotional or significance-inflating words. Every number, equation, table, citation key and label must survive a rewrite unchanged; the 2026-10-15 and 2026-11-28 passes checked this with a before/after diff. Don't claim anything about the explanations' usefulness or about gaps in the literature that the paper can't back up. Don't add claims about cited works beyond what the original sentence said.
 
@@ -337,9 +347,9 @@ All user-facing text went through the Humanizer and Stop Slop skills on 2026-10-
 ## Design rules (added 2026-10-20)
 A design pass on 2026-10-20 used the UI/UX Pro Max, taste-skill (redesign-existing-projects), Frontend Design and Emil Kowalski design-engineering skills. It fixed what was wrong and kept the look (indigo palette, gradient titles and buttons, light/dark themes); it was not a redesign. Keep these rules:
 
-- **Contrast**: every page passes WCAG AA (4.5:1 for normal text, 3:1 for large text and non-text marks like icons and chevrons) in all four combinations of app theme × OS light/dark. Light theme grey text on the lavender page is `#475569`; `#64748b` only reached 4.26:1. Check new text with a contrast audit, not by eye.
+- **Contrast**: every page passes WCAG AA (4.5:1 for normal text, 3:1 for large text and non-text marks like icons and chevrons) in all four combinations of app theme × OS light/dark. Light theme grey text on the lavender page is `#475569`; `#64748b` only reached 4.26:1. Check new text with a contrast audit, not by eye, and count CSS `opacity` too: Streamlit draws captions at 60% opacity, which an audit of `color` alone misses (Bug 30).
 - **Accent**: `.streamlit/config.toml` sets `primaryColor` in `[theme.light]` (`#4f46e5`) and `[theme.dark]` (`#818cf8`). Without it Streamlit's own radio dots, slider and focus colours were its default red. Use the per-theme sections, never a top-level `[theme] base`, so Streamlit keeps following the visitor's OS. The live app reads the repo-root copy of this file, so edit both (see "Deployment" in Section 4).
-- **Keyboard**: a "Skip to main content" link is the first tab stop on every page (injected by `set_meta_description()`, which also takes its own zero-size iframe out of the tab order). Inputs and selects show a 2px `--focus-ring` outline via `:focus-within`, because the themes' `!important` borders hid Streamlit's focus border; buttons, links and the slider use `:focus-visible`.
+- **Keyboard**: a "Skip to main content" link is the first tab stop on every page (injected by `set_meta_description()`). Inputs and selects show a 2px `--focus-ring` outline via `:focus-within`, because the themes' `!important` borders hid Streamlit's focus border; buttons, links and the slider use `:focus-visible`.
 - **Icons**: no emoji in headings, cards or links. Page links use Material icons (`icon=":material/home:"`), and the Home brand mark and card icons are inline stroke SVGs from `theme.ICONS` via `theme.icon_svg()`, coloured by the theme accent. Browser-tab favicons (`page_icon`) still use emoji, which is fine.
 - **Cards**: anything with widgets inside is a keyed `st.container` styled through `[class*="st-key-…"]` (result cards, Home cards). The Home cards contain real `st.page_link`s, stretch to equal height, and pin their link to the bottom.
 - **Motion**: buttons scale to 0.97 on press over 160ms with a strong ease-out, hover effects only apply with a mouse (`@media (hover: hover) and (pointer: fine)`), and `prefers-reduced-motion` drops the movement but keeps colour changes. Don't add entrance animations to page sections.
@@ -405,7 +415,7 @@ The App/ Streamlit app supports:
 - Light: indigo-lavender gradient page background (so white cards stand out), gradient text on titles and stat numbers, indigo left-border accent on section titles and result cards
 
 ## Custom 404 / not found
-Streamlit's `pages/`-folder multi-page routing has a hard constraint: visiting an unrecognized URL always triggers Streamlit's own built-in banner ("Page not found. ... Running the app's main page.") before falling back to the Home page. Streamlit's router generates it itself, before any app code runs, and there is no public API (as of Streamlit 1.52) to intercept or replace it for arbitrary unknown URLs without abandoning the `pages/` convention for `st.navigation` + manual routing (a much larger architecture change this project deliberately avoids, per "Prioritize simplicity").
+Streamlit's `pages/`-folder multi-page routing has a hard constraint: visiting an unrecognized URL always triggers Streamlit's own built-in banner ("Page not found. ... Running the app's main page.") before falling back to the Home page. Streamlit's router generates it itself, before any app code runs, and there is no public API (checked with Streamlit 1.52) to intercept or replace it for arbitrary unknown URLs without abandoning the `pages/` convention for `st.navigation` + manual routing (a much larger architecture change this project deliberately avoids, per "Prioritize simplicity").
 
 Given that constraint, the app instead ships a **themed "Not Found" experience for in-app bad states**, not a router-level interceptor:
 - `theme.render_not_found(title, message, icon, show_links)`: a reusable themed card component (styled like `.result-card`), optionally with `st.page_link` buttons back to Home/Recommendation/Analytics
@@ -415,13 +425,13 @@ Given that constraint, the app instead ships a **themed "Not Found" experience f
 ## Per-page meta title / description
 Each of the 6 pages (`App/app.py`, `pages/1_Recommendation.py`, `pages/2_Analytics.py`, `pages/3_Not_Found.py`, `pages/4_Terms_of_Use.py`, `pages/5_Privacy_Policy.py`) sets:
 - **Meta title**: via `st.set_page_config(page_title=...)`, Streamlit's native, fully-supported way to set the real `<title>` tag. Already distinct per page.
-- **Meta description**: via `theme.set_meta_description(text)`, called immediately after `st.set_page_config` on every page. Streamlit has **no public API** for `<meta name="description">`, so this injects it into the real top-level document head using a zero-size `st.components.v1.html` iframe with a script that reaches `window.parent.document` (same-origin, so this works). It's a standard, verified workaround. **Verified in-browser**: `document.title` and `document.querySelector('meta[name="description"]').content` were checked on the real top-level document for all 4 pages and update correctly per page.
+- **Meta description**: via `theme.set_meta_description(text)`, called immediately after `st.set_page_config` on every page. Streamlit has **no public API** for `<meta name="description">`, so this adds it to the document head with a small script through `st.html(..., unsafe_allow_javascript=True)`. Until 2026-12-23 it used a zero-size `st.components.v1.html` iframe, which Streamlit has deprecated. The script contains only our own text; never pass visitor input to it. **Verified in-browser**: `document.title` and `document.querySelector('meta[name="description"]').content` were checked on the real top-level document for all 4 pages and update correctly per page.
 
 If a new page is added, it must call both `st.set_page_config(page_title=...)` and `theme.set_meta_description(...)` right after it, with distinct, page-specific text for each.
 
 ## Loading states
 Streamlit's default "running" indicator (top-right spinner icon) is easy to miss, so slow operations show an explicit, custom-worded spinner instead of relying on it:
-- `App/pages/1_Recommendation.py`: `load_engine()` (`@st.cache_resource`) uses `show_spinner="Loading the recommender. The first load takes a few seconds..."` for the cold-start load of the CSR similarity matrices + metadata; each of the three `engine.discover()` + `format_results()` call sites (Title-Based, Trait-Based, Combined) is wrapped in `with st.spinner("Finding games..."):`
+- `App/pages/1_Recommendation.py`: `load_engine()` (`@st.cache_resource`) uses `show_spinner="Loading the recommender. The first load takes a few seconds..."` for the cold-start load of the CSR similarity matrices + metadata; each new search runs inside `with st.spinner("Finding games..."):`
 - `App/pages/2_Analytics.py`: `load_games()` and `load_sentiment()` (`@st.cache_data`) use `show_spinner="Loading the game data..."` / `"Loading review sentiment..."`
 
 **Verified in-browser**: screenshotted the app mid-load and caught both the cold-start spinner and the per-search spinner (on Get recommendations click) rendering correctly, with results still rendering normally afterward.
@@ -432,7 +442,7 @@ If a new slow operation (cached loader, heavy compute) is added, give it an expl
 
 ## Legal pages
 `App/pages/4_Terms_of_Use.py` and `App/pages/5_Privacy_Policy.py` are real, public-facing pages (indexed by search engines via their own meta title/description, like every other page; see "Per-page meta title and description" above). Their content was written to be **factually accurate for what this app actually does**, not generic boilerplate:
-- No account creation, login, or persisted personal data, confirmed by reading the actual code (no database, no forms that write anywhere; text inputs on the Recommendation page live only in `st.session_state` for that browser session)
+- No account creation, login, or persisted personal data, confirmed by reading the actual code (no database, no forms that write anywhere; the text and the last search on the Recommendation page live only in `st.session_state` for that session, on the server, and are gone when it ends)
 - No fabricated legal claims: no specific open-source license is asserted (none is published in this repo), no compliance certifications, no invented contact email or entity name
 - Both explicitly disclaim BGG affiliation and note recommendations are algorithmic, not advice
 - Both link to the actual public GitHub repo (`github.com/FullyMed/My_Projects`) as the contact method, since no other public contact channel exists
@@ -686,6 +696,24 @@ The engine's output is unchanged for exact titles: 180 reference searches gave b
 - Analytics logged a traceback on every run because Streamlit can't hash a column of lists; `top_values()` now takes the raw column.
 - Added `tests/test_search.py` (13 tests for the engine's input handling and the page): `.venv\Scripts\python.exe -m unittest discover tests`. Run it after any change to `recommender.py` or `1_Recommendation.py`; it also checks that the two engine copies are identical.
 
+## 2026-12-23 fix pass (bugs 26-37, not committed yet)
+The engine's rankings are unchanged for exact titles: 60 reference searches gave the same ids, scores and reasons before and after, and 120 saved Notebook 09 lists (40 users in 3 modes) came out identical, so the paper's numbers still hold. The tests went from 13 to 29, and the new ones failed on the old code first.
+
+- **Bug 26: every search on the live app failed** ("Something went wrong on our side" instead of the results; confirmed live on 2026-12-23). `App/requirements.txt` pinned seven packages but not the ones they pull in. A Cloud rebuild installed pyarrow 27, which needs numpy 2, next to the pinned numpy 1.26.4. **Fix:** every package is pinned, pyarrow at 25.0.1, and a test fails if a line isn't pinned.
+- **Bug 27: old packages with known security problems.** Streamlit went from 1.52.2 to 1.68.0 and Pillow from 12 to 13.0.0. Streamlit 1.68 changed its widgets' HTML, so the selectors in `theme.py` were rewritten, and `st.components.v1.html` (deprecated) became `st.html`.
+- **Bug 28: results vanished** after any sidebar change or a visit to another page. **Fix:** the last search is kept in `st.session_state`.
+- **Bug 29: Enter in a text box didn't search.** **Fix:** the boxes are in a form.
+- **Bug 30: display problems.** Text boxes were cut off at the bottom, captions failed WCAG AA because of 60% opacity, card text touched the bottom edge, divider lines and the "?" icon disappeared when the app theme and the OS mode differed, chart value labels were cut off, and long reasons stopped in the middle of a word. **Fix:** all in `theme.py` and the two pages.
+- **Bug 31: one- and two-letter titles matched random games** ("a" gave Pandemic). **Fix:** partial matches need 3 characters (`MIN_PARTIAL_CHARS`). Exact short names (Go, Ra, UNO) still work.
+- **Bug 32: a trait typed in the wrong box was only called unknown.** **Fix:** `locate_trait()` names the right box. "co-op" and "coop" work under Mechanics.
+- **Bug 33: boxes the chosen mode ignores looked usable.** **Fix:** they're disabled and keep their text. The search summary now lists families and publishers too.
+- **Bug 34: the error log could contain what a visitor typed.** **Fix:** it records the error type and the code location only. The privacy policy now also says the search is kept for the session.
+- **Bug 35: 02b and 05b didn't run on this laptop** (they forced offline mode with no model downloaded), and they reused a cache even if the texts had changed. **Fix:** offline mode is gone, and a `.sha256` file ties each cache to its texts. 60 fresh embeddings and 60 fresh sentiment scores match the shipped data.
+- **Bug 36: re-running Notebook 05 or 06 would have overwritten the good data** with the 20-game version from Bugs 14 and 15. **Fix:** Notebook 05 saves `emb_topk_csr_20games.joblib`, and Notebook 06 stops and points to 02b.
+- **Bug 37: `Requirements.txt` didn't match the environment** (numpy 2.3.5, a wrong `surprise` package, a Windows-only package with no marker), and the root `app.py` only worked from its own folder. **Fix:** both.
+
+Improvements in the same pass: result cards with year, players, time, weight and a BGG link; a BGG link column in the table; headings that screen readers recognize; less memory (the engine and Analytics read only the columns they use, about 120 MB less for the game data); 60 fixed searches went from 59 s to 24 s, because reasons are written only for the games returned; and a GitHub Actions workflow that installs the Cloud packages and runs the tests (repo root, `.github/workflows/boardgames-analyzer.yml`).
+
 ---
 
 # 10. Important rules for Claude Code
@@ -715,7 +743,7 @@ Avoid black-box-only logic. The `make_reason()` method and matched field display
 
 `App/requirements.txt` is the Streamlit Cloud deployment manifest. If new imports are added to `App/recommender.py` or any page file, update `App/requirements.txt` too, or the live app will break silently if a dependency is missing.
 
-**Pinned versions (2026-10-24):** every line in `App/requirements.txt` is pinned with `==` to the version in the local `.venv` (Python 3.11.9): streamlit 1.52.2, pandas 2.3.3, numpy 1.26.4, scikit-learn 1.8.0, scipy 1.16.3, altair 6.0.0, joblib 1.5.3. `joblib` was added then because `recommender.py` imports it directly; before, it only arrived through scikit-learn. A `pip install --dry-run --only-binary=:all:` for Linux x86_64 resolves the set on Python 3.11 and 3.12, but **fails on 3.13** (numpy 1.26.4 has no 3.13 wheels), so the Cloud app must run Python 3.11 or 3.12. When adding or upgrading a package, install it in the venv, test the app, then pin that exact version here.
+**Pinned versions (2026-10-24, extended 2026-12-23):** every package the app installs, direct or indirect, is pinned with `==` in `App/requirements.txt` to the version in the local `.venv` (Python 3.11.9): streamlit 1.68.0, pandas 2.3.3, numpy 1.26.4, scikit-learn 1.8.0, scipy 1.16.3, altair 6.0.0, joblib 1.5.3. `joblib` was added then because `recommender.py` imports it directly; before, it only arrived through scikit-learn. A `pip install --dry-run --only-binary=:all:` for Linux x86_64 resolves the set on Python 3.11 and 3.12, but **fails on 3.13** (numpy 1.26.4 has no 3.13 wheels), so the Cloud app must run Python 3.11 or 3.12. `pyarrow` stays at 25.0.1 for the same reason: 26 and later need numpy 2. When adding or upgrading a package, install it in the venv, test the app, then pin that exact version here, together with anything new it pulls in.
 
 ---
 
@@ -765,13 +793,23 @@ The project intentionally prioritizes transparency and interpretability over raw
 
 # 12. Open items / notes for next session
 
+## First thing to do (2026-12-23)
+**The live app can't search until the 2026-12-23 pass is committed and pushed** (Bug 26). After the push:
+1. Wait for Streamlit Cloud to rebuild, then run one search on https://boardgamediscovery.streamlit.app/. If the results table still fails, reboot the app from the Community Cloud dashboard so it reinstalls the packages.
+2. Check that the new "BoardGames Analyzer" run under the repo's Actions tab is green. The workflow has never run on GitHub yet.
+
+Known and left alone:
+- The results table follows the visitor's OS theme, not the app's toggle, because Streamlit draws it on a canvas.
+- Pillow 13.0.0 has one advisory with no fixed release yet (CVE-2026-137940). The app never opens an image from a visitor. Update Pillow when a fix is out.
+- The app hasn't been tried on a real phone, only at phone widths in a desktop browser.
+
 Carried over from the 2026-09-18 → 2026-09-29 work adding the 404 page, per-page meta tags, loading states, and legal pages. Nothing here is blocking. Read it before starting new work so it isn't re-litigated or silently forgotten.
 
 ## Legal pages need real info if this ever goes beyond a portfolio project
 `App/pages/4_Terms_of_Use.py` and `App/pages/5_Privacy_Policy.py` (see Section 6, "Legal pages") currently say:
 - No specific software license is published for this repo
 - Contact is "via the project's GitHub repository" (`github.com/FullyMed/My_Projects`). There's no dedicated email, because none was provided and a personal email wasn't published to a public, search-indexable page without being asked first
-- "Last updated: October 15, 2026" is a **hardcoded string** in both files. Bump it manually if either page's content changes
+- "Last updated" is a **hardcoded string** in both files (October 15, 2026 for the terms, December 23, 2026 for the privacy policy). Bump it manually if either page's content changes
 
 If Felix ever wants a real license (MIT, etc.) or a dedicated contact email on those pages, both files need editing directly (search for "6. Source Code" / "8. Contact").
 
@@ -787,9 +825,9 @@ The app has no static images at all (every chart is drawn live, with Altair sinc
 ## Suggested next improvements (offered to Felix 2026-10-01, not yet approved)
 1. ~~Pin `App/requirements.txt`~~: **done 2026-10-24** (see "Pinned versions" in Section 10).
 2. ~~Bootstrap confidence intervals~~: **done 2026-11-27** (protocol v2, Section 7).
-3. **Trim publisher lists in explanations**: big games list many localisation publishers, which adds noise to the reasons.
+3. ~~Trim publisher lists in explanations~~: **done 2026-12-23** on the result cards. The engine's own reasons still list every publisher, because the paper quotes them.
 4. **Embed description only** in `05b` (removes the name-similarity boost).
-5. **Require ≥ 3 characters for the substring title fallback** (a lone `(` currently matches some game; the page does show the match).
+5. ~~Require 3 or more characters for the substring title fallback~~: **done 2026-12-23** (Bug 31).
 6. ~~A second, less popularity-biased protocol~~: **done 2026-11-27**; it replaced the old one rather than sitting beside it (Section 7).
 7. **Delete the legacy root `app.py` / `recommender.py`?** Felix's call.
 

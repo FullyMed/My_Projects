@@ -2,7 +2,6 @@ import html
 import json
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Shared responsive CSS — injected once per page render.
@@ -61,7 +60,7 @@ img, [data-testid="stImage"] img,
 }
 
 /* ── Buttons: Apple-recommended 44 px minimum tap target ── */
-.stButton > button {
+:is(.stButton, .stFormSubmitButton) > button {
     min-height: 44px !important;
     width: 100% !important;
     border-radius: 12px !important;
@@ -70,13 +69,13 @@ img, [data-testid="stImage"] img,
 }
 /* Both themes use a gradient button with white text; the label is a markdown <p>,
    so pin it or the themes' general paragraph colour would bleed into it */
-.stButton > button [data-testid="stMarkdownContainer"] p { color: #ffffff !important; }
+:is(.stButton, .stFormSubmitButton) > button [data-testid="stMarkdownContainer"] p { color: #ffffff !important; }
 
 /* Press feedback: a quick 0.97 scale confirms the click (ease-out so it reacts at once) */
-.stButton > button {
+:is(.stButton, .stFormSubmitButton) > button {
     transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms ease, border-color 200ms ease;
 }
-.stButton > button:active { transform: scale(0.97); }
+:is(.stButton, .stFormSubmitButton) > button:active { transform: scale(0.97); }
 
 /* "Try an example" sits beside a caption, so it sizes to its label instead of wrapping */
 .st-key-try_example button {
@@ -88,21 +87,20 @@ img, [data-testid="stImage"] img,
 /* ── Keyboard focus ──
    The themes pin input/select borders with !important, which also hid Streamlit's own
    focus border, so focus gets an explicit ring. --focus-ring is set per theme. */
-div[data-baseweb="input"]:focus-within > div,
-div[data-baseweb="select"]:focus-within > div,
-div[data-baseweb="textarea"]:focus-within > div {
+[data-testid="stTextInputRootElement"]:focus-within,
+[data-testid="stSelectbox"] [role="group"]:focus-within,
+[data-testid="stSlider"] div:has(> div > input[type="range"]:focus-visible) {
     outline: 2px solid var(--focus-ring, #4338ca) !important;
     outline-offset: 2px;
 }
-.stButton > button:focus-visible,
+:is(.stButton, .stFormSubmitButton) > button:focus-visible,
 [data-testid="stPageLink-NavLink"]:focus-visible,
 [data-testid="stSidebarNav"] a:focus-visible,
-[data-testid="stMarkdownContainer"] a:focus-visible,
-[role="slider"]:focus-visible {
+[data-testid="stMarkdownContainer"] a:focus-visible {
     outline: 2px solid var(--focus-ring, #4338ca) !important;
     outline-offset: 2px;
 }
-label[data-baseweb="radio"]:has(input:focus-visible) {
+[data-testid="stRadioOption"]:has(input:focus-visible) {
     outline: 2px solid var(--focus-ring, #4338ca);
     outline-offset: 2px;
     border-radius: 6px;
@@ -132,8 +130,8 @@ label[data-baseweb="radio"]:has(input:focus-visible) {
 
 /* ── Reduced motion: keep colour and shadow changes, drop movement ── */
 @media (prefers-reduced-motion: reduce) {
-    .stButton > button { transition: box-shadow 200ms ease, border-color 200ms ease; }
-    .stButton > button:active { transform: none; }
+    :is(.stButton, .stFormSubmitButton) > button { transition: box-shadow 200ms ease, border-color 200ms ease; }
+    :is(.stButton, .stFormSubmitButton) > button:active { transform: none; }
     .skip-link { transition: none; }
 }
 
@@ -160,26 +158,32 @@ label[data-baseweb="radio"]:has(input:focus-visible) {
 .brand-mark { display: inline-block; width: 0.9em; height: 0.9em; vertical-align: -0.08em; margin-right: 0.3em; }
 .home-card-icon svg { width: 32px; height: 32px; }
 
-/* ── Inputs: ≥ 16 px prevents iOS auto-zoom on focus ── */
-input, textarea, select,
-div[data-baseweb="input"] input,
-div[data-baseweb="textarea"] textarea {
-    font-size: 16px !important;
-    min-height: 44px !important;
-}
-div[data-baseweb="input"] > div,
-div[data-baseweb="select"] > div {
+/* ── Inputs: ≥ 16 px prevents iOS auto-zoom on focus ──
+   Streamlit 1.68 draws these with React Aria (no data-baseweb attributes any more). It fixes
+   the box around a text input at 40px and hides the rest, so the box must grow with it. */
+[data-testid="stTextInput"] input,
+[data-testid="stSelectbox"] input { font-size: 16px !important; min-height: 44px !important; }
+[data-testid="stTextInputRootElement"],
+[data-testid="stSelectbox"] [role="group"] {
+    height: auto !important;
     min-height: 44px !important;
     border-radius: 12px !important;
 }
-/* Streamlit's outer input wrapper keeps its own (OS-driven) background and border behind the
-   inner box the themes style, which showed as a dark or light rim; let the inner box draw it all */
-div[data-baseweb="input"],
-div[data-baseweb="textarea"] {
-    background: transparent !important;
-    border-color: transparent !important;
-    border-radius: 12px !important;
-}
+/* "Press Enter to submit form" sits inside the box: keep it clear of the text on phones */
+[data-testid="InputInstructions"] { opacity: 1 !important; }
+
+/* Boxes the chosen search mode doesn't use */
+[data-testid="stTextInput"]:has(input:disabled) { opacity: 0.55; }
+input:disabled { cursor: not-allowed; }
+
+/* Streamlit draws captions at 60% opacity, which put the colours below under 4.5:1 */
+[data-testid="stCaptionContainer"] { opacity: 1 !important; }
+
+/* Streamlit gives text blocks a -16px bottom margin, which pulled the last line of a result
+   card onto the card's edge */
+[class*="st-key-result_card_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+.card-facts { font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+.card-link  { font-size: 0.92rem; margin-top: 0.5rem; }
 
 /* ══════════════════════════════════════════════════════════════════
    TABLET  641 px – 1024 px  (iPad portrait/landscape, small laptop)
@@ -265,7 +269,7 @@ div[data-baseweb="textarea"] {
     .stat-label  { font-size: 0.75rem !important; }
 
     /* Button */
-    .stButton > button {
+    :is(.stButton, .stFormSubmitButton) > button {
         height: auto !important;
         padding: 0.7rem 1rem !important;
         font-size: 0.95rem !important;
@@ -318,26 +322,20 @@ _DARK_CSS = """
 [data-testid="stSidebarNav"] [aria-selected="true"] span,
 [data-testid="stSidebarNav"] [aria-current="page"] span { color: #a5b4fc !important; }
 
-/* ── Radio buttons (sidebar + main area) ── */
-[data-testid="stSidebar"] [data-testid="stRadio"] label,
-[data-testid="stSidebar"] [data-testid="stRadio"] label p { color: #cbd5e1 !important; }
-[role="radiogroup"] [role="radio"] > div { border-color: #6366f1 !important; }
-[role="radiogroup"] [role="radio"][aria-checked="true"] > div {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-}
-[role="radiogroup"] [role="radio"][aria-checked="true"] > div > div {
-    background-color: #6366f1 !important;
-}
+/* ── Text boxes and dropdowns ── */
+[data-testid="stTextInputRootElement"],
+[data-testid="stSelectbox"] [role="group"] { background-color: #334155 !important; border: 1px solid #64748b !important; }
+input { color: #f8fafc !important; }
+input::placeholder { color: #cbd5e1 !important; opacity: 1 !important; }
+[data-testid="InputInstructions"] { color: #cbd5e1 !important; }
+[data-testid="stSelectbox"] [role="group"] button svg { color: #cbd5e1 !important; }
 
-/* ── Slider (sidebar + main area) ── */
-[role="slider"] {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-}
-[data-baseweb="slider"] > div > div:nth-child(2) { background: #6366f1 !important; }
-[data-testid="stSliderTrackFill"],
-[data-testid="stSlider"] [data-baseweb="slider"] [data-testid="stSliderTrackFill"] { background: #6366f1 !important; }
+/* ── Radio buttons ── */
+[data-testid="stRadioOption"] > div > div:first-child { background-color: #334155 !important; border: 1.5px solid #818cf8 !important; }
+[data-testid="stRadioOption"][data-selected="true"] > div > div:first-child { background-color: #818cf8 !important; }
+
+/* ── Slider thumbs ── */
+[data-testid="stSlider"] div:has(> div > input[type="range"]) { background-color: #818cf8 !important; }
 
 .main-title    { font-size: 3rem; font-weight: 800; color: #f8fafc; margin-bottom: 0.25rem; }
 .subtitle      { font-size: 1.15rem; color: #cbd5e1; margin-bottom: 1.2rem; }
@@ -358,6 +356,7 @@ _DARK_CSS = """
 }
 .card-title  { font-size: 1.35rem; font-weight: 700; color: #f8fafc; margin-bottom: 0.35rem; }
 .card-reason { color: #cbd5e1; font-size: 0.98rem; line-height: 1.5; margin-top: 0.5rem; }
+.card-facts  { color: #94a3b8; }
 
 .home-card, [class*="st-key-home_card_"] {
     background: rgba(30,41,59,0.88);
@@ -379,24 +378,17 @@ _DARK_CSS = """
 .stat-number { font-size: 1.8rem; font-weight: 800; color: #6366f1; }
 .stat-label  { font-size: 0.85rem; color: #94a3b8; margin-top: 0.2rem; }
 
-div[data-baseweb="input"] > div,
-div[data-baseweb="select"] > div { background-color: rgba(51,65,85,0.92) !important; color: #f8fafc !important; border: 1px solid rgba(148,163,184,0.25) !important; }
-input, textarea { color: #f8fafc !important; }
-
-.stButton > button { border: 1px solid rgba(148,163,184,0.18); background: linear-gradient(90deg,#2563eb,#7c3aed); color: white; }
+:is(.stButton, .stFormSubmitButton) > button { border: 1px solid rgba(148,163,184,0.18); background: linear-gradient(90deg,#2563eb,#7c3aed); color: white; }
 @media (hover: hover) and (pointer: fine) {
-    .stButton > button:hover { color: white; border: 1px solid rgba(148,163,184,0.45); box-shadow: 0 6px 18px rgba(37,99,235,0.28); }
+    :is(.stButton, .stFormSubmitButton) > button:hover { color: white; border: 1px solid rgba(148,163,184,0.45); box-shadow: 0 6px 18px rgba(37,99,235,0.28); }
 }
-input::placeholder, textarea::placeholder { color: #aab4c3 !important; opacity: 1 !important; }
-hr { border: none; border-top: 1px solid rgba(148,163,184,0.18); margin: 1.2rem 0; }
 
 /* ── Text Streamlit colours from its own light/dark base ──
    That base follows the OS, not this toggle, so with an OS in light mode these came out
    as dark grey on navy. Pin them the same way _LIGHT_CSS does for its palette. ── */
 [data-testid="stWidgetLabel"] p,
 [data-testid="stWidgetLabel"] span,
-[data-testid="stWidgetLabel"] label,
-[data-baseweb="form-control-label"] { color: #cbd5e1 !important; }
+[data-testid="stWidgetLabel"] label { color: #cbd5e1 !important; }
 [data-testid="stCaptionContainer"] p,
 [data-testid="stCaptionContainer"] span { color: #94a3b8 !important; }
 [data-testid="stSliderTickBar"],
@@ -416,11 +408,9 @@ hr { border: none; border-top: 1px solid rgba(148,163,184,0.18); margin: 1.2rem 
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #cbd5e1 !important; }
 [data-testid="stSidebar"] [data-testid="stIconMaterial"],
 [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { color: #94a3b8 !important; }
-[data-testid="stTooltipHoverTarget"] svg, [data-testid="stTooltipIcon"] svg { color: #94a3b8 !important; }  /* help= "?" icons */
-input, textarea { color: #f8fafc !important; }
-[data-baseweb="select"] span { color: #f8fafc !important; }
-[data-baseweb="select"] svg, [data-testid="stSelectbox"] svg { fill: #cbd5e1 !important; }  /* dropdown chevrons */
-hr { border: none; border-top: 1px solid rgba(148,163,184,0.2); }
+[data-testid="stTooltipIcon"] svg { stroke: #94a3b8 !important; }  /* help= "?" icons */
+/* Streamlit's own divider rule wins on specificity and follows the OS, so name its parent */
+[data-testid="stMarkdownContainer"] hr { border: none !important; border-top: 1px solid rgba(148,163,184,0.25) !important; }
 
 /* ── Alerts (dark) ──
    Streamlit colours st.warning/info/error/success from its own light/dark base,
@@ -517,6 +507,7 @@ _LIGHT_CSS = """
 
 .card-title  { font-size: 1.35rem; font-weight: 700; color: #1e293b; margin-bottom: 0.35rem; }
 .card-reason { color: #475569; font-size: 0.98rem; line-height: 1.5; margin-top: 0.5rem; }
+.card-facts  { color: #475569; }
 
 /* ── Home page nav cards ── */
 .home-card, [class*="st-key-home_card_"] {
@@ -559,6 +550,7 @@ _LIGHT_CSS = """
 .stat-label { font-size: 0.85rem; color: #475569; margin-top: 0.3rem; font-weight: 500; }
 
 /* ── Metric widget ── */
+[data-testid="stMetricValue"],
 [data-testid="stMetricValue"] > div { color: #4338ca !important; font-weight: 700 !important; }
 [data-testid="stMetricLabel"],
 [data-testid="stMetricLabel"] p,
@@ -570,10 +562,6 @@ _LIGHT_CSS = """
 [data-testid="stWidgetLabel"] p,
 [data-testid="stWidgetLabel"] span,
 [data-testid="stWidgetLabel"] label,
-[data-testid="stTextInputRootElement"] label,
-[data-testid="stTextInputRootElement"] p,
-[data-baseweb="form-control-label"] span,
-[data-baseweb="form-control-label"],
 .stTextInput label, .stSelectbox label,
 .stSlider label, .stMultiSelect label,
 .stTextInput p, .stSelectbox p,
@@ -592,59 +580,27 @@ _LIGHT_CSS = """
 [data-testid="stSliderTickBar"] * { color: #475569 !important; }
 [data-testid="stSidebar"] [data-testid="stIconMaterial"],
 [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] { color: #64748b !important; }
-[data-testid="stTooltipHoverTarget"] svg, [data-testid="stTooltipIcon"] svg { color: #64748b !important; }  /* help= "?" icons */
+[data-testid="stTooltipIcon"] svg { stroke: #64748b !important; }  /* help= "?" icons */
+/* Streamlit's own divider rule wins on specificity and follows the OS, so name its parent */
+[data-testid="stMarkdownContainer"] hr { border: none !important; border-top: 1px solid #c7d2fe !important; }
 
-/* ── Inputs: indigo-tinted border ── */
-div[data-baseweb="input"] > div,
-div[data-baseweb="select"] > div {
-    background-color: #ffffff !important;
-    color: #1e293b !important;
-    border: 1.5px solid #c7d2fe !important;
-}
-input, textarea { color: #1e293b !important; }
+/* ── Text boxes and dropdowns ── */
+[data-testid="stTextInputRootElement"],
+[data-testid="stSelectbox"] [role="group"] { background-color: #ffffff !important; border: 1.5px solid #818cf8 !important; }
+input { color: #1e293b !important; }
+input::placeholder { color: #5b6779 !important; opacity: 1 !important; }
+[data-testid="InputInstructions"] { color: #5b6779 !important; }
+[data-testid="stSelectbox"] [role="group"] button svg { color: #4338ca !important; }
 
-/* ── Placeholder text ── */
-input::placeholder,
-textarea::placeholder,
-[data-baseweb="input"] input::placeholder,
-[data-baseweb="textarea"] textarea::placeholder {
-    color: #64748b !important;
-    opacity: 1 !important;
-}
+/* ── Radio buttons ── */
+[data-testid="stRadioOption"] > div > div:first-child { background-color: #ffffff !important; border: 1.5px solid #4f46e5 !important; }
+[data-testid="stRadioOption"][data-selected="true"] > div > div:first-child { background-color: #4f46e5 !important; }
 
-/* ── Selectbox: value text + dropdown arrow ── */
-[data-baseweb="select"] span { color: #1e293b !important; }
-[data-baseweb="select"] svg,
-[data-testid="stSelectbox"] svg { fill: #4338ca !important; }
-
-/* ── Slider — single and range, track fill + thumbs ── */
-/* Thumb circle */
-[data-testid="stSlider"] [role="slider"] {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-}
-/* Active track fill */
-[data-testid="stSlider"] [data-baseweb="slider"] > div > div:nth-child(2) {
-    background: #6366f1 !important;
-}
-[data-testid="stSlider"] [data-baseweb="slider"] [data-testid="stSliderTrackFill"] {
-    background: #6366f1 !important;
-}
-
-/* ── Radio buttons (main content area + sidebar) ── */
-[role="radiogroup"] [role="radio"] > div { border-color: #6366f1 !important; }
-[role="radiogroup"] [role="radio"][aria-checked="true"] > div {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-}
-[role="radiogroup"] [role="radio"][aria-checked="true"] > div > div {
-    background-color: #6366f1 !important;
-}
-[role="radiogroup"] label p,
-[role="radiogroup"] label span { color: #1e293b !important; }
+/* ── Slider thumbs ── */
+[data-testid="stSlider"] div:has(> div > input[type="range"]) { background-color: #4f46e5 !important; }
 
 /* ── Button: clean gradient, shadow-only (no visible border) ── */
-.stButton > button {
+:is(.stButton, .stFormSubmitButton) > button {
     border: none !important;
     background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
     color: white;
@@ -652,13 +608,12 @@ textarea::placeholder,
     letter-spacing: 0.01em;
 }
 @media (hover: hover) and (pointer: fine) {
-    .stButton > button:hover {
+    :is(.stButton, .stFormSubmitButton) > button:hover {
         color: white;
         box-shadow: 0 6px 20px rgba(99,102,241,0.45);
     }
 }
 
-hr { border: none; border-top: 1px solid #e0e7ff; margin: 1.2rem 0; }
 
 /* ── Header / top toolbar ── */
 [data-testid="stHeader"] {
@@ -724,37 +679,6 @@ hr { border: none; border-top: 1px solid #e0e7ff; margin: 1.2rem 0; }
 [data-testid="stSidebar"] .stAlert span { color: #1e293b !important; }
 [data-testid="stSidebar"] .stAlert svg { fill: #4338ca !important; }
 
-/* ── Radio buttons — multiple selectors to cover Streamlit/BaseWeb variants ── */
-[data-testid="stSidebar"] [data-testid="stRadio"] label,
-[data-testid="stSidebar"] [data-testid="stRadio"] label p,
-[data-testid="stSidebar"] [data-testid="stRadio"] label span { color: #1e293b !important; }
-
-[data-testid="stSidebar"] [role="radiogroup"] [role="radio"] > div { border-color: #6366f1 !important; }
-[data-testid="stSidebar"] [role="radiogroup"] [role="radio"] > div > div { border-color: #6366f1 !important; }
-[data-testid="stSidebar"] [role="radiogroup"] [role="radio"][aria-checked="true"] > div {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-}
-[data-testid="stSidebar"] [role="radiogroup"] [role="radio"][aria-checked="true"] > div > div {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-}
-[data-testid="stSidebar"] [data-baseweb="radio"] [aria-checked="true"] div,
-[data-testid="stSidebar"] [data-baseweb="radio"] [aria-checked="true"] > div {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-}
-
-/* ── Slider ── */
-[data-testid="stSidebar"] [data-baseweb="slider"] div[role="slider"] {
-    background-color: #6366f1 !important;
-    border-color: #6366f1 !important;
-    color: #1e293b !important;
-}
-[data-testid="stSidebar"] [data-baseweb="slider"] div[data-testid="stSliderTrackFill"] {
-    background-color: #6366f1 !important;
-}
-
 /* ── Alerts (light) ──
    Streamlit colours st.warning/info/error/success from its own light/dark base,
    which follows the OS, not this toggle, so pin them to readable colours here ── */
@@ -815,28 +739,22 @@ def apply_theme(theme_mode: str):
 
 
 def set_meta_description(description: str):
-    """Inject <meta name="description"> into the real document head, plus a skip link.
+    """Add <meta name="description"> to the document head, plus a skip link.
 
     Streamlit has no public API for this (st.set_page_config only controls
-    <title> and the favicon), so this reaches into the parent document from
-    a same-origin components.v1.html iframe, the standard workaround.
+    <title> and the favicon), so a small script does it. Only pass fixed text
+    here, never anything a visitor typed: the script runs in the page itself.
 
     The same script adds a "Skip to main content" link as the first focusable
     element. Streamlit puts the sidebar (page links, theme, filters) before the
     page content, so without it a keyboard user tabs through all of that first.
     """
     payload = json.dumps(description)
-    components.html(
+    st.html(
         f"""
         <script>
         (function() {{
-            var doc = window.parent.document;
-            // This helper's own zero-size iframe was an invisible tab stop on every page
-            if (window.frameElement) {{
-                window.frameElement.setAttribute('tabindex', '-1');
-                window.frameElement.setAttribute('aria-hidden', 'true');
-                window.frameElement.setAttribute('title', 'Page setup');
-            }}
+            var doc = document;
             var meta = doc.querySelector('meta[name="description"]');
             if (!meta) {{
                 meta = doc.createElement('meta');
@@ -861,8 +779,7 @@ def set_meta_description(description: str):
         }})();
         </script>
         """,
-        height=0,
-        width=0,
+        unsafe_allow_javascript=True,
     )
 
 
@@ -899,7 +816,7 @@ def render_not_found(title: str, message: str, icon: str = "search", show_links:
         f'''
         <div class="result-card" style="text-align:center;">
             <div class="home-card-icon">{icon_svg(icon)}</div>
-            <div class="card-title">{html.escape(title)}</div>
+            <div class="card-title" role="heading" aria-level="3">{html.escape(title)}</div>
             <div class="card-reason">{html.escape(message)}</div>
         </div>
         ''',

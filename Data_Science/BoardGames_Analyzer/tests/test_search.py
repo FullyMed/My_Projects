@@ -3,6 +3,7 @@
 Run from the project folder: .venv\\Scripts\\python.exe -m unittest discover tests
 They load the real data files, so they take about a minute.
 """
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -53,6 +54,15 @@ class EngineInputTests(unittest.TestCase):
         for typed in ["qqqxyz", "D&D", "", "   "]:
             with self.subTest(typed=typed):
                 self.assertIsNone(self.first_match(typed))
+        self.assertIsNone(self.engine.suggest_title("D&D"))
+
+    def test_one_or_two_characters_only_match_a_whole_name(self):
+        for typed in ["(", "-", "a", "1", "5", "th"]:
+            with self.subTest(typed=typed):
+                self.assertIsNone(self.first_match(typed))
+        for typed, expected in {"Go": "Go", "ra": "Ra", "UNO": "UNO"}.items():
+            with self.subTest(typed=typed):
+                self.assertEqual(self.first_match(typed), expected)
 
     def test_commas_inside_known_names_do_not_split_them(self):
         e = self.engine
@@ -74,6 +84,34 @@ class EngineInputTests(unittest.TestCase):
         self.assertEqual(e.suggest_trait("deck building", e.MECH_COL), "Deck, Bag, and Pool Building")
         self.assertEqual(e.suggest_title("carcasonne"), "Carcassonne")
         self.assertIsNone(e.suggest_title("qqqxyz"))
+
+    def test_coop_is_understood_as_a_mechanic(self):
+        e = self.engine
+        for typed in ["co-op", "coop", "Co-Op"]:
+            with self.subTest(typed=typed):
+                self.assertEqual(e.resolve_traits([typed], e.MECH_COL), (["Cooperative Game"], []))
+
+    def test_traits_typed_in_the_wrong_box_are_pointed_to_the_right_one(self):
+        e = self.engine
+        self.assertEqual(e.locate_trait("Cooperative Game", e.THEME_COL), ("Cooperative Game", e.MECH_COL))
+        self.assertEqual(e.locate_trait("horror", e.MECH_COL), ("Horror", e.THEME_COL))
+        self.assertEqual(e.locate_trait("asmodee", e.THEME_COL), ("Asmodee", e.PUB_COL))
+        # A likely typo in the right box beats a term from another box
+        self.assertEqual(e.locate_trait("Fantsy", e.THEME_COL), ("Fantasy", e.THEME_COL))
+        self.assertEqual(e.locate_trait("deck building", e.THEME_COL), ("Deck, Bag, and Pool Building", e.MECH_COL))
+        self.assertEqual(e.locate_trait("qqqxyz", e.THEME_COL), (None, None))
+
+    def test_more_results_only_make_the_list_longer(self):
+        # The page always asks for 20 and shows the first N, so N must not change the order
+        for kwargs in [
+            {"query_titles": ["Catan"]},
+            {"query_titles": ["Catan"], "difficulty_label": "high"},
+            {"wanted_categories": ["Horror"]},
+            {"query_titles": ["Azul"], "wanted_categories": ["strategy"]},
+        ]:
+            with self.subTest(**kwargs):
+                five = self.engine.discover(top_n=5, **kwargs)["id"].tolist()
+                self.assertEqual(self.engine.discover(top_n=20, **kwargs)["id"].tolist()[:5], five)
 
     def test_unknown_weight_is_not_light(self):
         self.assertEqual(int((self.engine.games["complexity"] == 0).sum()), 0)
@@ -98,9 +136,15 @@ class RecommendationPageTests(unittest.TestCase):
     def field(self, label):
         return next(w for w in self.page.text_input if w.label == label)
 
-    def search(self, mode=None):
+    def search(self, mode=None, **typed):
+        """Type into boxes (named by the first word of their label) and submit, like a visitor.
+
+        The boxes are in a form, so what's typed only reaches the page when it's submitted.
+        """
         if mode:
             next(s for s in self.page.selectbox if s.label == "Search by").set_value(mode).run()
+        for box, text in typed.items():
+            next(w for w in self.page.text_input if w.label.startswith(box)).set_value(text)
         next(b for b in self.page.button if b.label == "Get recommendations").click().run()
         self.assertEqual([e.value for e in self.page.error], [])
         self.assertEqual(len(self.page.exception), 0)
@@ -109,32 +153,75 @@ class RecommendationPageTests(unittest.TestCase):
     def warnings(self):
         return " ".join(w.value for w in self.page.warning)
 
+    def cards(self):
+        text = " ".join(m.value for m in self.page.markdown)
+        return re.findall(r'class="card-title"[^>]*>([^<]*)<', text)
+
+    def test_results_stay_after_a_sidebar_change(self):
+        self.search(Games="Catan")
+        before = self.cards()
+        self.assertEqual(len(before), 5)
+        next(r for r in self.page.radio if r.label == "Theme").set_value("Dark").run()
+        self.assertEqual(self.cards(), before)
+        next(s for s in self.page.slider if s.label == "Number of results").set_value(7).run()
+        self.assertEqual(self.cards(), before)
+        self.assertEqual(len(self.page.dataframe[0].value), 7)
+        # The filters apply to the search on screen without pressing the button again
+        next(s for s in self.page.selectbox if s.label == "Difficulty").set_value("high").run()
+        self.assertEqual(len(self.cards()), 5)
+        self.assertNotEqual(self.cards(), before)
+
+    def test_boxes_the_mode_ignores_are_disabled(self):
+        def disabled():
+            return [w.label for w in self.page.text_input if w.disabled]
+        self.assertEqual(disabled(), [])
+        self.search(Games="Catan")
+        next(s for s in self.page.selectbox if s.label == "Search by").set_value("Trait-Based").run()
+        self.assertEqual(disabled(), ["Games you like"])
+        self.assertEqual(self.field("Games you like").value, "Catan")
+        next(s for s in self.page.selectbox if s.label == "Search by").set_value("Title-Based").run()
+        self.assertEqual(
+            disabled(), ["Categories", "Mechanics", "Families (optional)", "Publishers (optional)"]
+        )
+
+    def test_wrong_box_hint(self):
+        self.search(Games="Catan", Categories="Cooperative Game")
+        self.assertIn('"Cooperative Game" (try it under Mechanics)', self.warnings())
+
+    def test_summary_names_every_trait_that_was_searched(self):
+        text = self.search("Trait-Based", Publishers="asmodee", Families="Components: Miniatures")
+        summary = text[text.index("What we searched for"):text.index("Top picks")]
+        self.assertIn("Asmodee", summary)
+        self.assertIn("Components: Miniatures", summary)
+
+    def test_card_reasons_are_not_cut_off(self):
+        text = self.search("Title-Based", Games="Catan, Ticket to Ride, Azul")
+        reasons = re.findall(r"Why this game:</b>(.*?)</div>", text)
+        self.assertEqual(len(reasons), 5)
+        for reason in reasons:
+            self.assertNotIn("...", reason)
+
     def test_every_edit_is_kept(self):
         for text in ["Catan", "Catan, Azul", "Splendor", "Root"]:
-            self.field("Games you like").set_value(text).run()
+            self.search(Games=text)
             self.assertEqual(self.field("Games you like").value, text)
 
     def test_example_then_search(self):
         next(b for b in self.page.button if b.label == "Try an example").click().run()
         self.assertEqual(self.field("Games you like").value, "Splendor, Azul")
         self.assertIn("Top picks", self.search())
-        self.field("Games you like").set_value("Catan").run()
-        self.assertIn("Catan → Catan", self.search())
+        self.assertIn("Catan → Catan", self.search(Games="Catan"))
 
     def test_unknown_words_are_named(self):
-        self.field("Games you like").set_value("Catan, carcasonne").run()
-        self.field("Mechanics").set_value("deck building").run()
-        self.assertIn("Top picks", self.search())
+        self.assertIn("Top picks", self.search(Games="Catan, carcasonne", Mechanics="deck building"))
         self.assertIn('"carcasonne" (did you mean "Carcassonne"?)', self.warnings())
         self.assertIn('"deck building" (did you mean "Deck, Bag, and Pool Building"?)', self.warnings())
 
     def test_nothing_known_shows_no_matches(self):
-        self.field("Categories").set_value("qqqxyz").run()
         for mode in ["Trait-Based", "Combined"]:
-            self.assertIn("No matches", self.search(mode))
+            self.assertIn("No matches", self.search(mode, Categories="qqqxyz"))
             self.assertIn('"qqqxyz"', self.warnings())
-        self.field("Games you like").set_value("qqqxyz").run()
-        self.assertIn("No matches", self.search("Title-Based"))
+        self.assertIn("No matches", self.search("Title-Based", Games="qqqxyz"))
 
     def test_empty_search_asks_for_input(self):
         for mode in ["Combined", "Title-Based", "Trait-Based"]:

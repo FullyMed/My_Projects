@@ -36,13 +36,20 @@ PROCESSED_PATH = PROJECT_ROOT / "Dataset" / "Processed"
 # ─────────────────────────────────────────────────────────────────
 # Data loading
 # ─────────────────────────────────────────────────────────────────
+# Only what the charts use. The file's long descriptions made every page load copy 70 MB.
+GAME_COLUMNS = [
+    "id", "primary", "name", "title", "bayesaverage", "usersrated", "averageweight", "yearpublished",
+    "boardgamemechanic", "boardgamecategory",
+]
+
+
 @st.cache_data(show_spinner="Loading the game data...")
 def load_games() -> pd.DataFrame:
-    df = pd.read_csv(RAW_PATH / "games_detailed_info.csv", low_memory=False)
+    df = pd.read_csv(RAW_PATH / "games_detailed_info.csv", low_memory=False, usecols=lambda c: c in GAME_COLUMNS)
     df["id"] = pd.to_numeric(df["id"], errors="coerce")
     df = df.dropna(subset=["id"]).drop_duplicates(subset=["id"]).copy()
     df["id"] = df["id"].astype(int)
-    for col in ["bayesaverage", "average", "usersrated", "averageweight", "yearpublished", "numcomments"]:
+    for col in ["bayesaverage", "usersrated", "averageweight", "yearpublished"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
     # BGG stores 0 when nobody has voted on the weight; that's unknown, not "light"
@@ -101,9 +108,12 @@ def top_values(raw_series: pd.Series, n: int = 20) -> pd.Series:
 CHART_FONT = '"Source Sans", "Source Sans Pro", sans-serif'
 
 
-def show_chart(chart, height):
+def show_chart(chart, height, right_padding=5):
     chart = (
-        chart.properties(height=height, background="transparent")
+        chart.properties(
+            height=height, background="transparent",
+            padding={"left": 5, "top": 5, "bottom": 5, "right": right_padding},
+        )
         .configure_view(stroke=None)
         .configure_axis(
             labelColor=colors["text"], titleColor=colors["text"],
@@ -147,7 +157,9 @@ def hbar_chart(data, label_col, value_col, color, value_title, value_format=",.0
     values = base.mark_text(align="left", dx=4, color=colors["text"], fontSize=11, font=CHART_FONT).encode(
         text=alt.Text(f"{value_col}:Q", format=value_format)
     )
-    show_chart(bars + values, height=max(220, 24 * len(data)))
+    # Room for the value beside the longest bar; it was cut off ("109,00") at the chart's edge
+    longest = max(len(format(v, value_format.lstrip("~"))) for v in data[value_col])
+    show_chart(bars + values, height=max(220, 24 * len(data)), right_padding=8 + 7 * longest)
 
 
 def histogram_chart(values, bins, color, value_title, title="", mean_label=None):
@@ -205,9 +217,9 @@ df_rated = df[df["usersrated"].fillna(0) >= min_votes].copy()
 # ─────────────────────────────────────────────────────────────────
 # Header
 # ─────────────────────────────────────────────────────────────────
-st.markdown('<div class="main-title">The data behind it</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title" role="heading" aria-level="1">The data behind it</div>', unsafe_allow_html=True)
 st.markdown(
-    '<div class="subtitle">The 21,631 BoardGameGeek games the recommender searches, in charts.</div>',
+    f'<div class="subtitle">The {len(df):,} BoardGameGeek games the recommender searches, in charts.</div>',
     unsafe_allow_html=True,
 )
 st.markdown("---")
@@ -232,7 +244,7 @@ st.markdown("---")
 # ─────────────────────────────────────────────────────────────────
 # Row 1 — Rating distribution + Complexity distribution
 # ─────────────────────────────────────────────────────────────────
-st.markdown('<div class="section-title">Ratings and complexity</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-title" role="heading" aria-level="2">Ratings and complexity</div>', unsafe_allow_html=True)
 d1, d2 = st.columns(2)
 
 with d1:
@@ -249,7 +261,7 @@ st.markdown("---")
 # Row 2 — Top-rated games
 # ─────────────────────────────────────────────────────────────────
 st.markdown(
-    f'<div class="section-title">Top {top_n_bars} highest-rated games (at least {min_votes:,} ratings)</div>',
+    f'<div class="section-title" role="heading" aria-level="2">Top {top_n_bars} highest-rated games (at least {min_votes:,} ratings)</div>',
     unsafe_allow_html=True,
 )
 top_rated = df_rated.nlargest(top_n_bars, "bayesaverage")[["game_name", "bayesaverage"]].copy()
@@ -265,7 +277,7 @@ st.markdown("---")
 # Row 3 — Most-rated games (by number of user ratings)
 # ─────────────────────────────────────────────────────────────────
 st.markdown(
-    f'<div class="section-title">Top {top_n_bars} most-rated games</div>',
+    f'<div class="section-title" role="heading" aria-level="2">Top {top_n_bars} most-rated games</div>',
     unsafe_allow_html=True,
 )
 top_reviewed = df.nlargest(top_n_bars, "usersrated")[["game_name", "usersrated"]].copy()
@@ -277,7 +289,7 @@ st.markdown("---")
 # Row 4 — Mechanics + Categories (side by side)
 # ─────────────────────────────────────────────────────────────────
 st.markdown(
-    f'<div class="section-title">Top {top_n_bars} mechanics and categories</div>',
+    f'<div class="section-title" role="heading" aria-level="2">Top {top_n_bars} mechanics and categories</div>',
     unsafe_allow_html=True,
 )
 mc1, mc2 = st.columns(2)
@@ -300,7 +312,7 @@ st.markdown("---")
 # Row 5 — Publication year trend
 # ─────────────────────────────────────────────────────────────────
 st.markdown(
-    f'<div class="section-title">Games released per year, {year_range[0]} to {year_range[1]}</div>',
+    f'<div class="section-title" role="heading" aria-level="2">Games released per year, {year_range[0]} to {year_range[1]}</div>',
     unsafe_allow_html=True,
 )
 year_df = (
@@ -328,7 +340,7 @@ st.markdown("---")
 # Row 6 — Sentiment (optional, only if data exists)
 # ─────────────────────────────────────────────────────────────────
 if not sent_df.empty and "avg_sentiment_score" in sent_df.columns:
-    st.markdown('<div class="section-title">How positive the reviews sound</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-title" role="heading" aria-level="2">How positive the reviews sound</div>', unsafe_allow_html=True)
     st.caption(
         "A DistilBERT model read up to 10 random review comments per game and estimated how likely "
         "each one is to be positive. Each game's score is the average. Games with fewer than 3 comments "

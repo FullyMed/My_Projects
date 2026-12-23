@@ -23,7 +23,7 @@ Run from the project root (resumable; progress is checkpointed):
     .venv\\Scripts\\python.exe Notebooks\\02b_sentiment_full_coverage.py
 """
 
-import os
+import hashlib
 import sys
 import time
 from pathlib import Path
@@ -36,6 +36,7 @@ RAW_REVIEWS = PROJECT_ROOT / "Dataset" / "Raw" / "large_bgg-26m-reviews.csv"
 PROCESSED = PROJECT_ROOT / "Dataset" / "Processed"
 SAMPLE_PATH = PROCESSED / "sentiment_review_sample.parquet"
 SCORED_PATH = PROCESSED / "sentiment_review_scored.parquet"
+SCORED_TEXTS = PROCESSED / "sentiment_review_scored.sha256"  # which comments the checkpoint belongs to
 SUMMARY_PATH = PROCESSED / "sentiment_summary.csv"
 
 REVIEWS_PER_GAME = 10
@@ -84,15 +85,39 @@ def build_sample():
     return kept
 
 
-def score_sample(sample):
-    os.environ.setdefault("HF_HUB_OFFLINE", "1")  # model is already in the local HF cache
-    from transformers import pipeline
+def fingerprint(texts):
+    """Changes whenever a text, or the order of the texts, changes."""
+    digest = hashlib.sha256()
+    for text in texts:
+        digest.update(text.encode("utf-8", "surrogatepass") + b"\0")
+    return digest.hexdigest()
 
-    done = pd.read_parquet(SCORED_PATH) if SCORED_PATH.exists() else pd.DataFrame(columns=["row", "pos_prob"])
-    done_rows = set(done["row"].astype(int))
+
+def load_checkpoint(comments):
+    """Scores from an earlier run, but only if they were made from these same comments.
+
+    The checkpoint stores row numbers, so after a new sample or catalog it would put old
+    scores on other games' comments. In that case it's set aside, not deleted.
+    """
+    current = fingerprint(comments)
+    if SCORED_PATH.exists():
+        if SCORED_TEXTS.exists() and SCORED_TEXTS.read_text().strip() == current:
+            return pd.read_parquet(SCORED_PATH)
+        old = SCORED_PATH.with_suffix(".old.parquet")
+        SCORED_PATH.replace(old)
+        log(f"the saved scores belong to other comments; moved them to {old.name} and starting over")
+    SCORED_TEXTS.write_text(current)
+    return pd.DataFrame(columns=["row", "pos_prob"])
+
+
+def score_sample(sample):
+    # The first run downloads the model (about 270 MB); later runs also work offline
+    from transformers import pipeline
 
     sample = sample.reset_index(drop=True)
     sample["row"] = sample.index
+    done = load_checkpoint(sample["comment"])
+    done_rows = set(done["row"].astype(int))
     todo = sample[~sample["row"].isin(done_rows)].copy()
     # Sorting by length keeps each batch's padding small, which is what makes batching pay off on CPU
     todo = todo.assign(length=todo["comment"].str.len()).sort_values("length")

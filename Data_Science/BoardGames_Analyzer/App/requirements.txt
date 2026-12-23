@@ -1,10 +1,47 @@
-# Pinned to the versions the app was tested with in the local .venv (Python 3.11.9).
-# Unpinned, Streamlit Cloud installs the newest release on every rebuild.
+# What Streamlit Community Cloud installs for the app. Every package is pinned to the version
+# the app was tested with (Python 3.11.9), the indirect ones too: in December 2026 an unpinned
+# pyarrow updated itself to a release that needs numpy 2, and every search on the live app failed.
+# To update: change versions here, install this file in the .venv, run the tests, look at the app
+# in a browser, then copy the new versions into Requirements.txt (a test compares the two).
 # numpy 1.26.4 has no wheels for Python 3.13+, so the Cloud app must run Python 3.11 or 3.12.
-streamlit==1.52.2
+streamlit==1.68.0
 pandas==2.3.3
 numpy==1.26.4
 scikit-learn==1.8.0
 scipy==1.16.3
 altair==6.0.0
 joblib==1.5.3
+
+# Needed by the packages above
+anyio==4.16.0
+attrs==26.1.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+h11==0.16.0
+idna==3.22
+itsdangerous==2.2.0
+Jinja2==3.1.6
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+MarkupSafe==3.0.4
+narwhals==2.31.0
+packaging==26.4
+pillow==13.0.0
+protobuf==7.37.1
+pyarrow==25.0.1
+pydeck==0.9.4
+python-dateutil==4.0.0
+python-multipart==0.0.37
+pytz==2026.6
+referencing==0.37.0
+requests==2.34.2
+rpds-py==2026.9.1
+starlette==1.11.2
+threadpoolctl==3.8.0
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.1
+uvicorn==0.58.0
+watchdog==7.1.1
+websockets==17.4

@@ -22,7 +22,7 @@ theme.apply_theme(selected_theme)
 st.sidebar.markdown("---")
 st.sidebar.caption("Board Game Discovery Engine, a student research project.")
 
-st.markdown('<div class="main-title">Terms of use</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title" role="heading" aria-level="1">Terms of use</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="subtitle">The ground rules for using BoardGames Analyzer.</div>',
     unsafe_allow_html=True,
@@ -79,7 +79,7 @@ sections = [
 ]
 
 for title, body in sections:
-    st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="section-title" role="heading" aria-level="2">{title}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="info-box">{body}</div>', unsafe_allow_html=True)
 
 st.markdown("---")

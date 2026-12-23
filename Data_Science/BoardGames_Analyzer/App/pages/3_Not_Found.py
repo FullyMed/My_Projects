@@ -22,7 +22,7 @@ theme.apply_theme(selected_theme)
 st.sidebar.markdown("---")
 st.sidebar.caption("Board Game Discovery Engine, a student research project.")
 
-st.markdown('<div class="main-title">404: page not found</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title" role="heading" aria-level="1">404: page not found</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="subtitle">We couldn\'t find what you were looking for.</div>',
     unsafe_allow_html=True,

@@ -10,6 +10,17 @@ import joblib
 
 
 class BoardGameDiscoveryEngine:
+    # The only columns of games_detailed_info.csv the engine and the app read. The file has
+    # long descriptions too; skipping them saves over 100 MB of memory.
+    DETAIL_COLUMNS = [
+        "id", "name", "primary", "title", "game_name", "Name", "alternate",
+        "yearpublished", "minplayers", "maxplayers", "playingtime", "minplaytime", "maxplaytime",
+        "averageweight", "usersrated", "bayesaverage", "average",
+        "boardgamecategory", "boardgamemechanic", "boardgamefamily", "boardgamepublisher",
+    ]
+    # Shorter text only matches a whole name ("Go"), or "a" would match thousands of games
+    MIN_PARTIAL_CHARS = 3
+
     def __init__(self, base_path="."):
         self.base_path = Path(base_path)
         self.raw_path = self.base_path / "Dataset" / "Raw"
@@ -35,6 +46,7 @@ class BoardGameDiscoveryEngine:
         self.PUB_COL = "boardgamepublisher"
 
         # Lookups that forgive accents and punctuation (built in _build_lookups)
+        self.names_norm = None
         self.name_folds = None
         self.ids_by_name = {}
         self.ids_by_alternate = {}
@@ -137,9 +149,10 @@ class BoardGameDiscoveryEngine:
         return " ".join(re.sub(r"[\W_]+", " ", text).split())
 
     def overlap_items(self, candidate_values, user_values):
-        cand_raw = self.to_list_safe(candidate_values)
-        user_norm = set(self.normalize_list(user_values))
+        return self._shared_items(self.to_list_safe(candidate_values), set(self.normalize_list(user_values)))
 
+    def _shared_items(self, cand_raw, user_norm):
+        """The candidate's items the user asked for, once each, in the candidate's own spelling."""
         out = []
         seen = set()
         for item in cand_raw:
@@ -148,14 +161,6 @@ class BoardGameDiscoveryEngine:
                 out.append(str(item).strip())
                 seen.add(norm)
         return out
-
-    def overlap_score(self, candidate_values, user_values):
-        user_norm = set(self.normalize_list(user_values))
-        if not user_norm:
-            return 0.0
-        cand_norm = set(self.normalize_list(candidate_values))
-        hit = len(cand_norm.intersection(user_norm))
-        return hit / len(user_norm)
 
     def safe_minmax(self, values, full_index):
         if isinstance(values, pd.Series):
@@ -207,7 +212,7 @@ class BoardGameDiscoveryEngine:
                         seen.add(norm)
             return merged
 
-        df[base_name] = df.apply(combine_row, axis=1)
+        df[base_name] = [combine_row(row) for _, row in df.iterrows()]
 
         for c in candidates:
             if c != base_name and c in df.columns:
@@ -231,7 +236,7 @@ class BoardGameDiscoveryEngine:
         if not meta_path.exists():
             raise FileNotFoundError(f"Missing file: {meta_path}")
 
-        df_meta = pd.read_csv(meta_path, low_memory=False)
+        df_meta = pd.read_csv(meta_path, low_memory=False, usecols=lambda c: c in self.DETAIL_COLUMNS)
         df_meta["id"] = pd.to_numeric(df_meta["id"], errors="coerce")
         df_meta = df_meta.dropna(subset=["id"]).copy()
         df_meta["id"] = df_meta["id"].astype(int)
@@ -362,6 +367,8 @@ class BoardGameDiscoveryEngine:
         self.pub_tokens = self._get_tokens_series(self.df_meta_clean, self.PUB_COL)
 
     def _build_lookups(self):
+        self.names_norm = self.df_meta_clean["name"].fillna("").apply(self.norm_token)
+
         # Most-rated first, so when names collide the well-known game wins
         by_votes = self.df_meta_clean.sort_values("num_votes", ascending=False, kind="stable")
         self.name_folds = by_votes["name"].map(self.fold_text)
@@ -422,6 +429,11 @@ class BoardGameDiscoveryEngine:
         """Return (terms in BGG's own spelling, terms BGG doesn't have)."""
         found, unknown = [], []
         for value in values:
+            # "co-op" and "coop" expand to mechanics only, so they also work in the mechanics box
+            expansion = self.TRAIT_EXPANSIONS.get(self.normalize_token(value))
+            if col == self.MECH_COL and expansion and not expansion["categories"]:
+                found.extend(self.known_traits[col].get(self.fold_text(m), m) for m in expansion["mechanics"])
+                continue
             # Words like "strategy" aren't BGG categories; expand_traits() handles them
             if col == self.THEME_COL and self.normalize_token(value) in self.TRAIT_EXPANSIONS:
                 found.append(value)
@@ -436,6 +448,23 @@ class BoardGameDiscoveryEngine:
     def suggest_trait(self, value, col):
         return self._suggest(value, self.known_traits[col])
 
+    def locate_trait(self, value, col):
+        """Where an unknown trait probably belongs: (BGG term, its column), or (None, None).
+
+        An exact term from another box comes first ("Cooperative Game" typed as a category),
+        then a likely typo in the same box, then a close category or mechanic.
+        """
+        others = [c for c in [self.MECH_COL, self.THEME_COL, self.FAMILY_COL, self.PUB_COL] if c != col]
+        fold = self.fold_text(value)
+        for other in others:
+            if fold in self.known_traits[other]:
+                return self.known_traits[other][fold], other
+        for candidate in [col] + [c for c in others if c in (self.MECH_COL, self.THEME_COL)]:
+            term = self.suggest_trait(value, candidate)
+            if term:
+                return term, candidate
+        return None, None
+
     def suggest_title(self, value):
         ids = self.ids_by_name
         match = self._suggest(value, {fold: fold for fold in ids})
@@ -447,9 +476,11 @@ class BoardGameDiscoveryEngine:
         if not fold:
             return None
         words = set(fold.split())
-        for candidate, term in known.items():
-            if words <= set(candidate.split()):
-                return term
+        # Single letters ("D&D") say too little about which term was meant
+        if any(len(w) > 1 for w in words):
+            for candidate, term in known.items():
+                if words <= set(candidate.split()):
+                    return term
         close = difflib.get_close_matches(fold, known, n=1, cutoff=0.8)
         return known[close[0]] if close else None
 
@@ -457,14 +488,13 @@ class BoardGameDiscoveryEngine:
     # Search / title resolution
     # -----------------------------
     def search_titles(self, query, topn=10):
-        df_names = self.df_meta_clean[["name"]].copy()
-        df_names["name_norm"] = df_names["name"].fillna("").apply(self.norm_token)
+        df_names = self.df_meta_clean[["name"]]
 
         q = self.norm_token(query)
         if not q:
             return pd.DataFrame(columns=["id", "name"])
 
-        exact = df_names[df_names["name_norm"] == q].reset_index()[["id", "name"]]
+        exact = df_names[self.names_norm == q].reset_index()[["id", "name"]]
         if len(exact) > 0:
             return exact.head(topn)
 
@@ -477,14 +507,17 @@ class BoardGameDiscoveryEngine:
             if ids:
                 return self._id_name_frame(ids[:topn])
 
-        cand = df_names[df_names["name_norm"].str.contains(re.escape(q), na=False)].reset_index()[["id", "name"]]
+        if len(fold) < self.MIN_PARTIAL_CHARS:
+            return pd.DataFrame(columns=["id", "name"])
+
+        cand = df_names[self.names_norm.str.contains(q, na=False, regex=False)].reset_index()[["id", "name"]]
 
         if "num_votes" in self.games.columns:
             cand = cand.merge(self.games[["id", "num_votes"]], on="id", how="left")
             cand["num_votes"] = pd.to_numeric(cand["num_votes"], errors="coerce").fillna(0)
             cand = cand.sort_values("num_votes", ascending=False).drop(columns=["num_votes"])
 
-        if len(cand) == 0 and fold:
+        if len(cand) == 0:
             # Whole words only: "d d" (from "D&D") must not match "Wizard Duel"
             hits = self.name_folds[self.name_folds.str.contains(rf"\b{re.escape(fold)}\b", na=False)]
             return self._id_name_frame(hits.index[:topn])
@@ -712,33 +745,21 @@ class BoardGameDiscoveryEngine:
 
         df = games_df.copy()
 
-        if self.THEME_COL in df.columns:
-            df["matched_categories"] = df[self.THEME_COL].apply(lambda x: self.overlap_items(x, wanted_categories))
-            df["score_theme"] = df[self.THEME_COL].apply(lambda x: self.overlap_score(x, wanted_categories))
-        else:
-            df["matched_categories"] = [[] for _ in range(len(df))]
-            df["score_theme"] = 0.0
-
-        if self.MECH_COL in df.columns:
-            df["matched_mechanics"] = df[self.MECH_COL].apply(lambda x: self.overlap_items(x, wanted_mechanics))
-            df["score_mech"] = df[self.MECH_COL].apply(lambda x: self.overlap_score(x, wanted_mechanics))
-        else:
-            df["matched_mechanics"] = [[] for _ in range(len(df))]
-            df["score_mech"] = 0.0
-
-        if self.FAMILY_COL in df.columns:
-            df["matched_families"] = df[self.FAMILY_COL].apply(lambda x: self.overlap_items(x, wanted_families))
-            df["score_family"] = df[self.FAMILY_COL].apply(lambda x: self.overlap_score(x, wanted_families))
-        else:
-            df["matched_families"] = [[] for _ in range(len(df))]
-            df["score_family"] = 0.0
-
-        if self.PUB_COL in df.columns:
-            df["matched_publishers"] = df[self.PUB_COL].apply(lambda x: self.overlap_items(x, wanted_publishers))
-            df["score_publisher"] = df[self.PUB_COL].apply(lambda x: self.overlap_score(x, wanted_publishers))
-        else:
-            df["matched_publishers"] = [[] for _ in range(len(df))]
-            df["score_publisher"] = 0.0
+        for col, wanted, matched_col, score_col in [
+            (self.THEME_COL, wanted_categories, "matched_categories", "score_theme"),
+            (self.MECH_COL, wanted_mechanics, "matched_mechanics", "score_mech"),
+            (self.FAMILY_COL, wanted_families, "matched_families", "score_family"),
+            (self.PUB_COL, wanted_publishers, "matched_publishers", "score_publisher"),
+        ]:
+            wanted_norm = set(self.normalize_list(wanted))
+            if wanted_norm and col in df.columns:
+                # The columns already hold clean lists, so they don't need to_list_safe again
+                matched = [self._shared_items(items, wanted_norm) for items in df[col]]
+            else:
+                matched = [[] for _ in range(len(df))]
+            df[matched_col] = matched
+            # Share of the wanted traits this game has
+            df[score_col] = [len(items) / max(len(wanted_norm), 1) for items in matched]
 
         df["score_trait"] = (
             0.40 * df["score_theme"] +
@@ -872,12 +893,11 @@ class BoardGameDiscoveryEngine:
             out = self._apply_difficulty_filter(out, difficulty_label)
             out["score_trait"] = 0.0
             out["final_score"] = out["score_like"]
-            out["reason"] = out.apply(self.make_reason, axis=1)
             out = out.sort_values(
                 ["final_score", "avg_rating", "num_votes"],
                 ascending=[False, False, False]
             )
-            return self._cap_same_series(out, seed_ids).head(top_n).reset_index(drop=True)
+            return self._add_reasons(self._cap_same_series(out, seed_ids).head(top_n))
 
         if has_trait and not has_title:
             out = trait_df.copy()
@@ -895,12 +915,12 @@ class BoardGameDiscoveryEngine:
                 0.05 * out["sent_norm"]
             )
 
-            out["reason"] = out.apply(self.make_reason, axis=1)
             out = self._apply_difficulty_filter(out, difficulty_label)
-            return out.sort_values(
+            out = out.sort_values(
                 ["final_score", "score_trait", "avg_rating", "num_votes"],
                 ascending=[False, False, False, False]
-            ).head(top_n).reset_index(drop=True)
+            )
+            return self._add_reasons(out.head(top_n))
 
         out = title_df.merge(  # combined path
             trait_df,
@@ -913,9 +933,6 @@ class BoardGameDiscoveryEngine:
             out["score_like"] = 0.0
         # An empty title_df has object dtype, so coerce before filling
         out["score_like"] = pd.to_numeric(out["score_like"], errors="coerce").fillna(0.0)
-
-        for col in ["matched_categories", "matched_mechanics", "matched_families", "matched_publishers"]:
-            out = self.coalesce_list_columns(out, col)
 
         for col in ["score_theme", "score_mech", "score_family", "score_publisher", "score_trait"]:
             if col not in out.columns:
@@ -950,14 +967,25 @@ class BoardGameDiscoveryEngine:
             0.03 * out["sent_norm"]
         )
 
-        out["reason"] = out.apply(self.make_reason, axis=1)
         out = self._apply_difficulty_filter(out, difficulty_label)
 
         out = out.sort_values(
             ["final_score", "score_like", "score_trait", "avg_rating", "num_votes"],
             ascending=[False, False, False, False, False]
         )
-        return self._cap_same_series(out, seed_ids).head(top_n).reset_index(drop=True)
+        return self._add_reasons(self._cap_same_series(out, seed_ids).head(top_n))
+
+    def _add_reasons(self, out):
+        """Merge the matched-trait lists and write each row's reason.
+
+        Runs last, on the rows that are actually returned: neither step changes the ranking,
+        and doing it for every candidate took most of a search's time.
+        """
+        out = out.reset_index(drop=True)
+        for col in ["matched_categories", "matched_mechanics", "matched_families", "matched_publishers"]:
+            out = self.coalesce_list_columns(out, col)
+        out["reason"] = [self.make_reason(row) for _, row in out.iterrows()]
+        return out
 
     def _apply_difficulty_filter(self, df: pd.DataFrame, difficulty_label) -> pd.DataFrame:
         """Post-processing difficulty filter applied to any result path."""

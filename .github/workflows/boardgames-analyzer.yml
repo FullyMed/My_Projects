@@ -1,0 +1,53 @@
+# Checks the BoardGames Analyzer on every push that touches it: installs the exact packages
+# Streamlit Community Cloud installs, then runs the tests (engine, pages, pins, config).
+#
+# Needs no secrets and deploys nothing: Streamlit Cloud redeploys on its own after a push.
+
+name: BoardGames Analyzer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Data_Science/BoardGames_Analyzer/**'
+      - '.streamlit/**'
+      - '.github/workflows/boardgames-analyzer.yml'
+  pull_request:
+    paths:
+      - 'Data_Science/BoardGames_Analyzer/**'
+      - '.streamlit/**'
+      - '.github/workflows/boardgames-analyzer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: boardgames-analyzer-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to a commit, because a tag can be moved to other code.
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Data_Science/BoardGames_Analyzer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The other projects' files (thousands of photos) aren't needed here
+          sparse-checkout: |
+            .streamlit
+            Data_Science/BoardGames_Analyzer
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11' # the version this project is tested with
+          cache: pip
+          cache-dependency-path: Data_Science/BoardGames_Analyzer/App/requirements.txt
+      # --only-binary: fail here, not on Streamlit Cloud, if a package has no Linux build
+      - run: 'pip install --only-binary=:all: -r App/requirements.txt'
+      - run: python -m unittest discover tests

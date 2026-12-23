@@ -78,6 +78,7 @@ BoardGames_Analyzer/
 │   ├── references.bib
 │   └── images/
 │
+├── tests/                          ← Engine, page and project checks (unittest)
 ├── app.py                          ← Original single-page app (root)
 ├── recommender.py                  ← Original engine (root)
 └── Requirements.txt
@@ -89,9 +90,9 @@ BoardGames_Analyzer/
 
 ### What you need
 
-- Python 3.10 or newer
+- Python 3.11 or 3.12. The pinned numpy (1.26.4) has no build for 3.13 or newer, and the pinned scipy needs 3.11 or newer.
 - For development: everything in `Requirements.txt`
-- For the Streamlit Cloud deployment: the short list in `App/requirements.txt` (streamlit, pandas, numpy, scikit-learn, scipy, altair, joblib), each pinned to the version the app was tested with
+- For the Streamlit Cloud deployment: `App/requirements.txt`, the packages the app needs (streamlit, pandas, numpy, scikit-learn, scipy, altair, joblib) and everything they pull in, each pinned to the version the app was tested with
 
 ### Install
 
@@ -131,7 +132,9 @@ Then open `http://localhost:8501` in your browser.
 python -m unittest discover tests
 ```
 
-The tests load the real data files and take about 15 seconds.
+There are 29 tests. They load the real data files and take about 15 seconds. They cover the search box handling, every page of the app, and a few project rules: both engine copies are the same, both config files match, and every app package is pinned.
+
+GitHub Actions runs the same tests on Linux after every push that touches this project (`.github/workflows/boardgames-analyzer.yml` in the repository root). It installs only `App/requirements.txt`, the way Streamlit Cloud does, so a package that breaks the app fails there too.
 
 ---
 
@@ -141,7 +144,7 @@ The live app is at https://boardgamediscovery.streamlit.app/. It runs on Streaml
 
 Cloud starts the app from the root of the repository, so it only reads a `.streamlit/config.toml` placed there. That's why the repository root has a copy of this project's `.streamlit/config.toml` (the indigo accent and the security settings). The copy in this folder is for local runs. The two files need to stay the same, so change both together.
 
-Streamlit Cloud installs the packages in `App/requirements.txt`. They're pinned to exact versions, so a rebuild installs the same set every time. The pinned numpy (1.26.4) doesn't support Python 3.13, so the app needs Python 3.11 or 3.12 on Cloud. The three precomputed similarity matrices (`desc_topk_csr.joblib`, `content_topk_csr.joblib`, `emb_topk_csr.joblib`) are in the repository, and the app loads them at startup, so there's no build step.
+Streamlit Cloud installs the packages in `App/requirements.txt`. Every package is pinned to an exact version, including the ones that other packages pull in, so a rebuild installs the same set every time. That matters: until December 23, 2026 only the main seven were pinned. Cloud rebuilt the app with a newer pyarrow that needs numpy 2, and every search on the live app failed. The pinned numpy (1.26.4) doesn't support Python 3.13, so the app needs Python 3.11 or 3.12 on Cloud. The three precomputed similarity matrices (`desc_topk_csr.joblib`, `content_topk_csr.joblib`, `emb_topk_csr.joblib`) are in the repository, and the app loads them at startup, so there's no build step.
 
 ---
 
@@ -218,7 +221,9 @@ The same-series cap allows at most 2 results from any BGG series a seed game bel
 An overview, a few stats, and links to the other pages.
 
 ### Recommendation
-Type one or more games (comma-separated), traits, or both. Accents and punctuation don't matter ("orleans", "brass birmingham"), and BGG's alternate names work too. Then pick a mode: Title-Based, Trait-Based or Combined. You can also set a difficulty. The page shows which game each typed title matched and warns you about titles or traits it couldn't find, with the closest match. You get a ranked table and cards for the top 5, each with its reason. A search with no results shows a "No matches" card with ideas for widening it.
+Type one or more games (comma-separated), traits, or both. Accents and punctuation don't matter ("orleans", "brass birmingham"), and BGG's alternate names work too. Then pick a mode: Title-Based, Trait-Based or Combined. You can also set a difficulty. The page shows which game each typed title matched and warns you about titles or traits it couldn't find, with the closest match. If a trait is in the wrong box, the page tells you which box to try. Boxes the chosen mode doesn't use are grayed out and keep their text.
+
+Press Enter or "Get recommendations" to search. You get cards for the top 5, with the year, players, playing time, weight, the reason and a BoardGameGeek link, and then a ranked table. The results stay on the page when you change the number of results or visit another page. A search with no results shows a "No matches" card with ideas for widening it.
 
 ### Analytics
 Charts of the dataset, with sidebar controls for the minimum number of ratings, the years shown and the bars per chart:
@@ -233,7 +238,7 @@ Charts of the dataset, with sidebar controls for the minimum number of ratings, 
 A themed 404 page with links back to Home, Recommendation and Analytics. Streamlit's router still shows its own "Page not found" banner for unknown URLs before it falls back to Home, and the app can't change that. This page covers "not found" states inside the app.
 
 ### Terms of use and privacy policy
-Plain-language pages about what the app does with your input: no accounts, and what you type stays in your browser session. They also say the project has no connection to BGG. The home page footer links to both, and they link to each other.
+Plain-language pages about what the app does with your input: no accounts, and what you type is kept only for your current session. They also say the project has no connection to BGG. The home page footer links to both, and they link to each other.
 
 ---
 
@@ -264,7 +269,7 @@ Plain-language pages about what the app does with your input: no accounts, and w
 | NLP & embeddings | sentence-transformers (MiniLM-L6), transformers (DistilBERT SST-2), torch |
 | Similarity storage | scipy sparse CSR matrices, joblib |
 | Visualization | Altair (app charts), matplotlib and seaborn (notebooks, paper figures) |
-| App framework | Streamlit 1.52 |
+| App framework | Streamlit 1.68 |
 | Notebooks | Jupyter |
 | Paper | LaTeX (IEEE format) |
 
@@ -297,7 +302,8 @@ The paper describes the three modes and how each one scores games, then tests th
 - The paper and the code matched up again on 2026-10-01: real per-mode formulas, baselines, an ablation, a long-tail analysis, and the system's own explanations.
 - The paper's Figure 1 is now drawn in TikZ (`Reports/images/architecture.tex`), and the paper cites both Kaggle datasets and has a data and code availability section.
 - The evaluation was redone on 2026-11-27: 2,000 random users, liked games (rated 7+) as hits, confidence intervals, and coverage, novelty and diversity.
-- Suggested next steps, not yet approved: shorten the publisher lists in explanations, embed descriptions only, and add a user study or a collaborative filtering baseline. See `CLAUDE.md` Section 12.
+- The results table follows your computer's light or dark mode, not the app's theme switch. Streamlit draws it on a canvas, so the app's styles can't reach it.
+- Suggested next steps, not yet approved: embed descriptions only, and add a user study or a collaborative filtering baseline. See `CLAUDE.md` Section 12.
 - The root single-page app (`app.py` / `recommender.py`) is a reference copy. It doesn't have the 404 page, meta tags or loading spinners that `App/` has.
 - Image compression was considered and skipped: the app has no static images, since every chart is drawn live. See `CLAUDE.md`.
 

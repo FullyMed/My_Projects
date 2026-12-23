@@ -22,12 +22,12 @@ theme.apply_theme(selected_theme)
 st.sidebar.markdown("---")
 st.sidebar.caption("Board Game Discovery Engine, a student research project.")
 
-st.markdown('<div class="main-title">Privacy policy</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title" role="heading" aria-level="1">Privacy policy</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="subtitle">What BoardGames Analyzer does and doesn\'t collect when you use it.</div>',
     unsafe_allow_html=True,
 )
-st.caption("Last updated: October 15, 2026")
+st.caption("Last updated: December 23, 2026")
 st.markdown("---")
 
 sections = [
@@ -40,8 +40,8 @@ sections = [
         "2. What the app doesn't collect",
         "The app never asks for your name, email address, payment details, or anything else that "
         "identifies you. The game titles, traits and filters you type on the Recommendation page stay "
-        "in your current browser session (Streamlit's session state) just long enough to build your "
-        "results. The app's own code doesn't save them to a database, keep them in permanent logs, or "
+        "in your current browser session (Streamlit's session state), so your search is still there "
+        "when you switch pages. They're gone once that session ends. The app's own code doesn't save them to a database, keep them in permanent logs, or "
         "share them with anyone.",
     ),
     (
@@ -81,7 +81,7 @@ sections = [
 ]
 
 for title, body in sections:
-    st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="section-title" role="heading" aria-level="2">{title}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="info-box">{body}</div>', unsafe_allow_html=True)
 
 st.markdown("---")
