@@ -10,7 +10,7 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 flutter pub get          # install dependencies
 flutter run              # run on a connected device or emulator
 flutter analyze          # lint (flutter_lints)
-flutter test             # unit + widget tests (test/, 81 tests, real TDX fixtures)
+flutter test             # unit + widget tests (test/, 103 tests, real TDX fixtures)
 flutter gen-l10n         # regenerate the ARB localization stubs (rarely needed)
 flutter build apk        # build Android
 flutter build ios        # build iOS
@@ -19,6 +19,8 @@ python scripts/update_stations.py check  # what changed at TDX (also: fetch, bui
 python scripts/gen_fonts.py  # regenerate the static font weights (needs fontTools)
 cd proxy && npm test     # Worker tests (Node's built-in runner, fakes only, no network)
 ```
+
+CI: `.github/workflows/taiwan-fare-finder.yml` (at the repo root) runs analyze, the Flutter tests and the Worker tests on GitHub for every push that touches this project. It uses no secrets and deploys nothing. Its actions are pinned to a commit. When you upgrade Flutter, change `flutter-version` there too.
 
 ---
 
@@ -83,10 +85,11 @@ All user-facing text (the ARB strings in every language, the store listings, the
 
 `SearchPage` → `FareController.search(origin, destination, modes, offline, dataMode)` → `FareService.search(...)`. `ComparePage` does the same through `CompareFareController`.
 
-- Offline on: returns cached results only, except that in API mode a metro-only search still works, because its fares are in the app. An empty result surfaces the `'offline_no_cache'` error key.
+- Offline on: shows saved fares only. In API mode it adds the metro fares that ship with the app, whatever else was picked, and Compare says which modes aren't saved ("Not saved for offline use: HSR"). It writes nothing to the cache. An empty result surfaces the `'offline_no_cache'` error key.
 - Default: a new install starts in API mode when the build has a proxy URL (or, outside web, TDX credentials), and in Mock mode otherwise (`AppConfig.hasLiveFares` → `SettingsService.defaultDataMode`, since 2026-12-17). A saved choice is never changed, so an older install stays in Mock until someone switches it. `flutter test` runs without defines, so tests that pump the app start in Mock.
 - `DataMode.mock`: `_searchMock` seeds a deterministic FNV-1a hash with `(queryKey | mode)`, so the same route always gets the same fares and duration.
-- `DataMode.api`: `_searchApi` sends HSR and TRA to `TdxFareService`, MRT to `MetroFareService`, and uses the mock for bus and YouBike. A mode that can't make the trip (Keelung has no HSR; New Taipei and Banqiao share one station) throws `RouteNotServedException` (`lib/services/route_exceptions.dart`). `_searchApi` catches it per mode, skips that mode and returns it in `FareSearchResponse.unservedModes` → `FareController.unservedModes`. The UI shows "Not served on this route: HSR" above the other results on Compare, or a "No service on this route" empty state on Search. A metro trip that needs two companies' tickets throws `SplitFareException` and lands in `splitFareModes`, which the UI explains instead of adding two prices together. Any other failure aborts the whole search and falls back to cache with the `'showing_cached_results'` snack key, or `'search_failed'` if the cache is empty too. It never falls back to mock.
+- `DataMode.api`: `_searchApi` sends HSR and TRA to `TdxFareService`, MRT to `MetroFareService`, and uses the mock for bus and YouBike. A mode that can't make the trip (Keelung has no HSR; New Taipei and Banqiao share one station) throws `RouteNotServedException` (`lib/services/route_exceptions.dart`). `_searchApi` catches it per mode, skips that mode and returns it in `FareSearchResponse.unservedModes` → `FareController.unservedModes`. The UI shows "Not served on this route: HSR" above the other results on Compare, or a "No service on this route" empty state on Search. A metro trip that needs two companies' tickets throws `SplitFareException` and lands in `splitFareModes`, which the UI explains instead of adding two prices together. All modes are fetched at the same time, and one that fails doesn't stop the others (since 2026-12-23; before, one failed download threw away every fare). A failed mode shows its own saved fare with the "Saved" badge and the `'showing_cached_results'` snack key. With nothing saved it lands in `failedModes`, and Compare says "Couldn't get a fare right now: HSR". The search fails with `'search_failed'` only when there is nothing at all to show. It never falls back to mock, and a saved mock fare never stands in for a real one.
+- Estimates: up to 30 km (`cityBusMaxKm`) a bus is priced as a city bus. Past that it's a coach: about NT$1.75 a km at 70 km/h. YouBike costs NT$10 per started half hour for 4 hours, then NT$20, then NT$40, with one price for everyone. In API mode a YouBike trip over 30 km is "not served".
 - Cache: up to 100 queries, evicted least-recently-used by `updatedAt`, kept per `userId` (`_writeForUser` leaves other users' rows alone). `replaceCache` drops every older row of the same query first, so a mock HSR fare can't come back offline after API mode said "not served". The card's "Last updated" shows `fetchedAt` (`createdAt`), never `updatedAt`, which moves each time a saved result is opened.
 - `FareSource`: `mock` (deterministic fake, "Mock data" badge), `live` (from TDX, teal "Live" badge), `official` (metro fares shipped with the app, teal "Official price" badge, date without a time), `cache` (from local storage, grey "Saved" badge). `replaceCache` stores everything as `cache`; `FareResult.isMock` still knows a saved estimate by its `mock_` ID, and the card then shows "Mock data" next to "Saved".
 - `FareBreakdown`'s student, child and senior are nullable, and the card skips a missing one. `FareResult.notes` (`FareNote`) holds the lines under the prices, as keys the card translates.
@@ -104,7 +107,7 @@ Error and snack keys (`'offline_no_cache'`, `'search_failed'`, `'showing_cached_
 
 The Worker accepts only those three requests, and only TRA stations listed in `proxy/src/tra_stations.js` (generated). A new kind of request needs a change in `upstreamFor()` in `proxy/src/worker.js`, a test and a redeploy. The app reads the response's `Age` header, so "Last updated" says when the fares left TDX, not when the Worker handed over its copy.
 
-Every request has a 15-second timeout (`requestTimeout`); `http` has none of its own, and a stalled connection used to load forever. Station IDs must match `^[0-9A-Za-z]{2,10}$`. The app decodes TDX responses as UTF-8 from the raw bytes and checks their shape; any mismatch throws and the caller falls back to cache. Never use `resp.body`: without a charset header it decodes as Latin-1, which breaks the `成自` matching. `TdxFareService` takes an optional `http.Client` (passed through `FareService(httpClient:)`) so tests can serve fixtures, and creates its default client on first use.
+Every request has a 15-second timeout (`requestTimeout`); `http` has none of its own, and a stalled connection used to load forever. The Worker's own waits must add up to less than that (4 s for the token plus 8 s for the table), so that its backup copy still arrives when TDX stalls. The HSR timetable only gives the travel time, so the fare waits at most 4 s for it (`timetableGrace`) and then uses the speed estimate. Station IDs must match `^[0-9A-Za-z]{2,10}$`. The app decodes TDX responses as UTF-8 from the raw bytes and checks their shape; any mismatch throws and the caller falls back to cache. Never use `resp.body`: without a charset header it decodes as Latin-1, which breaks the `成自` matching. `TdxFareService` takes an optional `http.Client` (passed through `FareService(httpClient:)`) so tests can serve fixtures, and creates its default client on first use.
 
 What `TdxFareService` (`lib/services/tdx_fare_service.dart`) fetches:
 
@@ -121,15 +124,17 @@ What `TdxFareService` (`lib/services/tdx_fare_service.dart`) fetches:
 
 Tests (`test/`):
 - `services/tdx_fare_service_test.dart` parses real TDX responses captured through the proxy (`test/fixtures/`: fare rows from 2026-12-17, timetable rows from 2026-10-01), served by a `MockClient` with no charset header.
-- `services/fare_service_test.dart` covers mock determinism, not-served, cache fallback, offline mode, LRU (100), keeping other users' rows, and saved mock fares staying marked.
+- `services/fare_service_test.dart` covers mock determinism, not-served, cache fallback, offline mode, LRU (100), keeping other users' rows, saved mock fares staying marked, one mode failing while the others work, and the bus and YouBike estimates.
 - `services/metro_fare_service_test.dart` covers real metro prices, split fares, not-served, and that every metro station has a price to another one.
 - `services/location_service_test.dart` covers 臺/台, search ranking, old tokens, and that every code and name is unique. `widgets/location_picker_test.dart` covers the picker (a city opens, search, 200% text), `widgets/api_mode_metro_test.dart` official and split metro fares at 200% text in Indonesian, and `widgets/saved_mock_badge_test.dart` the badges and time on saved cards.
-- `services/settings_service_test.dart` covers which data source a new install starts with, and that a saved choice stays.
-- `services/saved_routes_test.dart` covers de-duplication that ignores mode order, and keeping other users' rows.
+- `services/settings_service_test.dart` covers which data source a new install starts with, and that a saved choice stays, also when someone taps a setting before the saved ones have loaded.
+- `services/saved_routes_test.dart` covers de-duplication that ignores mode order, keeping other users' rows, the 50-entry history limit, and one damaged row not hiding the rest.
+- `localization/arb_files_test.dart` checks that all four ARB files have the same keys and placeholders, that `zh` and `zh_Hant` match, and that every key has a getter.
 - `controllers/fare_controller_test.dart` covers the stale-response guard and Search/Compare independence.
 - `widgets/` drives the real `TffApp`: the search → compare → favorite → Saved flow, Settings open/close, a zh_Hant history re-run onto Compare, overflow checks of every page at 375 dp in Indonesian and in a 1280×640 desktop window, every page with real content at 375 dp with 200% system text in Indonesian, with no price or route name cut off (`large_text_layout_test.dart`), and keyboard Tab/Space on the Settings choices with a visible focus ring (`keyboard_focus_test.dart`).
+- `widgets/cut_text_test.dart` renders every page with the real font in three languages at 100, 130 and 200% text and fails on any cut-off text. `widgets/landscape_test.dart` checks that Search and Compare use the full height on a sideways phone, `widgets/status_bar_test.dart` the status bar icons, `widgets/compare_offline_test.dart` the offline notes on Compare, and `widgets/search_form_test.dart` the swap button with one place and the "list full" message.
 
-`AppRouter.router` is a static singleton that a second `TffApp` in the same isolate can't reuse, so each widget test file pumps the app exactly once (one `testWidgets` per file).
+`AppRouter.router` is a static singleton that a second `TffApp` in the same isolate can't reuse, so each widget test file pumps `TffApp` exactly once (one `testWidgets` per file, unless it pumps something smaller).
 
 ### Location model
 
@@ -156,6 +161,7 @@ Tokens are what history, saved routes and the cache store. The 13 old places kee
 | `TffPageScaffold` | Standard page wrapper (safe area, padding) |
 | `TffCard` | Solid surface card (white on the tinted page in light mode, lifted charcoal in dark). Its child sits on a transparent `Material`, so `InkWell` ripples inside it are visible |
 | `TffButton` | `TffPrimaryButton` (presses scale to 0.97) and `TffTextButton` (48 dp minimum, label can shrink) |
+| `TffOneLine` | One line of text that shrinks to fit instead of ending in "…" (buttons, page titles, Compare's sort menu) |
 | `TffBadge` | Small solid label chip ("Live", "Mock data", "Saved") |
 | `TffModeChip` | Selectable transport-mode chip with a 48 dp tap target |
 | `TffFocusRing` | Draws a 2 dp primary outline around an `InkWell` control while it has keyboard focus |
@@ -243,8 +249,9 @@ A design pass on 2026-10-22 used the UI/UX Pro Max, taste-skill (redesign-existi
 - Type: tabular figures (`FontFeature.tabularFigures()`) on every price and count so digits line up. The adult price is `displaySmall` ExtraBold. Section titles use `titleLarge` SemiBold.
 - Motion: use `TffMotion` tokens with `TffMotion.of(context, …)`. Presses take 100 ms; small state changes 160–220 ms with the strong ease-out; pushed pages 260 ms in and 180 ms out. With reduced motion, pushed pages only fade (no slide), the swap icon doesn't turn, the skeleton holds still, and the button press doesn't scale. Mode chips don't scale on selection, because you switch them many times a session.
 - Large text: don't put fixed-ratio grids or fixed-height boxes around text. Rows that pair a label with a button or value need `Expanded`/`Flexible` on the text side; a `TffTextButton` inside a `Row` goes in `Flexible` (plus `Align` to keep it at the end). `large_text_layout_test.dart` renders every page at 200% text in Indonesian.
-- Prices and route names never end in "…". The adult price sits in a `FittedBox(scaleDown)` so it shrinks instead; the student/child/senior rows are a `Wrap`, so the price drops under the label; and Saved tiles move their buttons under the route above 150% text. The Saved page's tab labels sit in a `FittedBox(scaleDown)` too, since a `Tab` is one line and "Rute tersimpan" was clipped at 200%. On the emulator at 200%, NT$1,490 showed as "NT$1.4…" and a saved route as "Taipei → Ka…". The large-text test now fails if any `NT$…` or `A → B` text is cut off (an ellipsis is not an overflow error, so `takeException()` missed it).
-- Wide screens: Search and Compare cap their two columns at 1200 px. In the Saved page's two-column layout, both column headers have the same 48 dp minimum height so the lists start level.
+- No text ends in "…" anywhere (widened from prices and route names on 2026-12-23). Let it wrap, or use `TffOneLine` where only one line fits. Don't add `maxLines` with `TextOverflow.ellipsis`; the few left are on short labels (badges, mode chips) that `cut_text_test.dart` checks. The adult price sits in a `FittedBox(scaleDown)` so it shrinks instead; the student/child/senior rows are a `Wrap`, so the price drops under the label; and Saved tiles move their buttons under the route above 150% text. The Saved page's tab labels sit in a `FittedBox(scaleDown)` too, since a `Tab` is one line and "Rute tersimpan" was clipped at 200%. On the emulator at 200%, NT$1,490 showed as "NT$1.4…" and a saved route as "Taipei → Ka…". The large-text test now fails if any `NT$…` or `A → B` text is cut off (an ellipsis is not an overflow error, so `takeException()` missed it).
+- Status bar: the app bar is transparent, which Flutter reads as black, so both themes set `systemOverlayStyle` themselves. Without it the clock and battery were white on the pale page in light mode.
+- Wide screens: Search and Compare cap their two columns at 1200 px. Their bottom padding goes inside each scrolling column, not around both: outside, a sideways phone loses that strip for good. In the Saved page's two-column layout, both column headers have the same 48 dp minimum height so the lists start level.
 
 ### Utilities
 
@@ -270,14 +277,14 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 - Follow "Design rules": one accent, solid cards, 48 dp targets, `InkWell` + `TffFocusRing` for custom controls, `TffMotion` for every animation.
 - Never hardcode fare values. All fares go through the mock in `FareService._mock`, the TDX path or the generated metro table.
 - Keep the TDX credit (logo and the line 資料介接「交通部TDX平臺」) in Settings → About. TDX's terms ask for it.
-- Keep the fallbacks. `DataMode.api` uses mock for bus and YouBike, `FareService.search` falls back to cache on any failure, and a missing station makes only that mode "not served", never the whole search. All three must keep working.
+- Keep the fallbacks. `DataMode.api` uses mock for bus and YouBike, a mode that fails falls back to its own saved fare, and a missing station or a failed download affects only that mode, never the whole search. All of them must keep working.
 - Search and Compare state stay separate. Never make both pages watch the same fare controller again.
-- HSR and TRA are live through TDX. Don't revert them to `UnimplementedError`. Adding a mode to the API path means a branch in `FareService._searchApi` and its stations in `scripts/update_stations.py`.
+- HSR and TRA are live through TDX. Don't revert them to `UnimplementedError`. Adding a mode to the API path means a branch in `FareService._fetchMode` (and `_serves`) and its stations in `scripts/update_stations.py`.
 - Offline must always work. The cache and the offline toggle have to function whatever the API is doing.
 - Use `Location` for UI inputs. Never pass raw city-name strings from the UI to controllers; resolve them through `LocationService` and pass `location.queryToken` for cache keys and station lookups. To display a stored token, go through `LocationService.routeLabel` / `displayName` so it's localized.
-- Run `flutter analyze` and `flutter test` before calling a change done. Last clean on 2026-12-17 (81 tests; 48 `deprecated_member_use` infos and nothing else).
+- Run `flutter analyze` and `flutter test` before calling a change done. Last clean on 2026-12-23 (103 tests; 55 `deprecated_member_use` infos and nothing else).
 - Flutter version: the old laptop ran Flutter 3.29.3; on 2026-12-07 the project moved to a new laptop with Flutter 3.50.1 (`C:\flutter`). That Flutter's `flutter_localizations` needs `intl ^0.20.3`, so `pubspec.yaml` now says `intl: ^0.20.2` instead of the exact `0.20.2` (still fine on 3.29.3), and `pubspec.lock` moved 13 packages. Flutter also added an `analyzer: exclude:` block (build and platform folders) to `analysis_options.yaml`. On 3.50.1, `flutter analyze` reports 41 infos and no errors or warnings: all `deprecated_member_use`, because Flutter 3.47 deprecated `package:flutter/material.dart` in favour of `package:material_ui/material_ui.dart`. Moving the imports over is a separate change; 32 tests pass.
-- Android build on Flutter 3.50.1 (2026-12-07): Flutter 3.50.1 refuses Gradle below 9.3.1, so the Android build moved to Gradle 9.5.0 (`gradle-wrapper.properties`), Android Gradle Plugin 9.3.1 and Kotlin 2.4.20 (`settings.gradle`), the versions in Flutter 3.50.1's own template. Flutter's migrator added `android.builtInKotlin=false` and `android.newDsl=false` to `gradle.properties`, which keep the old DSL (`kotlinOptions`, `minifyEnabled`) and the `kotlin-android` plugin working under AGP 9; leave them until `app/build.gradle` is moved to the new DSL. Also in `gradle.properties`: the hardcoded `org.gradle.java.home` (the old laptop's JDK 17 path) is gone, and Flutter now picks the JDK through `flutter config --jdk-dir` (JDK 21 on the new laptop, because Java 25 is too new for Gradle 8 and the default there). `kotlin.incremental=false` is new too, because Kotlin's incremental cache fails with "Could not close incremental caches" when the project (D:) and the pub cache (C:) are on different drives. NDK 28.2.13676358 was installed with `sdkmanager --package_file`, because cmd splits `ndk;28.2...` on the semicolon. Debug and release APKs both build (the release one debug-signed until the upload keystore is back). The release APK is 51.7 MB instead of 24.3 MB only because AGP 9 stores native libraries uncompressed; the dex is smaller. Nothing has run on a device since the upgrade.
+- Android build on Flutter 3.50.1 (2026-12-07): Flutter 3.50.1 refuses Gradle below 9.3.1, so the Android build moved to Gradle 9.5.0 (`gradle-wrapper.properties`), Android Gradle Plugin 9.3.1 and Kotlin 2.4.20 (`settings.gradle`), the versions in Flutter 3.50.1's own template. Flutter's migrator added `android.builtInKotlin=false` and `android.newDsl=false` to `gradle.properties`, which keep the old DSL (`kotlinOptions`, `minifyEnabled`) and the `kotlin-android` plugin working under AGP 9; leave them until `app/build.gradle` is moved to the new DSL. Also in `gradle.properties`: the hardcoded `org.gradle.java.home` (the old laptop's JDK 17 path) is gone, and Flutter now picks the JDK through `flutter config --jdk-dir` (JDK 21 on the new laptop, because Java 25 is too new for Gradle 8 and the default there). `kotlin.incremental=false` is new too, because Kotlin's incremental cache fails with "Could not close incremental caches" when the project (D:) and the pub cache (C:) are on different drives. NDK 28.2.13676358 was installed with `sdkmanager --package_file`, because cmd splits `ndk;28.2...` on the semicolon. Debug and release APKs both build (the release one debug-signed until the upload keystore is back). The release APK is 51.7 MB instead of 24.3 MB only because AGP 9 stores native libraries uncompressed; the dex is smaller. The release APK ran on the emulator on 2026-12-23 without problems. The build warns that `package_info_plus` and `shared_preferences_android` still apply the Kotlin Gradle Plugin, which a future Flutter won't accept; upgrade those two packages before the next Flutter upgrade.
 - Upload keystore: `android/key.properties` points to `C:\Users\felix\keys\taiwan-fare-finder-upload.jks` on the old laptop. It wasn't copied to the new laptop as of 2026-12-07. Until it is, and `storeFile` points to the new location, release builds are debug-signed (the build prints a warning).
 - Keep `<uses-permission android:name="android.permission.INTERNET"/>` in `android/app/src/main/AndroidManifest.xml`. Flutter's template puts it only in the debug and profile manifests, so until 2026-10-24 every release build failed every live search with "Failed host lookup" (debug runs and the web build hid it).
 - Don't run `dart format .` across the repo in an unrelated change. Most files predate the formatter, and it rewraps about 50 of them, which buries the real diff. Format only new files.
@@ -291,6 +298,32 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 
 Carried over between sessions. Read this before assuming the project is finished.
 
+### 2026-12-23 fix pass (not committed yet, Worker not deployed yet)
+
+A full check of the app, the Worker and the docs. These were found and fixed, each with a test:
+- One failed download threw away every fare. A Compare with HSR, TRA and MRT showed nothing if only HSR failed.
+- Offline Compare in API mode showed nothing unless the exact same search was saved, even for metro fares that ship with the app.
+- When TDX stalled, the app gave up before the Worker sent its backup copy. **This one needs a Worker deploy.**
+- A slow HSR timetable held back the HSR fare. Now the fare waits 4 seconds for it at most.
+- Tapping a setting right after opening the app saved the defaults over the real settings.
+- One damaged saved route, history entry or query hid the whole list.
+- Saving a 101st route did nothing and said nothing. Now a message says the list is full.
+- The swap button did nothing until both places were picked.
+- Bus and YouBike estimates were wrong for long trips (Taipei to Hualien by bus NT$56 and 428 minutes).
+- Text was cut off with "…" in many places at large text sizes and in Indonesian.
+- The status bar icons were white on the pale page in light mode (found on the emulator).
+- Compare lost a strip of its height on a sideways phone (found on the emulator).
+
+New: the GitHub Actions workflow (see "Commands"). It runs for the first time on the next push.
+
+Checks: analyze, 103 Flutter tests, 15 Worker tests, `npm audit` with 0 problems, `wrangler deploy --dry-run`, a clean copy without the gitignored files, a web run against the live proxy, and the release APK on the emulator (live fares, airplane mode, dark mode, 200% text, Indonesian, landscape).
+
+Still to do:
+- Felix: deploy the Worker (`npx wrangler deploy` in `proxy/`, `npx.cmd` in PowerShell), then check `/health`.
+- Felix, or Claude once a TDX key is in the environment: `python scripts/update_stations.py fetch`, then `check`. TDX's light rail change was due on 2026-12-18.
+- Felix: `git rm --cached` for the three generated files under "Only Felix can do these".
+- Idea, not done: a first start could follow the phone's language. Today it always starts in English, on purpose (see "Localization").
+
 ### All stations and official metro fares (2026-12-17, committed, Worker deployed)
 
 Plan: `docs/plans/2026-12-17-all-stations.md`. Data, TDX limits and credit rules: `research/tdx-2026-12-17/NOTES.md`. The app now has 491 places (12 HSR, 240 TRA, 288 metro stations), official metro fares, express and local TRA prices, real TRA times, no guessed student price, the TDX credit, and updated Terms, Privacy Policy and store text. Checks: analyze, 76 Flutter tests, 13 Worker tests, `wrangler deploy --dry-run`, and a web run with live fares (Taipei to Hualien TRA NT$583, Banqiao to HSR Chiayi NT$1,050, Taipei City Hall to Tamsui MRT NT$55) in light and dark, English and Chinese.
@@ -299,7 +332,7 @@ Still to do:
 - ~~Redeploy the Worker~~. Claude deployed it on 2026-12-17 at Felix's request (version `af32a3dd`; the one before was `ae14ef38`, for `npx wrangler rollback`). Checked live: `/health` shows `"rateLimit": true`, HSR fares and timetable and a fresh TRA table come through, a repeat comes from the cache, and other requests get 403. App builds made before this change get no live TRA fares from it; none are published.
 - After 2026-12-18, run `fetch` and `check`: TDX announced new Danhai and Ankeng light rail data.
 - ~~A fresh install starts in Mock~~. It starts in API mode now (see "Fare data flow"). Checked in a web build with empty storage against the new Worker: Taipei to Hualien TRA NT$583, "Live".
-- Bus estimates are poor for long trips: Taipei to Hualien shows NT$56 and 428 minutes, because the mock uses city-bus speed and price. The badge says "Mock data", but sorting by price puts it first.
+- ~~Bus estimates are poor for long trips~~. Fixed 2026-12-23: past 30 km they use coach price and speed.
 - Left out on purpose: the Maokong Gondola (TDX lists NT$180 for every trip), TRA 5998 南方小站, and four TRA stops with no price.
 
 ### 2026-12-17 fix pass (committed and pushed, `a535356`)
@@ -325,7 +358,7 @@ New-laptop check (2026-12-11): the working tree is clean; `flutter analyze` show
 - `npx wrangler login` waits only 2 minutes for the Allow click in the browser, then fails with "Timed out waiting for authorization code". Sign in to dash.cloudflare.com first, then run it.
 - PowerShell's execution policy on this laptop blocks `npx.ps1` ("running scripts is disabled on this system"). In PowerShell type `npx.cmd` (and `npm.cmd`) instead, or use Git Bash, where plain `npx` works.
 - `android/key.properties` still holds the `CHANGE_ME` placeholders and the old laptop's keystore path, so release builds are debug-signed (fine until publishing).
-- The only emulator image is `Medium_Phone_API_37.0` (the 2026-10-24 run used a Pixel 6 on Android 14). Nothing has run on a device since the Flutter 3.50.1 / AGP 9 upgrade.
+- The only emulator image is `Medium_Phone_API_37.0` (the 2026-10-24 run used a Pixel 6 on Android 14). The release APK ran on it on 2026-12-23.
 - `flutter doctor` flags Visual Studio as missing. That only matters for Windows desktop builds, which this project doesn't ship.
 
 Done 2026-10-24: item 1, the Android emulator run (Pixel 6, Android 14, release APK built with `--dart-define-from-file=tdx.env.json`). It checked the five font weights, 48 dp targets (measured from the accessibility tree), light and dark mode, live HSR/TRA fares through the proxy, "not served" (Keelung + HSR), offline mode with and without a cached route, cache fallback with the network off, en / zh_Hant / id, and 200% system text. It found and fixed:
@@ -353,7 +386,7 @@ Only Felix can do these (Claude can explain the steps):
 6. Confirm category, age rating and price (suggested: Travel, Everyone/4+, Free).
 7. Register the iOS App ID `com.felix.taiwanfarefinder` (needs the Apple Developer account; an iOS build needs a Mac).
 8. Rotate the TDX client secret in the TDX portal, then `npx wrangler secret put TDX_CLIENT_SECRET` (see `SECURITY.md`).
-9. Run `git rm --cached .flutter-plugins-dependencies` and commit it.
+9. Stop tracking three generated files, then commit: `git rm --cached .flutter-plugins-dependencies android/.kotlin/errors/errors-1768552462455.log android/build/reports/problems/problems-report.html`. `.gitignore` covers all three.
 
 ### Details
 
@@ -367,5 +400,4 @@ Only Felix can do these (Claude can explain the steps):
 - A release rebuild can reuse stale Dart and asset output: on 2026-10-24 a 22-second `flutter build apk --release` shipped the old ARB strings and widgets. Before trusting an APK, check it, e.g. `unzip -p build/app/outputs/flutter-apk/app-release.apk assets/flutter_assets/lib/l10n/app_id.arb | grep tabSaved`. If it's stale, delete `.dart_tool/flutter_build` and `build/app/intermediates/flutter` and build again.
 - Reviewing the web build in the desktop app's browser pane: after changing the viewport size, Flutter sometimes keeps laying out at the old size, so screenshots come back cropped or tiled. Reload the page after resizing. To see populated screens, seed `localStorage` keys `flutter.tff_user`, `flutter.tff_settings`, `flutter.tff_favorites`, `flutter.tff_history` (each value is a JSON string of the JSON object).
 - Mock data is coarse. Distances come from real coordinates since 2026-12-17, but the speeds and prices are still made up, so MRT or YouBike between distant cities gives believable-looking, meaningless numbers. In Mock mode Keelung + HSR also gets a mock fare; only API mode reports "not served".
-- `.flutter-plugins-dependencies` is committed even though `.gitignore` lists it. Remove it from the index with `git rm --cached .flutter-plugins-dependencies` when convenient.
 - Not a TODO: the Terms and Privacy contact sections use `maxfelix05@gmail.com` on purpose. It's Felix's own address, approved as a stand-in until a dedicated support address exists.

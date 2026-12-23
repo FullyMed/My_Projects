@@ -10,7 +10,7 @@ class FavoritesService {
   final LocalStorageService storage;
 
   static const _key = 'tff_favorites';
-  static const int _maxItems = 100;
+  static const int maxItems = 100;
 
   Future<List<FavoriteRoute>> load({required String userId}) async {
     final list = await storage.readList(_key);
@@ -33,8 +33,8 @@ class FavoritesService {
     // Graceful handling: do not exceed max favorites.
     // If already full (and we're not replacing an existing route), keep the
     // existing list and log a debug note.
-    if (deduped.length >= _maxItems) {
-      debugPrint('FavoritesService: max favorites reached ($_maxItems). Skipping add.');
+    if (deduped.length >= maxItems) {
+      debugPrint('FavoritesService: max favorites reached ($maxItems). Skipping add.');
       return current;
     }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:taiwan_fare_finder/theme.dart';
+import 'package:taiwan_fare_finder/ui/tff_one_line.dart';
 
 /// The main call to action on a page (Search fares, Compare fares).
 ///
@@ -65,7 +66,7 @@ class _TffPrimaryButtonState extends State<TffPrimaryButton> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (widget.icon != null) ...[Icon(widget.icon, size: 20, color: cs.onPrimary), const SizedBox(width: AppSpacing.sm)],
-                        Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.onPrimary, fontWeight: FontWeight.w600))),
+                        Flexible(child: TffOneLine(widget.label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: cs.onPrimary, fontWeight: FontWeight.w600))),
                       ],
                     ),
             ),
@@ -99,7 +100,7 @@ class TffTextButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 18, color: color), const SizedBox(width: AppSpacing.xs)],
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Flexible(child: TffOneLine(label)),
         ],
       ),
     );

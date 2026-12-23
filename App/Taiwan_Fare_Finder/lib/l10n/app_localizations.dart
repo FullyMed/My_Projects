@@ -317,6 +317,12 @@ abstract class AppLocalizations {
   /// **'Saved routes'**
   String get favorites;
 
+  /// No description provided for @favoritesFull.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve saved {count} routes, the most the app can keep. Delete one to make room.'**
+  String favoritesFull(Object count);
+
   /// No description provided for @history.
   ///
   /// In en, this message translates to:
@@ -700,6 +706,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No single MRT price: two companies run these lines, and each one charges its own fare.'**
   String get routeSplitFareList;
+
+  /// No description provided for @modesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get a fare right now: {modes}'**
+  String modesFailed(Object modes);
+
+  /// No description provided for @modesNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved for offline use: {modes}'**
+  String modesNotSaved(Object modes);
 
   /// No description provided for @estimatedShort.
   ///

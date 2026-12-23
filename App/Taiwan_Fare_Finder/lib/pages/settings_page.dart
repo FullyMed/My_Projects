@@ -180,9 +180,11 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                               Switch.adaptive(
                                 value: settings.offlineMode,
-                                onChanged: (v) => context
-                                    .read<SettingsController>()
-                                    .setOfflineMode(v),
+                                onChanged: settings.isLoading
+                                    ? null
+                                    : (v) => context
+                                        .read<SettingsController>()
+                                        .setOfflineMode(v),
                               ),
                             ],
                           ),
@@ -194,8 +196,6 @@ class _SettingsPageState extends State<SettingsPage> {
                                 .textTheme
                                 .bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -245,8 +245,6 @@ class _SettingsPageState extends State<SettingsPage> {
                                 .textTheme
                                 .bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -272,8 +270,6 @@ class _SettingsPageState extends State<SettingsPage> {
                                 .textTheme
                                 .bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           _InfoRow(
@@ -376,8 +372,6 @@ class PrivacyCard extends StatelessWidget {
                 .textTheme
                 .bodyMedium
                 ?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: AppSpacing.sm),
           // Under the paragraph rather than beside the title, so long labels
@@ -552,8 +546,6 @@ class _NavLinkRow extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
@@ -596,7 +588,7 @@ class _DangerActionState extends State<_DangerAction> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          title: Text(widget.title),
           content: Text(
             l10n.confirmDialogBody,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
@@ -644,8 +636,6 @@ class _DangerActionState extends State<_DangerAction> {
             Expanded(
               child: Text(
                 widget.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: _busy ? cs.onSurfaceVariant : null,
@@ -695,8 +685,6 @@ class _InfoRow extends StatelessWidget {
                 .textTheme
                 .bodyMedium
                 ?.copyWith(color: cs.onSurfaceVariant),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
@@ -706,8 +694,6 @@ class _InfoRow extends StatelessWidget {
                 child: Text(
                   value!,
                   textAlign: TextAlign.end,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()]),
@@ -779,8 +765,6 @@ class _SegmentRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                     child: Text(
                       item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                             fontWeight: item.value == value ? FontWeight.w600 : FontWeight.w500,
                             color: item.value == value

@@ -9,12 +9,16 @@ class TdxAuthService {
 
   String? _cachedToken;
   DateTime? _expiresAt;
+  Future<String>? _pending;
 
   /// Returns a valid Bearer token, fetching a new one only when expired.
   ///
   /// Direct mode only — throws when no credentials were provided at build time,
-  /// so the caller falls back to cache then mock. Never called in proxy mode.
-  Future<String> getToken() async {
+  /// so the caller falls back to saved fares. Never called in proxy mode.
+  /// Downloads that start together share one token request.
+  Future<String> getToken() => _pending ??= _getToken().whenComplete(() => _pending = null);
+
+  Future<String> _getToken() async {
     if (!AppConfig.hasDirectCredentials) {
       throw StateError(
           'TdxAuthService: no TDX credentials. Pass --dart-define TDX_CLIENT_ID '

@@ -1,0 +1,65 @@
+# Checks Taiwan Fare Finder on every push that touches it: the Flutter app
+# (analyzer and tests) and the TDX proxy (tests).
+#
+# Needs no secrets. Nothing here calls TDX or Cloudflare, and nothing is
+# deployed: `npx wrangler deploy` in proxy/ stays a step done by hand.
+
+name: Taiwan Fare Finder
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App/Taiwan_Fare_Finder/**'
+      - '.github/workflows/taiwan-fare-finder.yml'
+  pull_request:
+    paths:
+      - 'App/Taiwan_Fare_Finder/**'
+      - '.github/workflows/taiwan-fare-finder.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: taiwan-fare-finder-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to a commit, because a tag can be moved to other code.
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: App/Taiwan_Fare_Finder
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1 # the version this project is tested with
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      # The known infos are all "use package:material_ui" (see claude.md).
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  proxy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: App/Taiwan_Fare_Finder/proxy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test

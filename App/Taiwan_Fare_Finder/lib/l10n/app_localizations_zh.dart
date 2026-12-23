@@ -117,6 +117,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get favorites => '我的收藏';
 
   @override
+  String favoritesFull(Object count) {
+    return '你已收藏 $count 條路線，達到上限。刪除一條，就能再收藏新的。';
+  }
+
+  @override
   String get history => '搜尋紀錄';
 
   @override
@@ -315,6 +320,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get routeSplitFareList => '捷運沒有單一票價：路線分屬兩家公司，票價各自計算。';
+
+  @override
+  String modesFailed(Object modes) {
+    return '暫時查不到票價：$modes';
+  }
+
+  @override
+  String modesNotSaved(Object modes) {
+    return '尚未儲存，離線查不到：$modes';
+  }
 
   @override
   String get estimatedShort => '估算';
@@ -636,6 +651,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get favorites => '我的收藏';
 
   @override
+  String favoritesFull(Object count) {
+    return '你已收藏 $count 條路線，達到上限。刪除一條，就能再收藏新的。';
+  }
+
+  @override
   String get history => '搜尋紀錄';
 
   @override
@@ -834,6 +854,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get routeSplitFareList => '捷運沒有單一票價：路線分屬兩家公司，票價各自計算。';
+
+  @override
+  String modesFailed(Object modes) {
+    return '暫時查不到票價：$modes';
+  }
+
+  @override
+  String modesNotSaved(Object modes) {
+    return '尚未儲存，離線查不到：$modes';
+  }
 
   @override
   String get estimatedShort => '估算';

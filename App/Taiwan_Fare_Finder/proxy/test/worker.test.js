@@ -261,3 +261,62 @@ test("an empty or broken answer from TDX is never kept", async () => {
   const old = await worker.fetch(get(fareQuery(0)), env(), ctx);
   assert.equal(await old.text(), ROWS, "the last good copy is served instead");
 });
+
+// A TDX that accepts the connection and never answers. The fake clock gives up
+// at once, but only for a call that set a time limit.
+function stallTdx(part) {
+  const limits = [];
+  const answer = globalThis.fetch;
+  globalThis.fetch = (url, init = {}) => {
+    if (!String(url).includes(part)) return answer(url, init);
+    return new Promise((_, reject) => {
+      if (!init.signal) return reject(new Error("STALLED FOREVER: no time limit set"));
+      init.signal.addEventListener("abort", () => reject(init.signal.reason));
+    });
+  };
+  const realTimeout = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => {
+    limits.push(ms);
+    return realTimeout.call(AbortSignal, 1);
+  };
+  return { limits, restore: () => { AbortSignal.timeout = realTimeout; } };
+}
+
+test("when TDX stalls, the last good copy is served before the app gives up", async (t) => {
+  const path = fareQuery(0);
+  assert.equal((await worker.fetch(get(path), env(), ctx)).status, 200);
+  expireFreshCopies();
+
+  const stall = stallTdx("/api/basic/");
+  t.after(stall.restore);
+  const old = await worker.fetch(get(path), env(), ctx);
+  assert.equal(old.status, 200);
+  assert.equal(await old.text(), ROWS);
+
+  const unknown = await worker.fetch(get(fareQuery(1)), env(), ctx);
+  assert.equal(unknown.status, 502);
+  assert.deepEqual(await unknown.json(), { error: "tdx_unreachable" });
+  assert.ok(stall.limits.length > 0, "the call to TDX has a time limit");
+});
+
+test("a stalled sign-in is given up too, and both waits fit in the app's 15 seconds", async (t) => {
+  // A refused token is dropped, so the next request has to ask for a new one.
+  upstreamStatus = 401;
+  await worker.fetch(get(fareQuery(0)), env(), ctx);
+  upstreamStatus = 200;
+
+  const answer = globalThis.fetch;
+  const token = stallTdx("/openid-connect/token");
+  t.after(token.restore);
+  const r = await worker.fetch(get(fareQuery(1)), env(), ctx);
+  assert.equal(r.status, 502);
+  assert.deepEqual(await r.json(), { error: "tdx_auth_failed" });
+  token.restore();
+  globalThis.fetch = answer;
+
+  const table = stallTdx("/api/basic/");
+  t.after(table.restore);
+  await worker.fetch(get(fareQuery(2)), env(), ctx);
+  assert.equal(table.limits.length, 2, "one for the token, one for the table");
+  assert.ok(table.limits[0] + table.limits[1] <= 13_000, `${table.limits} ms`);
+});

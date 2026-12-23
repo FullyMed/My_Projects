@@ -12,16 +12,16 @@ Taiwan Fare Finder runs on the user's device. The only server is a small TDX rel
 - You point the app at the Worker with `--dart-define=TFF_PROXY_BASE_URL=...`. In proxy mode the app never calls `TdxAuthService`.
 - Direct mode (the `TDX_CLIENT_ID` and `TDX_CLIENT_SECRET` defines) is for local development only. A release built that way contains the secret as a plain string. R8 and Dart's `--obfuscate` don't hide string constants; this was checked against a release APK. Ship with the proxy.
 - Web builds refuse to call TDX directly when no proxy is set (`TdxFareService.fetch` throws), so the secret can't end up in `main.dart.js`.
-- Without credentials, `getToken()` throws and the search falls back to cached results. There's no mock fallback for HSR and TRA.
+- Without credentials, `getToken()` throws and HSR and TRA fall back to saved fares. There's no mock fallback for HSR and TRA.
 
 ### Network
 
 - All TDX traffic uses HTTPS, and `lib/` contains no cleartext endpoints.
 - The bearer token lives in memory only. The app never writes it to disk.
-- The app decodes TDX responses as UTF-8 and checks their shape (`is List`, `is Map`, positive integers). A malformed or hostile response raises a handled exception, and the app falls back to cached results.
+- The app decodes TDX responses as UTF-8 and checks their shape (`is List`, `is Map`, positive integers). A malformed or hostile response raises a handled exception, and that mode falls back to its saved fare.
 - The app downloads whole fare tables and finds the route on the device. The HSR tables are the same for everyone. The TRA table is per starting station, so the relay can see where a TRA search starts, but not where it ends. The Privacy Policy says so.
 - Metro fares ship with the app and need no request.
-- Every request times out after 15 seconds.
+- Every request times out after 15 seconds. The relay gives up on TDX after 4 seconds for the token and 8 for the table, so its backup copy still arrives in time.
 
 ### Local storage
 
@@ -32,7 +32,7 @@ Taiwan Fare Finder runs on the user's device. The only server is a small TDX rel
 
 - The app ID is `com.felix.taiwanfarefinder` (it used to be the template's `com.mycompany.CounterApp`), and `MainActivity.kt` lives in the matching package.
 - Release builds turn on R8 `minifyEnabled` and `shrinkResources`, with rules in `proguard-rules.pro`.
-- The toolchain matches the versions this Flutter release was tested with: Gradle 8.12, AGP 8.7.3, Kotlin 2.1.0. The earlier mix of AGP 8.3.2 and Kotlin 2.2.21 crashed R8. The root `android/build.gradle` also had a "sourceCompatibility has been finalized" failure, which is fixed.
+- The toolchain matches the versions this Flutter release was tested with: Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20. An earlier mix of AGP 8.3.2 and Kotlin 2.2.21 crashed R8. The root `android/build.gradle` also had a "sourceCompatibility has been finalized" failure, which is fixed.
 - Release signing uses `android/key.properties` (gitignored) only when it's filled in and points at a keystore that exists. Otherwise the build falls back to debug signing so local `flutter run --release` still works. That fallback build can't go to the Play Store.
 - Store builds also need Dart obfuscation:
   `flutter build apk --release --dart-define-from-file=tdx.env.json --obfuscate --split-debug-info=build/symbols`
@@ -42,6 +42,10 @@ Taiwan Fare Finder runs on the user's device. The only server is a small TDX rel
 - The font ships with the app (five static Plus Jakarta Sans weights in `assets/fonts/`, SIL OFL, generated locally from the bundled variable font by `scripts/gen_fonts.py`). The `google_fonts` runtime download is gone.
 - The remaining packages are mainstream and current: `http`, `shared_preferences`, `provider`, `go_router`, `intl`, `package_info_plus`.
 
+### CI
+
+- `.github/workflows/taiwan-fare-finder.yml` runs the analyzer and both test suites. It has read-only access to the repository, uses no secrets and deploys nothing. Its actions are pinned to a commit, because a tag can be moved to other code.
+
 ## Checklist
 
 Done:
@@ -50,6 +54,7 @@ Done:
 
 Still open:
 - [ ] Rotate the TDX client secret in the TDX portal, then update the Worker with `npx wrangler secret put TDX_CLIENT_SECRET`. An earlier value sat in plain text in a local file and a test APK, so treat it as exposed. This hasn't been confirmed as done.
+- [ ] Redeploy the Worker for the 2026-12-23 change (shorter waits for TDX). It changes no security rule.
 - [x] Redeploy the Worker (done 2026-12-17, `/health` shows `"rateLimit": true`). The new version caps TDX calls at 5 a minute and refuses everything the app doesn't ask for. The one before it forwarded any `Rail/THSR/*` or `Rail/TRA/*` request, up to 120 a minute, so someone could have used up the monthly TDX quota.
 - [ ] Create an upload keystore, fill in `android/key.properties`, and keep the `.jks` file outside the repo.
 - [ ] Keep `build/symbols/` from every obfuscated build so you can read crash traces.

@@ -292,6 +292,43 @@ void main() {
       );
     });
 
+    test('HSR: a slow timetable costs a short wait, not the fare', () async {
+      final tdx = _tdxMock(seen);
+      final slow = TdxFareService(
+          authService: TdxAuthService(),
+          proxyBaseUrl: _proxy,
+          timetableGrace: const Duration(milliseconds: 20),
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('GeneralTimetable')) {
+              return Completer<http.Response>().future;
+            }
+            final resp = await tdx.get(req.url);
+            return http.Response.bytes(resp.bodyBytes, 200);
+          }));
+      final r = await slow
+          .fetch(
+              query: _query('Taipei', 'Kaohsiung', TransportMode.hsr),
+              mode: TransportMode.hsr)
+          .timeout(const Duration(seconds: 2),
+              onTimeout: () => fail('still waiting for the timetable'));
+      expect(r.fares.adult, 1490);
+      expect(r.durationMinutes, inInclusiveRange(90, 120)); // estimate
+    });
+
+    test('HSR: when both tables fail, only one error comes out', () async {
+      final failing = TdxFareService(
+          authService: TdxAuthService(),
+          proxyBaseUrl: _proxy,
+          client: MockClient((_) async => http.Response('{}', 502)));
+      await expectLater(
+          failing.fetch(
+              query: _query('Taipei', 'Kaohsiung', TransportMode.hsr),
+              mode: TransportMode.hsr),
+          throwsA(isA<Exception>()));
+      // An unhandled timetable error would fail the test here.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+
     test('Keelung has no HSR: RouteNotServedException, no request sent',
         () async {
       await expectLater(

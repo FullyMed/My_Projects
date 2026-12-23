@@ -85,7 +85,7 @@ class FareResultCard extends StatelessWidget {
                   runSpacing: AppSpacing.xs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(headerTitle, style: text.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(headerTitle, style: text.titleLarge),
                     _SourceBadge(source: result.source),
                     // Saved estimates must not pass for real fares.
                     if (result.source == FareSource.cache && result.isMock) const _SourceBadge(source: FareSource.mock),
@@ -100,7 +100,7 @@ class FareResultCard extends StatelessWidget {
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 2),
-            Text(subtitle!, style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant), maxLines: 3, overflow: TextOverflow.ellipsis),
+            Text(subtitle!, style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
           ],
           const SizedBox(height: AppSpacing.md),
           Text(l10n.adult, style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
@@ -140,7 +140,7 @@ class FareResultCard extends StatelessWidget {
             style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant, fontFeatures: _tabular),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(updatedLine, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text(updatedLine, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         ],
       ),
     );

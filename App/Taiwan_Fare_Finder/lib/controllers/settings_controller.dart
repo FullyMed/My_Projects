@@ -61,42 +61,33 @@ class SettingsController extends ChangeNotifier {
     }
   }
 
+  // Nothing can change until the saved settings are in (Settings greys its
+  // controls out until then). Loading them from here used to pick the wrong
+  // user and save the defaults over the real choices.
+
   Future<void> setThemeMode(ThemeMode mode) async {
-    if (_settings == null) {
-      // Ensure the UI isn't "dead" if this gets tapped before initial load completes.
-      await bindUser(_userId);
-      if (_settings == null) return;
-    }
+    if (_settings == null) return;
     _settings = _settings!.copyWith(themeMode: mode);
     notifyListeners();
     await settingsService.save(_settings!);
   }
 
   Future<void> setLocaleTag(String tag) async {
-    if (_settings == null) {
-      await bindUser(_userId);
-      if (_settings == null) return;
-    }
+    if (_settings == null) return;
     _settings = _settings!.copyWith(localeTag: tag);
     notifyListeners();
     await settingsService.save(_settings!);
   }
 
   Future<void> setOfflineMode(bool v) async {
-    if (_settings == null) {
-      await bindUser(_userId);
-      if (_settings == null) return;
-    }
+    if (_settings == null) return;
     _settings = _settings!.copyWith(offlineMode: v);
     notifyListeners();
     await settingsService.save(_settings!);
   }
 
   Future<void> setDataMode(DataMode v) async {
-    if (_settings == null) {
-      await bindUser(_userId);
-      if (_settings == null) return;
-    }
+    if (_settings == null) return;
     _settings = _settings!.copyWith(dataMode: v);
     notifyListeners();
     await settingsService.save(_settings!);

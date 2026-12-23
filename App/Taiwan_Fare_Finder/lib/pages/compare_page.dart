@@ -20,6 +20,7 @@ import 'package:taiwan_fare_finder/ui/tff_card.dart';
 import 'package:taiwan_fare_finder/ui/tff_empty_state.dart';
 import 'package:taiwan_fare_finder/ui/tff_error_card.dart';
 import 'package:taiwan_fare_finder/ui/tff_mode_chip.dart';
+import 'package:taiwan_fare_finder/ui/tff_one_line.dart';
 import 'package:taiwan_fare_finder/ui/tff_page_scaffold.dart';
 import 'package:taiwan_fare_finder/ui/tff_skeleton.dart';
 import 'package:taiwan_fare_finder/ui/tff_swap_button.dart';
@@ -120,7 +121,6 @@ class _ComparePageState extends State<ComparePage> {
                       tooltip: l10n.swap,
                       enabled: !fare.isLoading,
                       onPressed: () {
-                        if (_origin == null || _destination == null) return;
                         setState(() {
                           final a = _origin;
                           _origin = _destination;
@@ -135,9 +135,7 @@ class _ComparePageState extends State<ComparePage> {
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium
-                        ?.copyWith(color: cs.onSurfaceVariant),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis),
+                        ?.copyWith(color: cs.onSurfaceVariant)),
                 const SizedBox(height: AppSpacing.lg),
                 LocationField(
                     label: l10n.origin,
@@ -235,7 +233,7 @@ class _ComparePageState extends State<ComparePage> {
                         child: DropdownButtonFormField<CompareSort>(
                           value: _sort,
                           // Constrain labels to the field width so long
-                          // translations ellipsize instead of overflowing.
+                          // translations shrink instead of overflowing.
                           isExpanded: true,
                           decoration: InputDecoration(
                             isDense: true,
@@ -256,19 +254,13 @@ class _ComparePageState extends State<ComparePage> {
                           items: [
                             DropdownMenuItem(
                                 value: CompareSort.cheapest,
-                                child: Text(l10n.compareSortCheapest,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis)),
+                                child: TffOneLine(l10n.compareSortCheapest)),
                             DropdownMenuItem(
                                 value: CompareSort.fastest,
-                                child: Text(l10n.compareSortFastest,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis)),
+                                child: TffOneLine(l10n.compareSortFastest)),
                             DropdownMenuItem(
                                 value: CompareSort.fewestTransfers,
-                                child: Text(l10n.compareSortFewestTransfers,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis)),
+                                child: TffOneLine(l10n.compareSortFewestTransfers)),
                           ],
                           onChanged: fare.isLoading
                               ? null
@@ -382,6 +374,16 @@ class _ComparePageState extends State<ComparePage> {
                   ),
                 if (fare.splitFareModes.isNotEmpty)
                   (Icons.call_split_rounded, l10n.routeSplitFareList),
+                if (fare.failedModes.isNotEmpty)
+                  fare.lastSearchOffline
+                      ? (
+                          Icons.wifi_off_rounded,
+                          l10n.modesNotSaved(l10n.modesLabel(fare.failedModes))
+                        )
+                      : (
+                          Icons.error_outline_rounded,
+                          l10n.modesFailed(l10n.modesLabel(fare.failedModes))
+                        ),
               ],
             );
           }
@@ -404,30 +406,22 @@ class _ComparePageState extends State<ComparePage> {
             );
           }
 
+          // Same as Search: each column scrolls on its own, down to the bottom
+          // edge, so a sideways phone doesn't lose a strip of its height. Capped
+          // at 1200 wide so cards don't stretch across a big monitor.
           return Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xxl),
-            // Capped at 1200 wide, like Search, so cards don't stretch across
-            // a big monitor.
+            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
             child: Align(
               alignment: AlignmentDirectional.topStart,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1200),
-                child: SizedBox(
-                  height: constraints.maxHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Flexible(
-                        flex: 5,
-                        child: SingleChildScrollView(child: form),
-                      ),
-                      const SizedBox(width: AppSpacing.lg),
-                      Flexible(
-                        flex: 6,
-                        child: SingleChildScrollView(child: results),
-                      ),
-                    ],
-                  ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(flex: 5, child: SingleChildScrollView(padding: const EdgeInsets.only(bottom: AppSpacing.xxl), child: form)),
+                    const SizedBox(width: AppSpacing.lg),
+                    Flexible(flex: 6, child: SingleChildScrollView(padding: const EdgeInsets.only(bottom: AppSpacing.xxl), child: results)),
+                  ],
                 ),
               ),
             ),
@@ -534,7 +528,8 @@ class _CompareResults extends StatelessWidget {
   /// Localized route the results belong to (the form may have been edited).
   final String? routeLabel;
 
-  /// Modes skipped in API mode and why, e.g. "Not served on this route: HSR".
+  /// Modes without a fare in API mode and why, e.g. "Not served on this
+  /// route: HSR".
   final List<(IconData, String)> notes;
 
   @override

@@ -10,6 +10,7 @@ import 'package:taiwan_fare_finder/models/fare_result.dart';
 import 'package:taiwan_fare_finder/models/location.dart';
 import 'package:taiwan_fare_finder/models/search_history_entry.dart';
 import 'package:taiwan_fare_finder/models/transport_mode.dart';
+import 'package:taiwan_fare_finder/services/favorites_service.dart';
 import 'package:taiwan_fare_finder/services/location_service.dart';
 import 'package:taiwan_fare_finder/services/analytics_service.dart';
 import 'package:taiwan_fare_finder/theme.dart';
@@ -113,7 +114,6 @@ class _SearchPageState extends State<SearchPage> {
             onOriginChanged: (v) => setState(() => _origin = v),
             onDestinationChanged: (v) => setState(() => _destination = v),
             onSwap: () {
-              if (_origin == null || _destination == null) return;
               setState(() {
                 final a = _origin;
                 _origin = _destination;
@@ -151,9 +151,11 @@ class _SearchPageState extends State<SearchPage> {
             isFavorite: lastQuery != null && favorites.isFavorite(origin: lastQuery.origin, destination: lastQuery.destination, modes: lastQuery.modes),
             onToggleFavorite: lastQuery == null
                 ? null
-                : () {
+                : () async {
                     context.read<AnalyticsService>().logEvent('favorite_toggle', params: {'mode': lastQuery.modes.map((m) => m.storageKey).join(',')});
-                    context.read<FavoritesController>().toggleFavorite(origin: lastQuery.origin, destination: lastQuery.destination, modes: lastQuery.modes);
+                    final messenger = ScaffoldMessenger.of(context);
+                    final done = await context.read<FavoritesController>().toggleFavorite(origin: lastQuery.origin, destination: lastQuery.destination, modes: lastQuery.modes);
+                    if (!done) messenger.showSnackBar(SnackBar(content: Text(l10n.favoritesFull(FavoritesService.maxItems)), behavior: SnackBarBehavior.floating));
                   },
             onRetry: fare.canRetry ? () => context.read<FareController>().retryLast(offline: settings.offlineMode, dataMode: settings.dataMode) : null,
           );

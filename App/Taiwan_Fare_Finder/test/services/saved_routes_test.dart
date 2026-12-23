@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:taiwan_fare_finder/models/transport_mode.dart';
@@ -65,6 +67,19 @@ void main() {
       }
       expect(await history.load(userId: 'u1'), hasLength(50));
     });
+  });
+
+  test('one damaged row does not hide the others', () async {
+    Map<String, Object?> row(String id, Object? modes) =>
+        {'id': id, 'userId': 'u1', 'origin': 'Taipei', 'destination': 'Tainan', 'modes': modes};
+    final rows = jsonEncode([row('a', 'hsr'), row('b', {'x': 1}), row('c', ['hsr'])]);
+    SharedPreferences.setMockInitialValues({'tff_favorites': rows, 'tff_history': rows});
+
+    const storage = LocalStorageService();
+    final saved = await FavoritesService(storage: storage).load(userId: 'u1');
+    expect(saved.map((f) => f.id), ['c']);
+    final history = await HistoryService(storage: storage).load(userId: 'u1');
+    expect(history.map((h) => h.id), ['c']);
   });
 
   group('FavoritesService', () {

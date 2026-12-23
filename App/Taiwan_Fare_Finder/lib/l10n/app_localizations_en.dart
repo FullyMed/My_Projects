@@ -122,6 +122,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get favorites => 'Saved routes';
 
   @override
+  String favoritesFull(Object count) {
+    return 'You\'ve saved $count routes, the most the app can keep. Delete one to make room.';
+  }
+
+  @override
   String get history => 'History';
 
   @override
@@ -332,6 +337,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get routeSplitFareList =>
       'No single MRT price: two companies run these lines, and each one charges its own fare.';
+
+  @override
+  String modesFailed(Object modes) {
+    return 'Couldn\'t get a fare right now: $modes';
+  }
+
+  @override
+  String modesNotSaved(Object modes) {
+    return 'Not saved for offline use: $modes';
+  }
 
   @override
   String get estimatedShort => 'est.';

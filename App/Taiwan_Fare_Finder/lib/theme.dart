@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Bundled font family: five static weights (400-800) in `assets/fonts/`,
 /// declared in `pubspec.yaml`. No runtime download, no third-party origin.
@@ -261,6 +262,13 @@ ThemeData get lightTheme => _withFocusRings(ThemeData(
     foregroundColor: LightModeColors.lightOnSurface,
     elevation: 0,
     scrolledUnderElevation: 0,
+    // Set here because Flutter takes the transparent color above for black
+    // and would draw white icons on the pale page.
+    systemOverlayStyle: SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+    ),
   ),
   cardTheme: CardThemeData(
     elevation: 0,
@@ -312,6 +320,11 @@ ThemeData get darkTheme => _withFocusRings(ThemeData(
     foregroundColor: DarkModeColors.darkOnSurface,
     elevation: 0,
     scrolledUnderElevation: 0,
+    systemOverlayStyle: SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+    ),
   ),
   cardTheme: CardThemeData(
     elevation: 0,

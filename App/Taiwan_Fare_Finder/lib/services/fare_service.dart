@@ -17,7 +17,7 @@ import 'package:taiwan_fare_finder/services/tdx_fare_service.dart';
 import 'package:taiwan_fare_finder/utils/travel_duration.dart';
 
 class FareSearchResponse {
-  const FareSearchResponse({required this.results, required this.usedCache, this.warningCode, this.unservedModes = const [], this.splitFareModes = const []});
+  const FareSearchResponse({required this.results, required this.usedCache, this.warningCode, this.unservedModes = const [], this.splitFareModes = const [], this.failedModes = const []});
 
   final List<FareResult> results;
   final bool usedCache;
@@ -31,6 +31,10 @@ class FareSearchResponse {
   /// there is no single price (API mode only, e.g. Taipei Metro + Circular line).
   final List<TransportMode> splitFareModes;
 
+  /// Modes with no fare to show right now: the download failed, or offline mode
+  /// is on, and there is no saved fare either (API mode only).
+  final List<TransportMode> failedModes;
+
   /// Optional warning code to be surfaced non-blockingly by the UI.
   final String? warningCode;
 }
@@ -40,6 +44,17 @@ class FareCacheStats {
 
   final int cachedQueries;
   final int cachedResults;
+}
+
+/// What one mode of a search came to: exactly one of the four is set.
+class _ModeOutcome {
+  const _ModeOutcome(this.mode, {this.result, this.unserved = false, this.split = false, this.error});
+
+  final TransportMode mode;
+  final FareResult? result;
+  final bool unserved;
+  final bool split;
+  final Object? error;
 }
 
 class FareService {
@@ -66,12 +81,7 @@ class FareService {
   static const _cacheKey = 'tff_fare_cache';
   static const int _maxCachedQueries = 100;
 
-  /// Returned by [search] to indicate whether results came from cache, and
-  /// whether cache was used as a fallback after an online failure.
-  ///
-  /// When offline mode is enabled, [usedCache] will always be true.
-  /// When offline mode is disabled, [usedCacheFallback] can become true if the
-  /// online operation fails and cached results exist.
+  /// A download failed and at least one saved fare was shown in its place.
   static const String warningShowingCached = 'showing_cached_results';
 
   // NOTE: We intentionally do not seed mock cache anymore.
@@ -89,38 +99,38 @@ class FareService {
   }
 
   Future<FareSearchResponse> search({required RouteQuery query, required bool offline, required DataMode dataMode}) async {
-    final queryKey = query.cacheKey;
-
-    // 1) Strict cache-only when offline. Metro fares ship with the app, so a
-    // metro search needs no connection.
-    final metroOnly = query.modes.length == 1 && query.modes.single == TransportMode.mrt;
-    if (offline && !(metroOnly && dataMode == DataMode.api)) {
-      final cached = await getCachedForQueryKey(queryKey, userId: query.userId);
-      return FareSearchResponse(results: cached.map((e) => e.copyWith(source: FareSource.cache)).toList(), usedCache: true);
+    if (offline) {
+      return dataMode == DataMode.api ? _searchApiOffline(query) : _searchSaved(query);
     }
+    if (dataMode == DataMode.api) return _searchApi(query);
 
-    // 2) "Online" path.
-    try {
-      final unserved = <TransportMode>[];
-      final split = <TransportMode>[];
-      final results = switch (dataMode) {
-        DataMode.api => await _searchApi(query: query, unserved: unserved, split: split),
-        DataMode.mock => _searchMock(query: query),
-      };
-      await replaceCache(userId: query.userId, queryKey: queryKey, results: results);
-      return FareSearchResponse(results: results, usedCache: false, unservedModes: unserved, splitFareModes: split);
-    } catch (e) {
-      debugPrint('FareService: online search failed, attempting cache fallback: $e');
-      final cached = await getCachedForQueryKey(queryKey, userId: query.userId);
-      if (cached.isNotEmpty) {
-        return FareSearchResponse(
-          results: cached.map((e) => e.copyWith(source: FareSource.cache)).toList(),
-          usedCache: true,
-          warningCode: warningShowingCached,
-        );
+    final results = _searchMock(query: query);
+    await replaceCache(userId: query.userId, queryKey: query.cacheKey, results: results);
+    return FareSearchResponse(results: results, usedCache: false);
+  }
+
+  Future<List<FareResult>> _savedFor(RouteQuery query) async => [
+        for (final r in await getCachedForQueryKey(query.cacheKey, userId: query.userId)) r.copyWith(source: FareSource.cache),
+      ];
+
+  Future<FareSearchResponse> _searchSaved(RouteQuery query) async => FareSearchResponse(results: await _savedFor(query), usedCache: true);
+
+  /// Offline in API mode: saved fares, plus the metro fares that ship with the
+  /// app. Nothing is written, so what an online search saved stays as it was.
+  Future<FareSearchResponse> _searchApiOffline(RouteQuery query) async {
+    final saved = await _savedFor(query);
+    final outcomes = <_ModeOutcome>[];
+    var neededSaved = false;
+    for (final mode in query.modes) {
+      if (mode == TransportMode.mrt || !_serves(query, mode)) {
+        outcomes.add(await _fetchMode(query, mode));
+        continue;
       }
-      rethrow;
+      neededSaved = true;
+      final row = saved.where((r) => r.mode == mode).firstOrNull;
+      outcomes.add(_ModeOutcome(mode, result: row, error: row == null ? 'not saved' : null));
     }
+    return _respond(outcomes, usedCache: neededSaved);
   }
 
   List<FareResult> _searchMock({required RouteQuery query}) {
@@ -133,16 +143,58 @@ class FareService {
     return out;
   }
 
-  /// Live HSR/TRA via TDX, metro from the bundled table, the rest mocked. A mode
-  /// that doesn't serve this route is added to [unserved] and skipped, one
-  /// without a single price to [split]. Any other failure propagates so
-  /// [search] can fall back to cache.
-  Future<List<FareResult>> _searchApi({required RouteQuery query, required List<TransportMode> unserved, required List<TransportMode> split}) async {
-    final results = <FareResult>[];
+  /// Live HSR/TRA via TDX, metro from the bundled table, the rest mocked, all
+  /// at the same time. A mode that fails shows its saved fare; without one it
+  /// ends up in [FareSearchResponse.failedModes]. Throws only when a mode
+  /// failed and there is nothing at all to show.
+  Future<FareSearchResponse> _searchApi(RouteQuery query) async {
+    var outcomes = await Future.wait(query.modes.map((mode) => _fetchMode(query, mode)));
 
-    for (final mode in query.modes) {
-      try {
-        results.add(switch (mode) {
+    var usedCache = false;
+    if (outcomes.any((o) => o.error != null)) {
+      // Made-up fares from an earlier Mock search never stand in for real ones.
+      final saved = (await _savedFor(query)).where((r) => !r.isMock).toList();
+      outcomes = [
+        for (final o in outcomes)
+          if (o.error != null && saved.any((r) => r.mode == o.mode)) _ModeOutcome(o.mode, result: saved.firstWhere((r) => r.mode == o.mode)) else o,
+      ];
+      usedCache = outcomes.any((o) => o.result?.source == FareSource.cache);
+    }
+
+    final response = _respond(outcomes, usedCache: usedCache, warningCode: usedCache ? warningShowingCached : null);
+    if (response.results.isEmpty && response.failedModes.isNotEmpty) {
+      throw Exception('no fares for ${query.cacheKey}: ${outcomes.firstWhere((o) => o.error != null).error}');
+    }
+    await replaceCache(userId: query.userId, queryKey: query.cacheKey, results: response.results);
+    return response;
+  }
+
+  FareSearchResponse _respond(List<_ModeOutcome> outcomes, {required bool usedCache, String? warningCode}) => FareSearchResponse(
+        results: [for (final o in outcomes) if (o.result case final r?) r],
+        usedCache: usedCache,
+        warningCode: warningCode,
+        unservedModes: [for (final o in outcomes) if (o.unserved) o.mode],
+        splitFareModes: [for (final o in outcomes) if (o.split) o.mode],
+        failedModes: [for (final o in outcomes) if (o.error != null) o.mode],
+      );
+
+  /// Whether [mode] can make this trip, as far as the app knows by itself.
+  bool _serves(RouteQuery query, TransportMode mode) => switch (mode) {
+        TransportMode.hsr || TransportMode.tra => _tdx.serves(query, mode),
+        // Nobody rides one for hours, so don't make up a price for it.
+        TransportMode.youBike => _estimateDistanceKm(query.origin, query.destination) <= _maxYouBikeKm,
+        TransportMode.mrt || TransportMode.bus => true,
+      };
+
+  static const _maxYouBikeKm = 30;
+
+  /// One mode of an API search. Never throws: what went wrong is in the outcome.
+  Future<_ModeOutcome> _fetchMode(RouteQuery query, TransportMode mode) async {
+    try {
+      if (!_serves(query, mode)) return _ModeOutcome(mode, unserved: true);
+      return _ModeOutcome(
+        mode,
+        result: switch (mode) {
           TransportMode.hsr || TransportMode.tra => await _tdx.fetch(query: query, mode: mode),
           TransportMode.mrt => await _metro.fetch(query),
           TransportMode.bus || TransportMode.youBike => _mock(
@@ -152,16 +204,16 @@ class FareService {
               distanceKm: _estimateDistanceKm(query.origin, query.destination),
               now: DateTime.now(),
             ),
-        });
-      } on RouteNotServedException catch (e) {
-        debugPrint('FareService: $e');
-        unserved.add(mode);
-      } on SplitFareException catch (e) {
-        debugPrint('FareService: $e');
-        split.add(mode);
-      }
+        },
+      );
+    } on RouteNotServedException {
+      return _ModeOutcome(mode, unserved: true);
+    } on SplitFareException {
+      return _ModeOutcome(mode, split: true);
+    } catch (e) {
+      debugPrint('FareService: ${mode.storageKey} failed: $e');
+      return _ModeOutcome(mode, error: e);
     }
-    return results;
   }
 
   Future<FareCacheStats> getCacheStats({required String userId}) async {
@@ -267,10 +319,13 @@ class FareService {
     final rng = Random(seed);
 
     final baseAdult = _adultFareByBand(mode: mode, distanceKm: distanceKm);
-    final adult = _applyStablePctJitter(baseAdult, rng, minPct: -0.03, maxPct: 0.03);
-    final student = max(10, (adult * 0.85).round());
-    final child = max(10, (adult * 0.5).round());
-    final senior = max(10, (adult * 0.8).round());
+    // YouBike has one price for everyone, in exact NT$10 steps.
+    final onePrice = mode == TransportMode.youBike;
+    final jittered = _applyStablePctJitter(baseAdult, rng, minPct: -0.03, maxPct: 0.03);
+    final adult = onePrice ? baseAdult : jittered;
+    final student = onePrice ? null : max(10, (adult * 0.85).round());
+    final child = onePrice ? null : max(10, (adult * 0.5).round());
+    final senior = onePrice ? null : max(10, (adult * 0.8).round());
 
     final baseMinutes = _durationByMode(mode: mode, distanceKm: distanceKm);
     final minutes = max(6, _applyStablePctJitter(baseMinutes, rng, minPct: -0.06, maxPct: 0.08));
@@ -331,16 +386,32 @@ class FareService {
       estimateTravelMinutes(mode: mode, distanceKm: distanceKm);
 
   int _adultFareByBand({required TransportMode mode, required int distanceKm}) {
+    if (mode == TransportMode.youBike) return _youBikeFare(distanceKm);
+    // Past city range it's a coach: about NT$1.75 a km (Taipei to Taichung
+    // about NT$300, to Kaohsiung about NT$625 in 2025).
+    if (mode == TransportMode.bus && distanceKm > cityBusMaxKm) return (distanceKm * 1.75).round();
+
     final band = _distanceBand(distanceKm);
     // Publish-ready “believable” band tables.
     // Bands: 0-10, 11-30, 31-80, 81-200, 201+
     return switch (mode) {
       TransportMode.bus => [15, 22, 35, 55, 75][band],
       TransportMode.mrt => [20, 32, 48, 65, 88][band],
-      TransportMode.youBike => [10, 10, 16, 28, 40][band],
       TransportMode.tra => [60, 92, 138, 198, 285][band],
       TransportMode.hsr => [120, 260, 420, 720, 1080][band],
+      TransportMode.youBike => throw ArgumentError('priced by _youBikeFare'),
     };
+  }
+
+  /// YouBike charges per started half hour: NT$10 for the first 4 hours, then
+  /// NT$20 up to 8 hours, then NT$40.
+  int _youBikeFare(int distanceKm) {
+    final halfHours = (rideMinutes(mode: TransportMode.youBike, distanceKm: distanceKm) / 30).ceil();
+    var fare = 0;
+    for (var i = 0; i < halfHours; i++) {
+      fare += i < 8 ? 10 : (i < 16 ? 20 : 40);
+    }
+    return fare;
   }
 
   int _distanceBand(int distanceKm) {

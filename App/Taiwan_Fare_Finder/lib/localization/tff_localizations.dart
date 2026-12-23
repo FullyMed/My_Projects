@@ -57,6 +57,7 @@ class TffLocalizations {
   String get favorite => _t('favorite');
   String get unfavorite => _t('unfavorite');
   String get favorites => _t('favorites');
+  String favoritesFull(int count) => _t('favoritesFull').replaceAll('{count}', '$count');
   String get history => _t('history');
   String get emptyFavorites => _t('emptyFavorites');
   String get emptyFavoritesBody => _t('emptyFavoritesBody');
@@ -151,6 +152,10 @@ class TffLocalizations {
   String get routeSplitFareTitle => _t('routeSplitFareTitle');
   String get routeSplitFareBody => _t('routeSplitFareBody');
   String get routeSplitFareList => _t('routeSplitFareList');
+
+  // A mode with no fare to show in a comparison (API mode)
+  String modesFailed(String modes) => _t('modesFailed').replaceAll('{modes}', modes);
+  String modesNotSaved(String modes) => _t('modesNotSaved').replaceAll('{modes}', modes);
 
   // Transfers
   String get transferDirect => _t('transferDirect');

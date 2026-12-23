@@ -122,6 +122,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get favorites => 'Rute tersimpan';
 
   @override
+  String favoritesFull(Object count) {
+    return 'Anda sudah menyimpan $count rute, batas maksimal aplikasi ini. Hapus satu untuk menyimpan rute baru.';
+  }
+
+  @override
   String get history => 'Riwayat';
 
   @override
@@ -332,6 +337,16 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get routeSplitFareList =>
       'Tidak ada satu harga MRT: jalurnya dikelola dua perusahaan dengan tarif masing-masing.';
+
+  @override
+  String modesFailed(Object modes) {
+    return 'Tarif belum bisa diambil: $modes';
+  }
+
+  @override
+  String modesNotSaved(Object modes) {
+    return 'Belum tersimpan untuk offline: $modes';
+  }
 
   @override
   String get estimatedShort => 'perkiraan';

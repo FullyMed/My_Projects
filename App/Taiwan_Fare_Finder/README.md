@@ -10,11 +10,11 @@ A Flutter app that shows what a trip across Taiwan costs before you go. You pick
 - Show the fares TDX publishes. Child and senior are the real concession fares. Student and early-bird discounts depend on the train, so a note says so instead of a guess. A TRA result shows the express price and what a local train costs.
 - Say when a trip has no single price. Some metro trips use two companies that each charge their own fare.
 - Save routes you take often, and keep a history of recent searches. Re-running a saved route opens it on Search (one mode) or Compare (several modes) with the form filled in.
-- Work offline. The app caches your last 100 searches in `shared_preferences`, and offline mode shows only those.
+- Work offline. The app caches your last 100 searches in `shared_preferences`, and offline mode shows those. Metro fares work offline for any route, because they ship with the app.
 - Speak English, Traditional Chinese and Indonesian, including the city names in saved routes.
 - Fit phones, tablets and desktops: a bottom bar on narrow screens, a side rail on wide ones, and two-column pages from 840 dp.
 - Show shimmer placeholders shaped like the real content while results load, and a themed 404 page for unknown routes.
-- Work for everyone: every text passes WCAG AA contrast in light and dark mode, tap targets are at least 48 dp, layouts hold up at 200% system text (prices shrink to fit rather than get cut off), keyboard users on web and desktop get a visible focus ring, screen readers hear what each control is and whether it's selected, and the OS "reduce motion" setting turns off movement.
+- Work for everyone: every text passes WCAG AA contrast in light and dark mode, tap targets are at least 48 dp, layouts hold up at 200% system text (text wraps or shrinks to fit rather than get cut off), keyboard users on web and desktop get a visible focus ring, screen readers hear what each control is and whether it's selected, and the OS "reduce motion" setting turns off movement.
 - Include a Terms of Use and a Privacy Policy, both translated, that say what the app stores and what it sends in API mode.
 
 ---
@@ -33,7 +33,7 @@ python scripts/update_stations.py check   # lists new, renamed and closed statio
 python scripts/update_stations.py build   # rewrites the app's files and the proxy's station list
 ```
 
-Then run the tests and redeploy the proxy.
+Then run the tests, and redeploy the proxy if its station list changed.
 
 ---
 
@@ -47,11 +47,11 @@ Then run the tests and redeploy the proxy.
 | Bus | Mock estimate |
 | YouBike | Mock estimate |
 
-The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). Metro fares are in `assets/stations/metro.json`, so they also work offline. Bus and YouBike use a seeded mock, so the same route always gets the same numbers. A new install starts in API mode if the build has a proxy URL or (except on web) TDX credentials. You can switch to Mock mode in Settings, where every price is made up. If a live request fails, the app falls back to the results it cached earlier. Saved estimates keep their "Mock data" badge.
+The app fetches HSR and TRA fares from Taiwan's [TDX platform](https://tdx.transportdata.tw/). Metro fares are in `assets/stations/metro.json`, so they also work offline. Bus and YouBike use a seeded mock, so the same route always gets the same numbers. A new install starts in API mode if the build has a proxy URL or (except on web) TDX credentials. You can switch to Mock mode in Settings, where every price is made up. If one mode's live request fails, the others still show, and the app uses the fare it saved earlier for that mode if it has one. Saved estimates keep their "Mock data" badge.
 
 TDX allows only about 5 calls a minute per key, so the app doesn't ask for single routes. It downloads one table for all HSR fares and one per TRA starting station (about 16 KB compressed), keeps them for 12 hours and looks your route up on the device. The free TDX plan also has a monthly limit, so the proxy keeps fare tables for a week.
 
-When a place has no station for a mode, the app marks that mode as not served on this route and still shows the others. Keelung has no HSR station, for example. New Taipei uses Banqiao station, so a trip between New Taipei and Banqiao isn't served by HSR or TRA.
+When a place has no station for a mode, the app marks that mode as not served on this route and still shows the others. Keelung has no HSR station, for example. YouBike counts as not served past 30 km. New Taipei uses Banqiao station, so a trip between New Taipei and Banqiao isn't served by HSR or TRA.
 
 ---
 
@@ -117,9 +117,10 @@ lib/
 
 test/
 ├── fixtures/        # real TDX responses (THSR and TRA fares, a timetable sample)
+├── localization/    # the four ARB files match each other and have getters
 ├── services/        # TDX parsing, metro fares, FareService (mock, API, cache, offline, LRU), favorites and history, station search
 ├── controllers/     # stale-response guard, Search and Compare staying separate
-└── widgets/         # full-app flows, the station picker, overflow checks (phone, desktop, 200% text), keyboard focus
+└── widgets/         # full-app flows, the station picker, overflow and cut-off text checks (phone, sideways, desktop, 200% text), keyboard focus
 ```
 
 ---
@@ -157,7 +158,7 @@ The app's copy follows a plain, friendly style: short sentences, written to "you
 flutter pub get       # install dependencies
 flutter run           # run on a connected device or emulator
 flutter analyze       # lint
-flutter test          # unit and widget tests (81, no network needed)
+flutter test          # unit and widget tests (103, no network needed)
 python scripts/update_stations.py check   # compare the app's stations with a new TDX snapshot
 python scripts/gen_fonts.py      # regenerate the static font weights (needs fontTools)
 flutter gen-l10n      # regenerate the ARB stubs (rarely needed)
@@ -173,6 +174,8 @@ flutter build ios --release \
   --obfuscate --split-debug-info=build/symbols
 ```
 
+GitHub Actions runs analyze and both test suites on every push that touches this project (`.github/workflows/taiwan-fare-finder.yml` at the repo root). It needs no secrets and never deploys.
+
 Run `dart format` on new files only. Most existing files predate the formatter, and formatting the whole project rewraps about 50 of them.
 
 The main `android/app/src/main/AndroidManifest.xml` must keep the `INTERNET` permission. Flutter's template only adds it to the debug and profile manifests, and without it a release build can't reach the proxy at all.
@@ -187,10 +190,10 @@ A Play Store build also needs `android/key.properties` (gitignored) with `storeP
 - [ ] Host the Privacy Policy and a support page at public URLs. Both stores want a URL, and an in-app screen doesn't count. The text is ready in `lib/pages/privacy_page.dart` and the `privacy*` ARB keys. The store listing files list every field that's still empty.
 - [ ] Confirm category, age rating and price for both stores. The store listing files suggest Travel, Everyone/4+ and Free, and Felix still needs to say yes.
 - [ ] Set up Android release signing. Create the upload keystore and fill in `android/key.properties`.
-- [x] Run the app on an Android emulator. Done 2026-10-24 on a Pixel 6 (Android 14) with a release build. It caught a missing `INTERNET` permission that broke every live search in release builds, plus fixes for TalkBack, the place picker, 200% text and some Indonesian wording. See "Open items" in [`CLAUDE.md`](CLAUDE.md).
+- [x] Run the app on an Android emulator. Done 2026-10-24 on a Pixel 6 (Android 14) with a release build. It caught a missing `INTERNET` permission that broke every live search in release builds, plus fixes for TalkBack, the place picker, 200% text and some Indonesian wording. See "Open items" in [`CLAUDE.md`](CLAUDE.md). It ran again on 2026-12-23 after the Flutter and Gradle upgrade.
 - [ ] Try it on a real Android phone and on iOS.
-- [ ] `.flutter-plugins-dependencies` is committed even though `.gitignore` lists it. Remove it from the index with `git rm --cached .flutter-plugins-dependencies`.
-- [ ] Redeploy the proxy (changed 2026-12-17): `npx wrangler deploy` in `proxy/`, then check that `/health` shows `"rateLimit": true`. The new version keeps fares for a week, refuses anything the app doesn't ask for, and keeps a 30-day backup. The app works with the old one too, but uses more of the monthly TDX quota. See [`proxy/README.md`](proxy/README.md).
+- [ ] Three generated files are committed even though `.gitignore` lists them. Remove them from the index with `git rm --cached .flutter-plugins-dependencies android/.kotlin/errors/errors-1768552462455.log android/build/reports/problems/problems-report.html`.
+- [ ] Redeploy the proxy (changed 2026-12-23): `npx wrangler deploy` in `proxy/`, then check that `/health` shows `"rateLimit": true`. The new version stops waiting for a stalled TDX early enough to send its backup copy. The app works with the old one too. See [`proxy/README.md`](proxy/README.md).
 - [ ] After 2026-12-18, run `fetch` and `check` from `scripts/update_stations.py`. TDX said it was changing the Danhai and Ankeng light rail data that day.
 - [ ] Rotate the old TDX client secret and update the Worker secret (see [`SECURITY.md`](SECURITY.md)).
 - [x] Remove dead code (2026-10-24): the unused `TffFareTable` widget, the `api_not_ready` error nothing could trigger, seven strings no screen showed, and the stale `architecture.md`, `design_system.md` and `ui_components_notes.md`. `CLAUDE.md` and this README are the references.

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,13 @@ final _traOk = MockClient((req) async {
   }
   return http.Response('nope', 404);
 });
+
+/// One row the fixture doesn't have: Taipei to Banqiao.
+final _traBanqiao = MockClient((req) async => http.Response.bytes(
+    utf8.encode('[{"OriginStationID":"1000","DestinationStationID":"1020",'
+        '"Fares":[{"TicketType":"成自","Price":23},'
+        '{"TicketType":"成復","Price":15}]}]'),
+    200));
 
 final _offline =
     MockClient((_) async => throw const SocketException('no network'));
@@ -136,13 +145,164 @@ void main() {
     expect(res.results.single.source, FareSource.official);
     expect(res.results.single.isMock, isFalse);
 
-    // With other modes in the search, offline stays cache-only.
-    final mixed = await s.search(
-        query: _q('trtc:r02', 'trtc:bl18',
-            [TransportMode.mrt, TransportMode.bus]),
+    // Mock mode has no official metro fares, so there offline is cache-only.
+    final mock =
+        await s.search(query: q, offline: true, dataMode: DataMode.mock);
+    expect(mock.results, isEmpty);
+  });
+
+  test('offline: a mixed search still shows the metro fare, and says what is '
+      'not saved', () async {
+    final s = _service(client: _offline);
+    final q = _q('Taipei', 'trtc:bl18',
+        [TransportMode.hsr, TransportMode.tra, TransportMode.mrt]);
+    final res = await s.search(query: q, offline: true, dataMode: DataMode.api);
+
+    expect(res.results.map((r) => r.mode), [TransportMode.mrt]);
+    expect(res.results.single.source, FareSource.official);
+    // Taipei City Hall has no HSR or TRA station: that isn't "not saved".
+    expect(res.unservedModes, [TransportMode.hsr, TransportMode.tra]);
+    expect(res.failedModes, isEmpty);
+
+    final banqiao = await s.search(
+        query: _q('Taipei', 'Banqiao',
+            [TransportMode.hsr, TransportMode.tra, TransportMode.mrt]),
         offline: true,
         dataMode: DataMode.api);
-    expect(mixed.results, isEmpty);
+    expect(banqiao.results.map((r) => r.mode), [TransportMode.mrt]);
+    expect(banqiao.failedModes, [TransportMode.hsr, TransportMode.tra]);
+    expect(banqiao.unservedModes, isEmpty);
+    // Reading offline saves nothing, so a later search isn't cut short.
+    expect((await s.getCacheStats(userId: 'u1')).cachedQueries, 0);
+  });
+
+  test('offline: saved fares and the metro fare come in the order asked for',
+      () async {
+    final q = _q('Taipei', 'Banqiao', [TransportMode.mrt, TransportMode.tra]);
+    await _service(client: _traBanqiao)
+        .search(query: q, offline: false, dataMode: DataMode.api);
+    final res = await _service(client: _offline)
+        .search(query: q, offline: true, dataMode: DataMode.api);
+    expect(res.results.map((r) => (r.mode, r.source)), [
+      (TransportMode.mrt, FareSource.official),
+      (TransportMode.tra, FareSource.cache),
+    ]);
+    expect(res.failedModes, isEmpty);
+  });
+
+  test('API mode: one mode that fails does not take the others with it',
+      () async {
+    // TRA answers, HSR gets an error.
+    final s = _service(client: _traOk);
+    final q = _q('Taipei', 'Kaohsiung',
+        [TransportMode.hsr, TransportMode.tra, TransportMode.bus]);
+    final res =
+        await s.search(query: q, offline: false, dataMode: DataMode.api);
+    expect(res.results.map((r) => r.mode), [TransportMode.tra, TransportMode.bus]);
+    expect(res.results.first.source, FareSource.live);
+    expect(res.failedModes, [TransportMode.hsr]);
+    expect(res.unservedModes, isEmpty);
+    expect(res.usedCache, isFalse);
+  });
+
+  test('API mode: a mode that fails uses its own saved fare, still kept',
+      () async {
+    final q = _q('Taipei', 'Kaohsiung', [TransportMode.tra, TransportMode.bus]);
+    final first = await _service(client: _traOk)
+        .search(query: q, offline: false, dataMode: DataMode.api);
+
+    // Twice: the first failure must not drop the saved fare.
+    for (var i = 0; i < 2; i++) {
+      final res = await _service(client: _offline)
+          .search(query: q, offline: false, dataMode: DataMode.api);
+      expect(res.results.map((r) => (r.mode, r.source)), [
+        (TransportMode.tra, FareSource.cache),
+        (TransportMode.bus, FareSource.mock),
+      ]);
+      expect(res.results.first.fares.adult, 994);
+      expect(res.results.first.fetchedAt, first.results.first.fetchedAt);
+      expect(res.failedModes, isEmpty);
+      expect(res.warningCode, FareService.warningShowingCached);
+    }
+  });
+
+  test('API mode: a made-up HSR or TRA fare never stands in for a failed one',
+      () async {
+    final s = _service(client: _offline);
+    final q = _q('Taipei', 'Kaohsiung', [TransportMode.tra, TransportMode.bus]);
+    await s.search(query: q, offline: false, dataMode: DataMode.mock);
+    final res =
+        await s.search(query: q, offline: false, dataMode: DataMode.api);
+    expect(res.results.map((r) => r.mode), [TransportMode.bus]);
+    expect(res.failedModes, [TransportMode.tra]);
+  });
+
+  test('API mode: the modes are fetched at the same time', () async {
+    final started = <String>[];
+    final gate = Completer<void>();
+    final s = _service(client: MockClient((req) async {
+      started.add(req.url.path.split('/v2/').last);
+      await gate.future;
+      return http.Response('nope', 502);
+    }));
+    final search = s.search(
+        query: _q('Taipei', 'Kaohsiung', [TransportMode.hsr, TransportMode.tra]),
+        offline: false,
+        dataMode: DataMode.api);
+    final failed = expectLater(search, throwsA(anything));
+    for (var i = 0; i < 100 && started.length < 3; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(started, unorderedEquals(
+        ['Rail/THSR/ODFare', 'Rail/THSR/GeneralTimetable', 'Rail/TRA/ODFare']));
+    gate.complete();
+    await failed;
+  });
+
+  test('bus: a long trip is priced and timed like a coach', () async {
+    final s = _service();
+    Future<FareResult> bus(String a, String b) async => (await s.search(
+            query: _q(a, b, [TransportMode.bus]),
+            offline: false,
+            dataMode: DataMode.mock))
+        .results
+        .single;
+
+    // Coaches list about NT$300 to Taichung and NT$625 to Kaohsiung.
+    final taichung = await bus('Taipei', 'Taichung');
+    expect(taichung.fares.adult, inInclusiveRange(250, 350));
+    expect(taichung.durationMinutes, inInclusiveRange(120, 200));
+    final kaohsiung = await bus('Taipei', 'Kaohsiung');
+    expect(kaohsiung.fares.adult, inInclusiveRange(550, 700));
+    expect(kaohsiung.durationMinutes, inInclusiveRange(270, 360));
+    // A city bus stays a city bus.
+    expect((await bus('trtc:r02', 'trtc:bl18')).fares.adult, lessThan(20));
+  });
+
+  test('YouBike: NT\$10 per started half hour, no concession prices', () async {
+    final s = _service();
+    final r = (await s.search(
+            query: _q('Taipei', 'Banqiao', [TransportMode.youBike]),
+            offline: false,
+            dataMode: DataMode.mock))
+        .results
+        .single;
+    // 8 to 12 km at 14 km/h is 34 to 51 minutes: two half hours.
+    expect(r.distanceKm, inInclusiveRange(8, 13));
+    expect(r.fares.adult, 20);
+    expect(r.fares.student, isNull);
+    expect(r.fares.child, isNull);
+    expect(r.fares.senior, isNull);
+  });
+
+  test('API mode: nobody rides a YouBike from Taipei to Kaohsiung', () async {
+    final res = await _service(client: _traOk).search(
+        query: _q('Taipei', 'Kaohsiung',
+            [TransportMode.tra, TransportMode.youBike]),
+        offline: false,
+        dataMode: DataMode.api);
+    expect(res.results.map((r) => r.mode), [TransportMode.tra]);
+    expect(res.unservedModes, [TransportMode.youBike]);
   });
 
   test('API mode: a trip on two companies\' metros is not called unserved',

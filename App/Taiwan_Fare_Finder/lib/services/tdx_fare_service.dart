@@ -19,6 +19,7 @@ class TdxFareService {
     required this.authService,
     this.proxyBaseUrl = '',
     this.requestTimeout = const Duration(seconds: 15),
+    this.timetableGrace = const Duration(seconds: 4),
     StationTables? stations,
     http.Client? client,
   })  : _stations = stations ?? StationTables(),
@@ -40,6 +41,10 @@ class TdxFareService {
   /// `http` has no timeout of its own, so without this a stalled connection
   /// would leave the search loading forever.
   final Duration requestTimeout;
+
+  /// How long the HSR fare waits for the timetable once it's there itself. The
+  /// timetable only gives the travel time, which can be estimated.
+  final Duration timetableGrace;
 
   static const _directBase = 'https://tdx.transportdata.tw/api/basic/v2';
 
@@ -95,6 +100,16 @@ class TdxFareService {
     if (_useProxy) return const {};
     final token = await authService.getToken();
     return {'Authorization': 'Bearer $token'};
+  }
+
+  /// Whether [mode] (HSR or TRA) can make this trip. Needs no connection.
+  bool serves(RouteQuery query, TransportMode mode) {
+    try {
+      _stationPair(mode == TransportMode.hsr ? 'THSR' : 'TRA', query, mode: mode);
+      return true;
+    } on RouteNotServedException {
+      return false;
+    }
   }
 
   String _requireStationId(String system, String place,
@@ -191,19 +206,23 @@ class TdxFareService {
     final distanceKm =
         max(1, (hsrLineKm[originId]! - hsrLineKm[destId]!).abs());
 
+    // Both tables at once, so a first search waits for the slower one, not for
+    // one after the other. Errors end here: the time has an estimate.
+    final timetable =
+        _fetchHsrDuration(originId: originId, destId: destId).then<int?>(
+            (minutes) => minutes, onError: (Object e) {
+      debugPrint('TdxFareService: HSR duration fetch failed: $e');
+      return null;
+    });
+
     final table = await _table(_hsrFares);
     final fares = _hsrFare(
         _faresFor(table, _hsrFares, originId: originId, destId: destId));
 
-    int duration;
-    try {
-      duration = await _fetchHsrDuration(originId: originId, destId: destId);
-    } catch (e) {
-      debugPrint(
-          'TdxFareService: HSR duration fetch failed, using estimate: $e');
-      duration =
-          estimateTravelMinutes(mode: TransportMode.hsr, distanceKm: distanceKm);
-    }
+    final duration =
+        await timetable.timeout(timetableGrace, onTimeout: () => null) ??
+            estimateTravelMinutes(
+                mode: TransportMode.hsr, distanceKm: distanceKm);
 
     return FareResult(
       id: 'api_hsr_${originId}_$destId',

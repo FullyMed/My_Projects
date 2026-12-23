@@ -230,8 +230,6 @@ class _WideLayout extends StatelessWidget {
                         Flexible(
                           child: Text(
                             l10n.history,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
@@ -568,8 +566,6 @@ class _RouteTile extends StatelessWidget {
                       .textTheme
                       .titleMedium
                       ?.copyWith(fontWeight: FontWeight.w700),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -578,8 +574,6 @@ class _RouteTile extends StatelessWidget {
                       .textTheme
                       .bodySmall
                       ?.copyWith(color: cs.onSurfaceVariant),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             );
@@ -665,8 +659,7 @@ Future<bool?> _confirmClearHistory(BuildContext context) async {
     context: context,
     builder: (context) {
       return AlertDialog(
-        title: Text(l10n.clearHistory,
-            maxLines: 2, overflow: TextOverflow.ellipsis),
+        title: Text(l10n.clearHistory),
         content: Text(
           l10n.confirmDialogBody,
           style: Theme.of(context)

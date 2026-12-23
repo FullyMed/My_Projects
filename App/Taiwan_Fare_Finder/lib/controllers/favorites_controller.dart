@@ -76,15 +76,19 @@ class FavoritesController extends ChangeNotifier {
     return found.isEmpty ? null : found.first.id;
   }
 
-  Future<void> toggleFavorite({
+  /// Returns false when the route wasn't saved because the list is full.
+  Future<bool> toggleFavorite({
     required String origin,
     required String destination,
     required List<TransportMode> modes,
   }) async {
-    if (_userId == null) return;
+    if (_userId == null) return true;
 
     final existingId =
         favoriteIdFor(origin: origin, destination: destination, modes: modes);
+    if (existingId == null && _favorites.length >= FavoritesService.maxItems) {
+      return false;
+    }
 
     try {
       if (existingId != null) {
@@ -106,6 +110,7 @@ class FavoritesController extends ChangeNotifier {
     }
 
     notifyListeners();
+    return true;
   }
 
   Future<void> remove(String favoriteId) async {

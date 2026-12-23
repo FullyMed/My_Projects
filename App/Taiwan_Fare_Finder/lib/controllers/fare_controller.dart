@@ -26,6 +26,8 @@ class FareController extends ChangeNotifier {
   List<FareResult> _results = const [];
   List<TransportMode> _unservedModes = const [];
   List<TransportMode> _splitFareModes = const [];
+  List<TransportMode> _failedModes = const [];
+  bool _lastSearchOffline = false;
   String? _error;
   String? _snackMessage;
   int _cachedQueries = 0;
@@ -45,6 +47,12 @@ class FareController extends ChangeNotifier {
 
   /// Modes from the last search with no single price (API mode only).
   List<TransportMode> get splitFareModes => _splitFareModes;
+
+  /// Modes from the last search with no fare to show: the download failed, or
+  /// it ran offline ([lastSearchOffline]), and nothing was saved (API mode
+  /// only).
+  List<TransportMode> get failedModes => _failedModes;
+  bool get lastSearchOffline => _lastSearchOffline;
 
   /// Error message key (localized in UI).
   ///
@@ -84,6 +92,7 @@ class FareController extends ChangeNotifier {
     _results = const [];
     _unservedModes = const [];
     _splitFareModes = const [];
+    _failedModes = const [];
     _error = null;
     _snackMessage = null;
 
@@ -115,9 +124,11 @@ class FareController extends ChangeNotifier {
     _hasSearched = true;
     _loading = true;
     _lastQuery = query;
+    _lastSearchOffline = offline;
     _results = const [];
     _unservedModes = const [];
     _splitFareModes = const [];
+    _failedModes = const [];
     _error = null;
     _snackMessage = null;
     notifyListeners();
@@ -125,6 +136,7 @@ class FareController extends ChangeNotifier {
     List<FareResult> results = const [];
     List<TransportMode> unserved = const [];
     List<TransportMode> split = const [];
+    List<TransportMode> failed = const [];
     String? error;
     String? snack;
     try {
@@ -137,6 +149,7 @@ class FareController extends ChangeNotifier {
       results = res.results;
       unserved = res.unservedModes;
       split = res.splitFareModes;
+      failed = res.failedModes;
 
       if (offline && res.usedCache && res.results.isEmpty) {
         error = 'offline_no_cache';
@@ -156,6 +169,7 @@ class FareController extends ChangeNotifier {
     _results = results;
     _unservedModes = unserved;
     _splitFareModes = split;
+    _failedModes = failed;
     _error = error;
     _snackMessage = snack;
     _loading = false;
@@ -207,6 +221,7 @@ class FareController extends ChangeNotifier {
     _results = const [];
     _unservedModes = const [];
     _splitFareModes = const [];
+    _failedModes = const [];
     _error = null;
     _hasSearched = false;
     _lastQuery = null;

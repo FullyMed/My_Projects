@@ -21,7 +21,7 @@ class RouteQuery {
   Map<String, dynamic> toJson() => {"id": id, "userId": userId, "origin": origin, "destination": destination, "modes": modes.map((e) => e.storageKey).toList(), "created_at": createdAt.toIso8601String(), "updated_at": updatedAt.toIso8601String()};
 
   static RouteQuery fromJson(Map<String, dynamic> json) {
-    final raw = (json["modes"] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+    final raw = json["modes"] is List ? (json["modes"] as List).map((e) => e.toString()).toList() : <String>[];
     final modes = raw.map(TransportModeX.fromStorageKey).whereType<TransportMode>().toList();
     return RouteQuery(id: (json["id"] ?? "").toString(), userId: (json["userId"] ?? "").toString(), origin: (json["origin"] ?? "").toString(), destination: (json["destination"] ?? "").toString(), modes: modes, createdAt: _dt(json["created_at"]) ?? DateTime.now(), updatedAt: _dt(json["updated_at"]) ?? DateTime.now());
   }

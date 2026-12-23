@@ -8,7 +8,7 @@ This Worker keeps the TDX `client_id` and `client_secret` out of the app. The Fl
 | `Rail/THSR/GeneralTimetable`: the HSR timetable | 1 day |
 | `Rail/TRA/ODFare` with `$filter=OriginStationID eq '1000'`: TRA fares from one station | 7 days |
 
-A backup copy stays for 30 days and is served, with an `X-TFF-Stale: 1` header, only when TDX can't answer. Cached answers carry an `Age` header, which the app uses to show how old a fare is.
+A backup copy stays for 30 days and is served, with an `X-TFF-Stale: 1` header, only when TDX can't answer. The Worker waits 4 seconds for a token and 8 seconds for a table. Keep the sum under 15 seconds, because that's when the app stops waiting. Cached answers carry an `Age` header, which the app uses to show how old a fare is.
 
 ## One-time setup
 
@@ -63,7 +63,7 @@ Cloudflare's bot check rejects some default clients (Python's `urllib` gets erro
 npm test
 ```
 
-These run the Worker in Node with a fake cache, fake rate limiters and a mocked `fetch`, so they never call TDX or Cloudflare. They cover `/health`, the per-IP limit, the shared TDX limit, cache hits and cache times, the backup copy, a refused token, empty answers from TDX and refused requests.
+These run the Worker in Node with a fake cache, fake rate limiters and a mocked `fetch`, so they never call TDX or Cloudflare. They cover `/health`, the per-IP limit, the shared TDX limit, cache hits and cache times, the backup copy, a refused token, a stalled TDX, empty answers from TDX and refused requests. GitHub Actions runs them on every push too.
 
 ## Hardening
 

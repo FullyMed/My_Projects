@@ -46,6 +46,11 @@ const CLIENT_SECONDS = 6 * 60 * 60;
 // Matches the 60-second period in wrangler.toml, for the Retry-After header.
 const RATE_LIMIT_PERIOD_SECONDS = 60;
 
+// The app gives up after 15 seconds. These two add up to less, so when TDX
+// stalls there is still time to send the backup copy.
+const TOKEN_TIMEOUT_MS = 4_000;
+const TABLE_TIMEOUT_MS = 8_000;
+
 // Module-scoped token cache (per isolate). Refreshed 60s before expiry.
 let cachedToken = null;
 let tokenExpiresAt = 0;
@@ -125,6 +130,7 @@ export default {
     try {
       upstream = await fetch(table.url, {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(TABLE_TIMEOUT_MS),
       });
       body = await upstream.text();
     } catch (e) {
@@ -198,6 +204,7 @@ async function getToken(env) {
       client_id: env.TDX_CLIENT_ID,
       client_secret: env.TDX_CLIENT_SECRET,
     }),
+    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
   });
 
   if (!resp.ok) throw new Error(`token HTTP ${resp.status}`);
