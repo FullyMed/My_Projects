@@ -9,9 +9,10 @@ requireDatabase($pdo);
 requireAdminLogin($pdo);
 $admin = getAdminSession();
 
-$message = '';
+// At most this many problems are listed after an import; the rest are counted.
+define('IMPORT_MAX_LISTED', 100);
+
 $error = '';
-$report = null;
 
 /**
  * A slug not used by any other product: the slugified name, or name-2, name-3, … on a clash
@@ -45,6 +46,8 @@ function openCsv($path) {
         $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
     }
     $text = preg_replace('/^\xEF\xBB\xBF/', '', $text);
+    // Old Mac programs end lines with \r alone, which fgetcsv() reads as one long row.
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
 
     // The header row decides the separator: whichever one it uses most.
     $headerRow = strtok(ltrim($text), "\r\n") ?: '';
@@ -63,440 +66,332 @@ function openCsv($path) {
     return [$handle, $delimiter];
 }
 
+/**
+ * Import the open CSV row by row, each in its own transaction. Returns the report shown after the
+ * import, or the message to show when the file can't be used at all.
+ */
+function importProducts($pdo, $handle, $delimiter) {
+    $report = ['inserted' => 0, 'updated' => 0, 'failed' => 0, 'rows' => 0, 'errors' => [], 'notes' => []];
+
+    $categories = $pdo->query('SELECT id, name, slug FROM categories')->fetchAll();
+    $findProduct = $pdo->prepare('SELECT id FROM products WHERE sku = ? LIMIT 1');
+    $findImage = $pdo->prepare('SELECT 1 FROM product_images WHERE product_id = ? AND image_url = ? LIMIT 1');
+    // A new photo goes last, like one added on the Photos page.
+    $addImage = $pdo->prepare('
+        INSERT INTO product_images (product_id, image_url, sort_order)
+        SELECT ?, ?, COALESCE(MAX(sort_order), -1) + 1 FROM product_images WHERE product_id = ?
+    ');
+
+    $headers = null;
+    $rowNum = 0;
+
+    // Length 0 = no line-length limit, so long descriptions aren't split into bogus rows.
+    // Escape '' = plain CSV quoting; PHP's default backslash escape makes a cell that ends
+    // in \ swallow the rows after it.
+    while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
+        $rowNum++;
+
+        // Blank lines, and rows of empty cells that spreadsheets leave at the end.
+        if (trim(implode('', $row)) === '') {
+            continue;
+        }
+
+        if ($headers === null) {
+            // Match headers case-insensitively.
+            $headers = array_map(function ($h) {
+                return strtolower(trim((string)$h));
+            }, $row);
+            $missing = array_diff(['sku', 'name', 'price'], $headers);
+            if ($missing) {
+                return 'The first row of the CSV is missing these columns: ' . implode(', ', $missing) . '.';
+            }
+            continue;
+        }
+
+        $report['rows']++;
+
+        if (count($row) !== count($headers)) {
+            $report['failed']++;
+            $report['errors'][] = "Row $rowNum has " . count($row) . ' columns, but the header row has ' . count($headers) . '. Check for a ' . ([';' => 'semicolon', "\t" => 'tab'][$delimiter] ?? 'comma') . ' that isn\'t inside double quotes.';
+            continue;
+        }
+
+        $data = array_map(function ($v) {
+            // Our export puts a ' in front of cells that a spreadsheet would run as a formula.
+            return preg_replace('/^\'(?=\'*[=+\-@])/', '', trim((string)$v));
+        }, array_combine($headers, $row));
+
+        $sku = $data['sku'];
+        $name = $data['name'];
+        $price = $data['price'];
+        $description = $data['description'] ?? '';
+        $label = "Row $rowNum (SKU " . truncate_text($sku, 40) . ')';
+
+        $problem = '';
+        if ($sku === '' || $name === '' || $price === '') {
+            $label = "Row $rowNum";
+            $problem = 'sku, name and price can\'t be empty.';
+        } elseif (mb_strlen($sku, 'UTF-8') > 255) {
+            $problem = 'the SKU is longer than 255 characters.';
+        } elseif (mb_strlen($name, 'UTF-8') > 255) {
+            $problem = 'the name is longer than 255 characters.';
+        } elseif (!is_valid_price($price)) {
+            // "350.000" would otherwise import as Rp 350.
+            $problem = 'the price "' . truncate_text($price, 40) . '" isn\'t a plain number. Write it as digits only, like 350000.';
+        }
+
+        // category_id wins when a row has both; category is a name or slug.
+        $categoryId = null;
+        $wanted = ($data['category_id'] ?? '') !== '' ? $data['category_id'] : ($data['category'] ?? '');
+        if ($problem === '' && $wanted !== '') {
+            $byId = ($data['category_id'] ?? '') !== '';
+            foreach ($categories as $category) {
+                $match = $byId
+                    ? (string)$category['id'] === $wanted
+                    : mb_strtolower($category['name'], 'UTF-8') === mb_strtolower($wanted, 'UTF-8') || $category['slug'] === $wanted;
+                if ($match) {
+                    $categoryId = (int)$category['id'];
+                    break;
+                }
+            }
+            if ($categoryId === null) {
+                $problem = 'there\'s no category ' . ($byId ? 'with ID' : 'called') . ' "' . truncate_text($wanted, 40) . '".';
+            }
+        }
+
+        if ($problem !== '') {
+            $report['failed']++;
+            $report['errors'][] = "$label: $problem";
+            continue;
+        }
+
+        // A bad link doesn't stop the row; we save the rest and say so.
+        $imageUrl = $data['image_url'] ?? '';
+        if ($imageUrl !== '' && !is_valid_image_url($imageUrl)) {
+            $report['notes'][] = "$label: we left out the image_url. It must start with https:// and have 500 characters at most.";
+            $imageUrl = '';
+        }
+        $links = [];
+        foreach (['shopee_link' => 'buy_link_shopee', 'tokopedia_link' => 'buy_link_tokopedia', 'other_link' => 'buy_link_other'] as $cell => $column) {
+            $link = $data[$cell] ?? '';
+            if ($link === '') {
+                continue;
+            }
+            if (!is_valid_buy_link($link) || mb_strlen($link, 'UTF-8') > 500) {
+                $report['notes'][] = "$label: we left out the $cell. It must start with http:// or https:// and have 500 characters at most.";
+                continue;
+            }
+            $links[$column] = $link;
+        }
+
+        // Empty cells aren't in here, so they never wipe what a product already has.
+        $values = ['name' => $name, 'price_display' => $price] + $links;
+        if ($description !== '') {
+            $values['description'] = $description;
+        }
+        if ($categoryId !== null) {
+            $values['category_id'] = $categoryId;
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $findProduct->execute([$sku]);
+            $productId = (int)$findProduct->fetchColumn();
+            $isNew = $productId === 0;
+
+            // The column names come from the lists above, never from the file.
+            if ($isNew) {
+                $baseSlug = slugify($name) !== '' ? slugify($name) : slugify($sku);
+                // Leave room for a "-2", "-3" ... suffix inside the 255-character slug column.
+                $baseSlug = rtrim(mb_substr($baseSlug !== '' ? $baseSlug : 'product', 0, 240, 'UTF-8'), '-');
+                $values += ['sku' => $sku, 'slug' => uniqueProductSlug($pdo, $baseSlug)];
+                $stmt = $pdo->prepare('INSERT INTO products (' . implode(', ', array_keys($values)) . ') VALUES (' . rtrim(str_repeat('?, ', count($values)), ', ') . ')');
+                $stmt->execute(array_values($values));
+                $productId = (int)$pdo->lastInsertId();
+            } else {
+                $stmt = $pdo->prepare('UPDATE products SET ' . implode(' = ?, ', array_keys($values)) . ' = ?, updated_at = NOW() WHERE id = ?');
+                $stmt->execute(array_merge(array_values($values), [$productId]));
+            }
+
+            // Importing the same CSV again must not add the same photo twice.
+            if ($imageUrl !== '') {
+                $findImage->execute([$productId, $imageUrl]);
+                if (!$findImage->fetchColumn()) {
+                    $addImage->execute([$productId, $imageUrl, $productId]);
+                }
+            }
+
+            $pdo->commit();
+            $report[$isNew ? 'inserted' : 'updated']++;
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log("CSV import row $rowNum failed: " . $e->getMessage());
+            $report['failed']++;
+            $report['errors'][] = "$label: we couldn't save this row. Check its values.";
+        }
+    }
+
+    if ($headers === null) {
+        return 'That file is empty.';
+    }
+    return $report['rows'] === 0 ? 'The CSV has a header row but no products under it.' : $report;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $file = $_FILES['csv_file'] ?? null;
+
     if (!$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
         // Over post_max_size, PHP drops the whole form, the CSRF token included.
         $error = 'That file is bigger than the server allows.';
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $error = 'Your session expired. Reload the page and try again.';
+    } elseif (!is_array($file) || is_array($file['error']) || $file['error'] === UPLOAD_ERR_NO_FILE) {
+        $error = 'Choose a CSV file to upload.';
+    } elseif ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+        $error = 'That file is bigger than the server allows.';
+    } elseif ($file['error'] !== UPLOAD_ERR_OK) {
+        $error = 'The upload didn\'t finish. Try again.';
+    } elseif ($file['size'] === 0) {
+        $error = 'That file is empty.';
+    } elseif ($file['size'] > 5 * 1024 * 1024) {
+        $error = 'That file is over 5 MB. Split it into smaller files.';
+    } elseif (strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'csv') {
+        $error = 'Upload a .csv file.';
     } else {
-    $action = $_POST['action'] ?? '';
-
-    if ($action === 'import' && isset($_FILES['csv_file']) && is_array($_FILES['csv_file']) && !is_array($_FILES['csv_file']['error'])) {
-        $file = $_FILES['csv_file'];
-
-        if ($file['error'] !== UPLOAD_ERR_OK) {
-            $error = $file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE
-                ? 'That file is bigger than the server allows.'
-                : 'The upload didn\'t finish. Try again.';
-        } elseif ($file['size'] === 0) {
-            $error = 'That file is empty.';
-        } elseif ($file['size'] > 5 * 1024 * 1024) {
-            $error = 'That file is over 5 MB. Split it into smaller files.';
-        } elseif (strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'csv') {
-            $error = 'Upload a .csv file.';
-        }
-
-        list($handle, $delimiter) = $error ? [false, ','] : openCsv($file['tmp_name']);
-        if (!$error && !$handle) {
+        list($handle, $delimiter) = openCsv($file['tmp_name']);
+        if (!$handle) {
             $error = 'We couldn\'t read that file. Try uploading it again.';
-        }
-
-        if ($handle) {
-            $report = [
-                'inserted' => 0,
-                'updated' => 0,
-                'failed' => 0,
-                'errors' => [],
-                'rows_processed' => 0,
-            ];
-
-            $categoryStmt = $pdo->prepare('SELECT 1 FROM categories WHERE id = ? LIMIT 1');
-            $imageExistsStmt = $pdo->prepare('SELECT 1 FROM product_images WHERE product_id = ? AND image_url = ? LIMIT 1');
-            $imageInsertStmt = $pdo->prepare('INSERT INTO product_images (product_id, image_url, sort_order) VALUES (?, ?, 0)');
-
-            $headers = null;
-            $rowNum = 0;
-
-            // Length 0 = no line-length limit, so long descriptions aren't split into bogus rows.
-            // Escape '' = plain CSV quoting; PHP's default backslash escape makes a cell that ends
-            // in \ swallow the rows after it.
-            while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
-                $rowNum++;
-
-                // fgetcsv() returns [null] for a blank line.
-                if ($row === [null] || (count($row) === 1 && trim((string)$row[0]) === '')) {
-                    continue;
-                }
-
-                if ($headers === null) {
-                    // Match headers case-insensitively.
-                    $headers = array_map(function ($h) {
-                        return strtolower(trim((string)$h));
-                    }, $row);
-                    $missing = array_diff(['sku', 'name', 'price'], $headers);
-                    if ($missing) {
-                        $error = 'The first row of the CSV is missing these columns: ' . implode(', ', $missing) . '.';
-                        $report = null;
-                        break;
-                    }
-                    continue;
-                }
-
-                $report['rows_processed']++;
-
-                if (count($row) !== count($headers)) {
-                    $report['failed']++;
-                    $report['errors'][] = "Row $rowNum has " . count($row) . ' columns, but the header row has ' . count($headers) . '. Check for a ' . ([';' => 'semicolon', "\t" => 'tab'][$delimiter] ?? 'comma') . ' that isn\'t inside double quotes.';
-                    continue;
-                }
-
-                $data = array_map(function ($v) {
-                    return trim((string)$v);
-                }, array_combine($headers, $row));
-
-                $sku = $data['sku'] ?? '';
-                $name = $data['name'] ?? '';
-                $description = $data['description'] ?? '';
-                $price = $data['price'] ?? '';
-                $categoryId = $data['category_id'] ?? '';
-                $imageUrl = $data['image_url'] ?? '';
-
-                if ($sku === '' || $name === '' || $price === '') {
-                    $report['failed']++;
-                    $report['errors'][] = "Row $rowNum: sku, name and price can't be empty.";
-                    continue;
-                }
-
-                // VARCHAR(255) columns. A strict production MySQL rejects longer values; XAMPP cuts them.
-                if (mb_strlen($sku, 'UTF-8') > 255) {
-                    $report['failed']++;
-                    $report['errors'][] = "Row $rowNum: the SKU is longer than 255 characters.";
-                    continue;
-                }
-                if (mb_strlen($name, 'UTF-8') > 255) {
-                    $report['failed']++;
-                    $report['errors'][] = "Row $rowNum (SKU $sku): the name is longer than 255 characters.";
-                    continue;
-                }
-
-                // Reject Indonesian thousands separators ("350.000" would otherwise import as Rp 350).
-                if (!is_valid_price($price)) {
-                    $report['failed']++;
-                    $report['errors'][] = "Row $rowNum (SKU $sku): the price \"$price\" isn't a plain number. Write it as digits only, like 350000.";
-                    continue;
-                }
-
-                if ($categoryId !== '') {
-                    $categoryExists = false;
-                    if (ctype_digit($categoryId)) {
-                        $categoryStmt->execute([(int)$categoryId]);
-                        $categoryExists = (bool)$categoryStmt->fetchColumn();
-                    }
-                    if (!$categoryExists) {
-                        $report['failed']++;
-                        $report['errors'][] = "Row $rowNum (SKU $sku): there's no category with ID \"$categoryId\".";
-                        continue;
-                    }
-                }
-
-                if ($imageUrl !== '' && !is_valid_image_url($imageUrl)) {
-                    $report['errors'][] = "Row $rowNum (SKU $sku): we skipped the image_url because it doesn't start with https://, or it's longer than 500 characters.";
-                    $imageUrl = '';
-                }
-
-                try {
-                    $pdo->beginTransaction();
-
-                    $stmt = $pdo->prepare('SELECT id FROM products WHERE sku = ? LIMIT 1');
-                    $stmt->execute([$sku]);
-                    $existingProduct = $stmt->fetch();
-
-                    if ($existingProduct) {
-                        $productId = (int)$existingProduct['id'];
-
-                        $updateFields = ['name = ?', 'price_display = ?'];
-                        $updateValues = [$name, $price];
-
-                        if ($description !== '') {
-                            $updateFields[] = 'description = ?';
-                            $updateValues[] = $description;
-                        }
-
-                        if ($categoryId !== '') {
-                            $updateFields[] = 'category_id = ?';
-                            $updateValues[] = (int)$categoryId;
-                        }
-
-                        $updateFields[] = 'updated_at = NOW()';
-                        $updateValues[] = $productId;
-
-                        $stmt = $pdo->prepare('UPDATE products SET ' . implode(', ', $updateFields) . ' WHERE id = ?');
-                        $stmt->execute($updateValues);
-
-                        $report['updated']++;
-                    } else {
-                        $baseSlug = slugify($name) !== '' ? slugify($name) : slugify($sku);
-                        if ($baseSlug === '') {
-                            $baseSlug = 'product';
-                        }
-                        // Leave room for a "-2", "-3" … suffix inside the 255-character slug column.
-                        $baseSlug = rtrim(mb_substr($baseSlug, 0, 240, 'UTF-8'), '-');
-
-                        $stmt = $pdo->prepare(
-                            'INSERT INTO products (sku, slug, name, description, price_display, category_id) VALUES (?, ?, ?, ?, ?, ?)'
-                        );
-                        $stmt->execute([
-                            $sku,
-                            uniqueProductSlug($pdo, $baseSlug),
-                            $name,
-                            $description !== '' ? $description : null,
-                            $price,
-                            $categoryId !== '' ? (int)$categoryId : null,
-                        ]);
-                        $productId = (int)$pdo->lastInsertId();
-
-                        $report['inserted']++;
-                    }
-
-                    // Re-importing the same CSV must not stack duplicate copies of the same image.
-                    if ($imageUrl !== '') {
-                        $imageExistsStmt->execute([$productId, $imageUrl]);
-                        if (!$imageExistsStmt->fetchColumn()) {
-                            $imageInsertStmt->execute([$productId, $imageUrl]);
-                        }
-                    }
-
-                    $pdo->commit();
-                } catch (Exception $e) {
-                    if ($pdo->inTransaction()) {
-                        $pdo->rollBack();
-                    }
-                    error_log("CSV import row $rowNum (SKU: $sku) failed: " . $e->getMessage());
-                    $report['failed']++;
-                    $report['errors'][] = "Row $rowNum (SKU $sku): we couldn't save this row. Check its values.";
-                }
-            }
-
+        } else {
+            set_time_limit(300);
+            $report = importProducts($pdo, $handle, $delimiter);
             fclose($handle);
 
-            if ($report !== null) {
-                if ($report['rows_processed'] === 0) {
-                    $error = 'The CSV has a header row but no products under it.';
-                    $report = null;
-                } elseif ($report['failed'] === 0) {
-                    $message = 'Import finished. We saved every row.';
-                } elseif ($report['inserted'] + $report['updated'] > 0) {
-                    $message = 'Import finished, but we skipped some rows. The list below says why.';
+            if (is_string($report)) {
+                $error = $report;
+            } else {
+                $report['more'] = max(0, count($report['errors']) - IMPORT_MAX_LISTED) + max(0, count($report['notes']) - IMPORT_MAX_LISTED);
+                $report['errors'] = array_slice($report['errors'], 0, IMPORT_MAX_LISTED);
+                $report['notes'] = array_slice($report['notes'], 0, IMPORT_MAX_LISTED);
+                $_SESSION['import_report'] = $report;
+
+                if ($report['inserted'] + $report['updated'] === 0) {
+                    flash('error', 'We didn\'t import any rows. The list below says why.');
+                } elseif ($report['failed'] > 0) {
+                    flash('success', 'Import finished, but we skipped some rows. The list below says why.');
+                } elseif ($report['notes']) {
+                    flash('success', 'Import finished. We saved every row, but left out some links. The list below says which.');
                 } else {
-                    $error = 'We didn\'t import any rows. The list below says why.';
+                    flash('success', 'Import finished. We saved every row.');
                 }
+                admin_redirect('import_products.php');
             }
         }
-    } elseif ($action === 'import') {
-        $error = 'Choose a CSV file to upload.';
     }
-    } // end CSRF else
 }
 
-$stmt = $pdo->prepare('SELECT id, name FROM categories ORDER BY name');
-$stmt->execute();
-$categories = $stmt->fetchAll();
+// Left by the import that just ran; shown once.
+$report = $_SESSION['import_report'] ?? null;
+unset($_SESSION['import_report']);
 
+$columns = [
+    ['sku', true, 'Your product code. A row with a SKU that already exists updates that product.'],
+    ['name', true, 'Product name.'],
+    ['price', true, 'Price in rupiah, digits only: 350000, not 350.000 or Rp 350.000.'],
+    ['description', false, 'Product description.'],
+    ['category', false, 'The name of a category you already have.'],
+    ['category_id', false, 'The category\'s number instead of its name. If a row has both, the number counts.'],
+    ['image_url', false, 'A link to a photo. It must start with https://.'],
+    ['shopee_link', false, 'The product\'s page on Shopee.'],
+    ['tokopedia_link', false, 'The product\'s page on Tokopedia.'],
+    ['other_link', false, 'The product\'s page on another store.'],
+];
+$categories = $pdo->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
+
+admin_header('Import products', 'products.php', $error);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Import products</title>
-    
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
-</head>
-<body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <div class="admin-container">
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <h2>Admin panel</h2>
-            </div>
-            <nav aria-label="Admin">
-                <ul class="sidebar-nav">
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/index.php">Dashboard</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/categories.php">Categories</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/products.php" class="active" aria-current="page">Products</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/reviews.php">Reviews</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/admins.php">Admins</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a></li>
-                </ul>
-            </nav>
-        </aside>
-
-        <main class="main-content" id="main" tabindex="-1">
-            <div class="topbar">
-                <h1>Import products</h1>
-                <div class="topbar-user">
-                    <span><?php echo htmlspecialchars($admin['email']); ?></span>
-                    <a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a>
-                </div>
-            </div>
-
-            <div class="content">
                 <div class="page-header">
-                    <a href="<?php echo SITE_PATH; ?>/admin/products.php" class="back-link">← Back to products</a>
+                    <?php admin_back_link('products.php', 'Back to products'); ?>
                 </div>
-
-                <?php if ($message): ?>
-                    <div class="message success"><?php echo htmlspecialchars($message); ?></div>
-                <?php endif; ?>
-
-                <?php if ($error): ?>
-                    <div class="message error"><?php echo htmlspecialchars($error); ?></div>
-                <?php endif; ?>
 
                 <?php if ($report): ?>
-                    <div class="section">
-                        <h3>Import summary</h3>
-                        <div class="report-section">
-                            <div class="report-card inserted">
-                                <div class="report-number"><?php echo $report['inserted']; ?></div>
-                                <div class="report-label">Inserted</div>
-                            </div>
-                            <div class="report-card updated">
-                                <div class="report-number"><?php echo $report['updated']; ?></div>
-                                <div class="report-label">Updated</div>
-                            </div>
-                            <div class="report-card failed">
-                                <div class="report-number"><?php echo $report['failed']; ?></div>
-                                <div class="report-label">Failed</div>
-                            </div>
-                        </div>
+                    <section class="section">
+                        <h2>Import summary</h2>
+                        <ul class="report-section">
+                            <li class="report-card"><span class="report-number"><?php echo $report['inserted']; ?></span> <span class="report-label">Added</span></li>
+                            <li class="report-card"><span class="report-number"><?php echo $report['updated']; ?></span> <span class="report-label">Updated</span></li>
+                            <li class="report-card<?php echo $report['failed'] > 0 ? ' failed' : ''; ?>"><span class="report-number"><?php echo $report['failed']; ?></span> <span class="report-label">Skipped</span></li>
+                        </ul>
 
-                        <p class="muted" style="margin-bottom: 1rem;">
-                            Processed <?php echo $report['rows_processed']; ?> rows total
-                        </p>
-
-                        <?php if (count($report['errors']) > 0): ?>
-                            <div>
-                                <h4 style="margin-bottom: 1rem; color: var(--admin-danger);">Skipped rows</h4>
-                                <ul class="errors-list">
-                                    <?php foreach ($report['errors'] as $rowError): ?>
-                                        <li><?php echo htmlspecialchars($rowError); ?></li>
+                        <?php foreach (['errors' => 'Skipped rows', 'notes' => 'Links we left out'] as $key => $heading): ?>
+                            <?php if ($report[$key]): ?>
+                                <h3><?php echo $heading; ?></h3>
+                                <ul class="errors-list" tabindex="0" aria-label="<?php echo $heading; ?>">
+                                    <?php foreach ($report[$key] as $line): ?>
+                                        <li><?php echo escape($line); ?></li>
                                     <?php endforeach; ?>
                                 </ul>
-                            </div>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                        <?php if ($report['more'] > 0): ?>
+                            <p class="muted">And <?php echo $report['more']; ?> more. Fix these first, then import the file again.</p>
                         <?php endif; ?>
-                    </div>
+                    </section>
                 <?php endif; ?>
 
-                <div class="section">
-                    <h3>Upload a CSV file</h3>
-
-                    <div class="template-section">
-                        <h4>CSV format</h4>
-                        <table class="template-table">
-                            <thead>
-                                <tr>
-                                    <th>Column</th>
-                                    <th>Type</th>
-                                    <th>Description</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td><strong>sku</strong> <span class="required">*</span></td>
-                                    <td>String</td>
-                                    <td>Your product code. A row with a SKU that already exists updates that product.</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>name</strong> <span class="required">*</span></td>
-                                    <td>String</td>
-                                    <td>Product name</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>price</strong> <span class="required">*</span></td>
-                                    <td>Number</td>
-                                    <td>Price in rupiah, digits only: 350000, not 350.000 or Rp 350.000</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>description</strong> <span class="optional">(optional)</span></td>
-                                    <td>String</td>
-                                    <td>Product description</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>category_id</strong> <span class="optional">(optional)</span></td>
-                                    <td>Integer</td>
-                                    <td>Category ID. It must already exist:<?php if ($categories): ?><br><small><?php echo htmlspecialchars(implode(' · ', array_map(function ($c) { return $c['id'] . ' = ' . $c['name']; }, $categories))); ?></small><?php endif; ?></td>
-                                </tr>
-                                <tr>
-                                    <td><strong>image_url</strong> <span class="optional">(optional)</span></td>
-                                    <td>String</td>
-                                    <td>Product image URL. It must start with https://</td>
-                                </tr>
-                            </tbody>
-                        </table>
-
-                        <h4 style="margin-top: 1.5rem; margin-bottom: 1rem;">Example CSV</h4>
-                        <pre class="csv-example">sku,name,price,description,category_id,image_url
-PRMB-101,Sogan Parang Batik Tulis,650000,"Hand-drawn parang motif, natural sogan dye",1,https://example.com/parang.jpg
-PRMB-102,Kawung Batik Shirt,275000,Cotton shirt with kawung motif,2,https://example.com/kawung.jpg
-PRMB-103,Indigo Batik Table Runner,150000,,8,</pre>
-                        <p class="muted" style="margin-top: 0.75rem;">If a row's SKU already exists, we update that product's name and price, plus its description and category when those cells aren't empty. Put double quotes around any value that contains a comma. Files saved from Excel work as they are, including ones that separate columns with semicolons.</p>
-                    </div>
-
+                <section class="form-section">
+                    <h2>Upload a CSV file</h2>
                     <form method="POST" enctype="multipart/form-data">
                         <input type="hidden" name="action" value="import">
-                        <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
+                        <?php echo csrf_field(); ?>
 
                         <div class="form-group">
-                            <label>CSV file <span class="required">*</span></label>
                             <div class="file-input-wrapper">
                                 <input type="file" id="csv_file" name="csv_file" accept=".csv" required>
                                 <label for="csv_file" class="file-input-label">
-                                    <div class="file-input-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
-                                    <div class="file-input-text">
-                                        Drop CSV file here or <strong>click to browse</strong>
-                                    </div>
-                                    <div class="file-name" id="file-name"></div>
+                                    <span class="file-input-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
+                                    <span>Drop a CSV file here or <strong>choose one</strong></span>
+                                    <span class="file-name" id="file-name"></span>
                                 </label>
                             </div>
                         </div>
 
                         <div class="button-group">
                             <button type="submit" class="btn">Import products</button>
-                            <a href="<?php echo SITE_PATH; ?>/admin/products.php" class="btn btn-secondary">Cancel</a>
+                            <a href="products.php" class="btn btn-secondary">Cancel</a>
                         </div>
                     </form>
-                </div>
-            </div>
-        </main>
-    </div>
+                </section>
 
-    <script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>
-    <script>
-        const fileInput = document.getElementById('csv_file');
-        const fileLabel = document.querySelector('.file-input-label');
-        const fileName = document.getElementById('file-name');
+                <section class="section">
+                    <h2>What the file needs</h2>
+                    <p>The first row names the columns, in any order. The easiest start is <a href="export_products.php" download>your current products as a CSV file</a>: change it in a spreadsheet, then upload it here.</p>
+                    <div class="table-scroll" role="region" aria-label="Columns in the file" tabindex="0">
+                        <table class="template-table">
+                            <thead><tr><th scope="col">Column</th><th scope="col">What goes in it</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($columns as $column): ?>
+                                    <tr>
+                                        <td class="nowrap"><strong><?php echo $column[0]; ?></strong><?php echo $column[1] ? ' <span class="required">(required)</span>' : ''; ?></td>
+                                        <td><?php echo escape($column[2]); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php if ($categories): ?>
+                        <p class="muted">Your categories: <?php echo escape(implode(' · ', array_map(function ($c) { return $c['name'] . ' (' . $c['id'] . ')'; }, $categories))); ?></p>
+                    <?php else: ?>
+                        <p class="muted">You have no categories yet, so leave those two columns out.</p>
+                    <?php endif; ?>
 
-        fileInput.addEventListener('change', function() {
-            if (this.files && this.files[0]) {
-                fileName.textContent = 'Selected: ' + this.files[0].name;
-                fileName.classList.add('visible');
-                fileLabel.classList.add('active');
-            }
-        });
-
-        fileLabel.addEventListener('dragover', function(e) {
-            e.preventDefault();
-            this.classList.add('active');
-        });
-
-        fileLabel.addEventListener('dragleave', function() {
-            this.classList.remove('active');
-        });
-
-        fileLabel.addEventListener('drop', function(e) {
-            e.preventDefault();
-            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                fileInput.files = e.dataTransfer.files;
-                fileName.textContent = 'Selected: ' + e.dataTransfer.files[0].name;
-                fileName.classList.add('visible');
-                this.classList.add('active');
-            }
-        });
-    </script>
-</body>
-</html>
+                    <h3>Example</h3>
+                    <pre class="csv-example" tabindex="0">sku,name,price,description,category,image_url,shopee_link
+PRMB-101,Sogan Parang Cloth,650000,"Parang motif, sogan brown",Traditional Patterns,https://example.com/parang.jpg,https://shopee.co.id/example
+PRMB-102,Kawung Batik Shirt,275000,Cotton shirt with the kawung motif,Ready to Wear,,
+PRMB-103,Indigo Table Runner,150000,,,,</pre>
+                    <p>For a SKU you already have, empty cells leave the product as it is. Put double quotes around any value that contains a comma. Files saved from Excel work as they are, including ones that separate columns with semicolons.</p>
+                </section>
+<?php admin_footer(); ?>

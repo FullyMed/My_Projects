@@ -1,6 +1,27 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) {
+// Sign-in, sessions and form tokens for the admin panel. Only ever included by an admin page.
+if (!defined('SITE_PATH')) {
+    http_response_code(404);
+    exit;
+}
+
+require_once __DIR__ . '/layout.php';
+
+if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
+    // The session cookie belongs to the admin panel only; the public pages never see it.
+    ini_set('session.use_strict_mode', '1');
+    // Kept for longer than SESSION_TIMEOUT, so a page that timed out can still say so and take
+    // you back after you log in. isAdminLoggedIn() is what ends the sign-in after 30 minutes.
+    ini_set('session.gc_maxlifetime', (string)(SESSION_TIMEOUT * 4));
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => SITE_PATH . '/admin/',
+        'domain' => '',
+        'secure' => IS_HTTPS,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_name(SESSION_NAME);
     session_start();
 }
@@ -19,6 +40,7 @@ function isAdminLoggedIn() {
         // so the CSRF token generated for the login form right after this gets saved.
         unset($_SESSION['admin_id'], $_SESSION['admin_email'], $_SESSION['admin_password_mark'], $_SESSION['admin_login_time']);
         session_regenerate_id(true);
+        $_SESSION['login_notice'] = 'We logged you out after ' . (SESSION_TIMEOUT / 60) . ' minutes without activity. Log in to carry on.';
         return false;
     }
     $_SESSION['admin_login_time'] = time();
@@ -35,25 +57,16 @@ function requireDatabase($pdo) {
     }
     http_response_code(503);
     header('Retry-After: 60');
+    admin_head('Database unavailable');
     ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Database unavailable</title>
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
-</head>
 <body>
-    <div class="content" style="max-width: 560px; margin: 4rem auto;">
-        <div class="message error">
+    <main class="notice-page">
+        <h1>Database unavailable</h1>
+        <p class="message error">
             The admin panel can't reach the database right now. Check that MySQL is running and that the
             DB_* settings (in <code>.env</code> or the server environment) are correct, then reload this page.
-        </div>
-    </div>
+        </p>
+    </main>
 </body>
 </html>
     <?php
@@ -94,13 +107,34 @@ function requireAdminLogin($pdo = null) {
                 $_SESSION['admin_email'] = $account['email'];
             }
         } catch (Exception $e) {
+            // Can't confirm the account, so don't open the page.
             error_log('Admin session check failed: ' . $e->getMessage());
+            requireDatabase(null);
         }
     }
     if (!isAdminLoggedIn()) {
+        // Remember the page, so logging in continues there.
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['return_to'] = $_SERVER['REQUEST_URI'] ?? '';
+        }
         header('Location: ' . BASE_URL . '/admin/login.php');
         exit;
     }
+}
+
+/**
+ * Where to go after logging in: the admin page that asked for it, or the dashboard. Only paths
+ * inside this admin panel are accepted, so the address can't lead to another site.
+ */
+function takeReturnUrl() {
+    $path = $_SESSION['return_to'] ?? '';
+    unset($_SESSION['return_to']);
+    $prefix = SITE_PATH . '/admin/';
+    if (is_string($path) && strncmp($path, $prefix, strlen($prefix)) === 0 && !preg_match('/[\x00-\x20\\\\]/', $path)
+        && !preg_match('#/(login|logout|export_products)\.php#', $path)) {
+        return BASE_URL . substr($path, strlen(SITE_PATH));
+    }
+    return BASE_URL . '/admin/index.php';
 }
 
 function getAdminSession() {
@@ -165,31 +199,50 @@ function logoutAdmin() {
     return true;
 }
 
-function createAdmin($pdo, $email, $password) {
-    try {
-        $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-
-        $stmt = $pdo->prepare('INSERT INTO admin_users (email, password_hash, created_at) VALUES (?, ?, NOW())');
-        $stmt->execute([$email, $passwordHash]);
-
-        return ['success' => true, 'message' => 'Admin account created.'];
-    } catch (Exception $e) {
-        error_log('Admin creation error: ' . $e->getMessage());
-        return ['success' => false, 'message' => 'We couldn\'t create the account. Try again.'];
+/**
+ * '' when a new password is fine, otherwise the message to show.
+ */
+function passwordError($password, $confirm) {
+    if (strlen($password) < 8) {
+        return 'Use a password of at least 8 characters.';
     }
+    if (strlen($password) > 72) {
+        // bcrypt silently ignores everything after 72 bytes.
+        return 'Use a password of 72 characters or fewer.';
+    }
+    if (strpos($password, "\0") !== false) {
+        return 'That password has a character we can\'t use. Try another one.';
+    }
+    if ($password !== $confirm) {
+        return 'The two passwords don\'t match.';
+    }
+    return '';
 }
 
-function updateAdminPassword($pdo, $adminId, $newPassword) {
+/**
+ * Create an admin account. Returns '' when it worked, otherwise the message to show.
+ */
+function createAdmin($pdo, $email, $password, $confirm) {
+    if ($email === '' || $password === '') {
+        return 'Enter an email address and a password.';
+    }
+    if (!is_valid_email($email) || strlen($email) > 255) {
+        return 'That email address doesn\'t look right.';
+    }
+    $passwordError = passwordError($password, $confirm);
+    if ($passwordError !== '') {
+        return $passwordError;
+    }
     try {
-        $passwordHash = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => 12]);
-
-        $stmt = $pdo->prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?');
-        $stmt->execute([$passwordHash, $adminId]);
-
-        return ['success' => true, 'message' => 'Password changed.'];
-    } catch (Exception $e) {
-        error_log('Password update error: ' . $e->getMessage());
-        return ['success' => false, 'message' => 'We couldn\'t change the password. Try again.'];
+        $stmt = $pdo->prepare('INSERT INTO admin_users (email, password_hash, created_at) VALUES (?, ?, NOW())');
+        $stmt->execute([$email, password_hash($password, PASSWORD_BCRYPT, ['cost' => 12])]);
+        return '';
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            return 'That email address already has an admin account.';
+        }
+        error_log('Failed to create admin: ' . $e->getMessage());
+        return 'We couldn\'t create the account. Try again.';
     }
 }
 

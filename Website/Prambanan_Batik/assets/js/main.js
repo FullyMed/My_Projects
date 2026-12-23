@@ -1,38 +1,14 @@
 document.addEventListener('DOMContentLoaded', function () {
-  initHeader();
   initScrollReveal();
-  initProductCards();
-  initSelectMenus();
+  initFilterForm();
   initImageLoading();
   initProductThumbs();
   initMagnifier();
   initFormLoadingStates();
   initNavProgressBar();
-  initAdminNav();
+  window.pageReady = true;   // see JS_FLAG_SCRIPT in config.php
 });
-
-/* ── Admin nav on phones: show the current page's link ─────────
-   Below 768px the admin sidebar is a row of links that scrolls sideways.
-   Scroll the active one into view so "Reviews" isn't hidden off-screen. */
-function initAdminNav() {
-  const nav = document.querySelector('.sidebar');
-  const active = document.querySelector('.sidebar-nav a.active');
-  if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
-  const left = active.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
-  nav.scrollLeft = Math.max(0, left - (nav.clientWidth - active.offsetWidth) / 2);
-}
-
-/* ── Sticky header shadow on scroll ────────────────────────── */
-function initHeader() {
-  const header = document.querySelector('.header');
-  if (!header) return;
-
-  const onScroll = () => {
-    header.classList.toggle('scrolled', window.scrollY > 8);
-  };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-}
+initPhotoMorph();
 
 /* ── Scroll-reveal (IntersectionObserver) ───────────────────── */
 function initScrollReveal() {
@@ -78,36 +54,79 @@ function initScrollReveal() {
   });
 }
 
-/* ── Product card: reviewer avatar initial ─────────────────── */
-function initProductCards() {
-  // Generate avatar initials for reviews
-  document.querySelectorAll('.reviewer-avatar').forEach(function (el) {
-    const name = el.dataset.name || '';
-    const initial = name.trim().charAt(0).toUpperCase() || '?';
-    el.textContent = initial;
+/* ── Collection filters ─────────────────────────────────────────
+   Picking from a menu with the mouse or a finger shows the result straight away. From the
+   keyboard it doesn't: there each arrow key press already changes the menu, so the page would
+   reload before the option you want. Enter or the Show button sends the form. */
+function initFilterForm() {
+  const form = document.querySelector('.filter-form');
+  if (!form) return;
+
+  form.querySelectorAll('select').forEach(function (select) {
+    let byKeyboard = false;
+    select.addEventListener('keydown', function () { byKeyboard = true; });
+    select.addEventListener('pointerdown', function () { byKeyboard = false; });
+    select.addEventListener('change', function () {
+      if (byKeyboard) return;
+      // requestSubmit() (unlike submit()) fires a real 'submit' event, so the progress bar runs.
+      if (form.requestSubmit) form.requestSubmit();
+      else form.submit();
+    });
+  });
+
+  // Keep the address short: leave out what wasn't filled in.
+  form.addEventListener('formdata', function (e) {
+    Array.from(e.formData.entries()).forEach(function (pair) {
+      if (pair[1] === '') e.formData.delete(pair[0]);
+    });
+  });
+
+  // After Back, browsers put the last typed and picked values into the form while the page still
+  // shows the old list. Go back to what the server rendered.
+  window.addEventListener('pageshow', function (e) {
+    const entry = performance.getEntriesByType('navigation')[0];
+    if (e.persisted || (entry && entry.type === 'back_forward')) form.reset();
   });
 }
 
-/* ── Auto-submit select menus ───────────────────────────────── */
-function initSelectMenus() {
-  document.querySelectorAll('.filter-group select').forEach(function (select) {
-    select.addEventListener('change', function () {
-      if (!this.form) return;
-      // requestSubmit() (unlike submit()) fires a real 'submit' event, so the
-      // nav progress bar picks up category-filter navigations too.
-      if (this.form.requestSubmit) {
-        this.form.requestSubmit();
-      } else {
-        this.form.submit();
-      }
-    });
+/* ── From a card to its product page ───────────────────────────
+   Gives the clicked card's photo the same view-transition-name as the product page's main photo
+   (styles.css), so the browser morphs one into the other. Also on the way back. */
+function initPhotoMorph() {
+  if (!('onpageswap' in window) || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
 
-    // After Back, browsers put the last picked option into the menu while the page still shows
-    // the old list. Reset the menu to the category the server rendered.
-    window.addEventListener('pageshow', function () {
-      const rendered = Array.from(select.options).findIndex(function (o) { return o.defaultSelected; });
-      select.selectedIndex = Math.max(0, rendered);
+  function cardPhoto(url) {
+    if (!url) return null;
+    const target = new URL(url, location.href);
+    if (!/\/product\.php$/.test(target.pathname)) return null;
+    const link = Array.from(document.querySelectorAll('.product-card h3 a')).find(function (a) {
+      return a.pathname === target.pathname && a.search === target.search;
     });
+    const photo = link && link.closest('.product-card').querySelector('.product-image');
+    if (!photo) return null;
+    const box = photo.getBoundingClientRect();
+    return box.bottom > 0 && box.top < window.innerHeight ? photo : null;
+  }
+
+  function morph(e, url) {
+    const photo = e.viewTransition && cardPhoto(url);
+    if (!photo) return;
+    // A product page has its own main photo; only one element may carry the name.
+    const main = document.querySelector('.product-image-section');
+    if (main) main.style.viewTransitionName = 'none';
+    photo.style.viewTransitionName = 'product-photo';
+    e.viewTransition.finished.catch(function () {}).then(function () {
+      photo.style.viewTransitionName = '';
+      if (main) main.style.viewTransitionName = '';
+    });
+  }
+
+  window.addEventListener('pageswap', function (e) {
+    morph(e, e.activation && e.activation.entry && e.activation.entry.url);
+  });
+  window.addEventListener('pagereveal', function (e) {
+    const from = window.navigation && navigation.activation && navigation.activation.from;
+    if (e.viewTransition && !document.querySelector('.product-image-section')) morph(e, from && from.url);
   });
 }
 
@@ -125,7 +144,9 @@ function initProductThumbs() {
     link.addEventListener('click', function (e) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
+      if (link.getAttribute('aria-current')) return;
       delete main.dataset.fellBack;
+      main.classList.add('is-swapping');
       main.dispatchEvent(new CustomEvent('photo-change'));
       main.src = link.href;
       main.alt = thumb.alt;
@@ -144,6 +165,7 @@ function initImageLoading() {
     function markDone() {
       if (container) container.classList.remove('is-img-loading');
       img.classList.add('img-loaded');
+      img.classList.remove('is-swapping');
     }
 
     // A dead external image URL swaps to the local placeholder (data-fallback) instead of

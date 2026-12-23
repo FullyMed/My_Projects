@@ -1,10 +1,17 @@
 <?php
 
+// Only ever included by a page. Opened on its own it has nothing to show.
+if (!defined('SITE_PATH')) {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * Escape a value for HTML output. Null (e.g. an optional DB column) renders as an empty string.
  */
 function escape($string) {
-    return htmlspecialchars((string)$string, ENT_QUOTES, 'UTF-8');
+    // ENT_SUBSTITUTE: a broken character shows as a question mark instead of blanking the whole value.
+    return htmlspecialchars((string)$string, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 /**
@@ -165,13 +172,6 @@ function is_valid_email($email) {
 }
 
 /**
- * Validate URL
- */
-function is_valid_url($url) {
-    return filter_var($url, FILTER_VALIDATE_URL) !== false;
-}
-
-/**
  * Validate an admin-entered outbound buy link. Empty is allowed (link is optional);
  * a non-empty value must start with http:// or https:// and name a site, so it can never
  * resolve to a javascript:/data: URI or other non-http scheme when used as a redirect target.
@@ -190,14 +190,11 @@ function is_valid_image_url($url) {
 }
 
 /**
- * Validate a price typed as plain digits (DECIMAL(10,2) column). Indonesian thousands
- * separators are refused: PHP and MySQL would both read "350.000" as Rp 350.
+ * Validate a price typed as plain digits, with at most two decimals (DECIMAL(10,2) column).
+ * Indonesian thousands separators are refused: PHP and MySQL would both read "350.000" as Rp 350.
  */
 function is_valid_price($price) {
-    return is_numeric($price)
-        && (float)$price >= 0
-        && (float)$price <= 99999999.99
-        && !preg_match('/^\d{1,3}(\.\d{3})+$/', $price);
+    return preg_match('/^\d{1,8}(\.\d{1,2})?$/D', (string)$price) === 1;
 }
 
 /**
@@ -208,63 +205,101 @@ function get_query_param($key, $default = null, $filter = FILTER_DEFAULT) {
 }
 
 /**
+ * A GET field as trimmed text ('' when missing or sent as an array), cut to $max characters.
+ * For search boxes and filters.
+ */
+function get_string($key, $max = 100) {
+    $value = $_GET[$key] ?? '';
+    return is_string($value) ? mb_substr(trim(mb_scrub($value, 'UTF-8')), 0, $max, 'UTF-8') : '';
+}
+
+/**
  * A POST field as a string ('' when missing, or when a crafted request sends an array
- * like name[]=x, which would otherwise make trim()/strlen() throw a TypeError).
+ * like name[]=x, which would otherwise make trim()/strlen() throw a TypeError). Trimmed values
+ * also get broken characters replaced, because the database refuses those.
  */
 function post_string($key, $trim = true) {
     $value = $_POST[$key] ?? '';
     if (!is_string($value)) {
         return '';
     }
-    return $trim ? trim($value) : $value;
+    return $trim ? trim(mb_scrub($value, 'UTF-8')) : $value;
 }
 
 /**
- * Get POST parameter safely
+ * SQL for "every typed word appears in at least one of these columns", as [condition, parameters].
+ * $columns are names written in our own code, never input. The words are escaped, so % and _
+ * match themselves.
  */
-function get_post_param($key, $default = null, $filter = FILTER_DEFAULT) {
-    return isset($_POST[$key]) ? filter_var($_POST[$key], $filter) : $default;
+function search_where_clause($search, array $columns) {
+    $parts = [];
+    $params = [];
+    foreach (array_slice(preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 8) as $word) {
+        $like = '%' . str_replace(['|', '%', '_'], ['||', '|%', '|_'], $word) . '%';
+        $parts[] = '(' . implode(' OR ', array_map(function ($c) { return $c . " LIKE ? ESCAPE '|'"; }, $columns)) . ')';
+        foreach ($columns as $_) {
+            $params[] = $like;
+        }
+    }
+    return [$parts ? '(' . implode(' AND ', $parts) . ')' : '1=1', $params];
 }
 
 /**
- * Check if file upload is valid
+ * Run a SELECT that ends in "LIMIT ? OFFSET ?". The two numbers are bound as integers, because
+ * some MySQL versions refuse them as text.
  */
-function is_valid_image_upload($file, $max_size = MAX_UPLOAD_SIZE) {
-    if (!isset($file['tmp_name']) || !isset($file['type']) || !isset($file['size'])) {
-        return false;
+function fetch_page($pdo, $sql, array $params, $limit, $offset) {
+    $stmt = $pdo->prepare($sql);
+    $i = 0;
+    foreach ($params as $value) {
+        $stmt->bindValue(++$i, $value);
     }
+    $stmt->bindValue(++$i, (int)$limit, PDO::PARAM_INT);
+    $stmt->bindValue(++$i, (int)$offset, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
 
-    $file_type = $file['type'];
-    $file_size = $file['size'];
-    $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-
-    if ($file_size > $max_size) {
-        return false;
-    }
-
-    if (!in_array($extension, ALLOWED_IMAGE_TYPES)) {
-        return false;
-    }
-
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mime_type = finfo_file($finfo, $file['tmp_name']);
-    finfo_close($finfo);
-
-    $allowed_mimes = [
-        'image/jpeg',
-        'image/png',
-        'image/gif',
-        'image/webp',
-    ];
-
-    return in_array($mime_type, $allowed_mimes);
+/** "1 piece" / "3 pieces" */
+function piece_count_label($count) {
+    $count = (int)$count;
+    return $count === 1 ? '1 piece' : number_format($count, 0, ',', '.') . ' pieces';
 }
 
 /**
- * Generate random token
+ * One product in a grid (home page, collection, "More batik" on a product page). The caller's
+ * SELECT gives id, name, rating_avg, rating_count, price_display, image_url and category.
+ * Pass $eager for the first row of a page, so its photos don't wait for the lazy loader.
  */
-function generate_token($length = 32) {
-    return bin2hex(random_bytes($length / 2));
+function render_product_card($product, $eager = false) {
+    $url = SITE_PATH . '/product.php?id=' . (int)$product['id'];
+    $reviews = (int)($product['rating_count'] ?? 0);
+    ?>
+                    <article class="product-card">
+                        <div class="product-image">
+                            <img src="<?php echo escape(product_image_url($product['image_url'] ?? '')); ?>" data-fallback="<?php echo SITE_PATH; ?>/assets/images/product-placeholder.svg" alt="<?php echo escape($product['name']); ?>"<?php echo $eager ? '' : ' loading="lazy"'; ?> decoding="async">
+                        </div>
+                        <div class="product-info">
+                            <?php if (!empty($product['category'])): ?>
+                                <span class="category"><?php echo escape($product['category']); ?></span>
+                            <?php endif; ?>
+                            <h3><a href="<?php echo $url; ?>"><?php echo escape($product['name']); ?></a></h3>
+                            <div class="rating">
+                                <?php if ($reviews > 0): ?>
+                                    <?php echo get_star_rating($product['rating_avg']); ?>
+                                    <span class="rating-value" aria-hidden="true"><?php echo number_format((float)$product['rating_avg'], 1); ?></span>
+                                    <span class="review-count"><?php echo review_count_label($reviews); ?></span>
+                                <?php else: ?>
+                                    <span class="review-count">No reviews yet</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="product-footer">
+                                <span class="price"><?php echo format_currency($product['price_display'] ?? 0); ?></span>
+                                <a href="<?php echo $url; ?>" class="btn btn-quiet" tabindex="-1" aria-hidden="true">View</a>
+                            </div>
+                        </div>
+                    </article>
+    <?php
 }
 
 /**

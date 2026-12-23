@@ -25,7 +25,9 @@ try {
 
     // TIMESTAMP columns come back in the connection's time zone, and PHP reads them as
     // SITE_TIMEZONE. Without this, a database server on UTC makes every date 7 hours wrong.
-    $pdo->exec("SET time_zone = '" . date('P') . "'");
+    // The SQL mode is MySQL 8's default. XAMPP's MariaDB is looser and silently cuts long values,
+    // so without it the same mistake would pass here and fail on the live server.
+    $pdo->exec("SET time_zone = '" . date('P') . "', sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
 
     if (DEBUG_MODE) {
         error_log('Database connection successful');

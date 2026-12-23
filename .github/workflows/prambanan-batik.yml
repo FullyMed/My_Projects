@@ -1,0 +1,63 @@
+# Checks for Prambanan Batik: a PHP syntax check on the oldest and newest PHP the
+# site supports, then the full regression script on a throwaway database.
+# It uses no secrets and deploys nothing.
+name: Prambanan Batik
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Website/Prambanan_Batik/**'
+      - '.github/workflows/prambanan-batik.yml'
+  pull_request:
+    paths:
+      - 'Website/Prambanan_Batik/**'
+      - '.github/workflows/prambanan-batik.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prambanan-batik-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Website/Prambanan_Batik
+      - name: Check every PHP file on PHP ${{ matrix.php }}
+        run: |
+          docker run --rm -v "$PWD/Website/Prambanan_Batik:/site:ro" -w /site php:${{ matrix.php }}-cli \
+            sh -c 'find . -name "*.php" -print0 | xargs -0 -n1 php -l'
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Website/Prambanan_Batik
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Website/Prambanan_Batik
+      - name: Start the runner's own MySQL
+        run: sudo systemctl start mysql
+      - name: Check the JavaScript syntax
+        run: |
+          for file in assets/js/*.js admin/*.js; do node --check "$file"; done
+      - name: Run the regression checks
+        env:
+          DB_PORT: '3306'
+          TEST_DB_ROOT_PW: root   # the runner image's public default, not a secret
+        run: bash prambanan_batik_checks.sh

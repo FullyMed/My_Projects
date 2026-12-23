@@ -21,12 +21,12 @@ The site lets the cloth and its motifs lead. Motif names and meanings come from 
 ## Operating Context
 
 - Plain PHP 7.4+ and MySQL on Apache, no build step. Locally XAMPP (MariaDB on port 3307); production is shared hosting.
-- Products, categories, photos (URLs) and reviews are entered by staff in the admin panel or by CSV import. Visitors can't post reviews.
+- Products, categories, photos (URLs) and reviews are entered by staff in the admin panel or by CSV import (and can be exported as CSV). Visitors can't post reviews.
 - Preview mode shows sample products when the database is down or empty.
 
 ## Capabilities and Constraints
 
-- Don't change the database schema, login, security, preview mode, prices or the admin panel's behaviour.
+- Don't change the database schema, preview mode or prices without the owner's OK. The 2026-12-22 redesign also left login, security and the admin panel alone; the owner opened those up for improvement on 2026-12-23.
 - Three.js is allowed only as a file hosted in the project and loaded only on the pages that need it.
 - Must be fast on phones, with a lighter 3D version for weak devices and a still image when 3D isn't available.
 - Motifs the owner sells or plans to sell (confirmed 2026-12-22): Parang, Kawung, Truntum, Mega Mendung.

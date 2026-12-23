@@ -9,264 +9,167 @@ requireDatabase($pdo);
 requireAdminLogin($pdo);
 $admin = getAdminSession();
 
-$message = '';
 $error = '';
-$edit_category = null;
-$edit_id = get_query_param('edit', 0, FILTER_VALIDATE_INT) ?: null;
-// What was typed into the "New category" form, shown again if saving fails.
-$new_category = ['name' => '', 'slug' => '', 'description' => ''];
-
-/**
- * '' when the values fit their columns (name/slug VARCHAR(255), description TEXT = 65,535 bytes),
- * otherwise the message to show. A strict production MySQL rejects longer values; XAMPP cuts them.
- */
-function categoryLengthError($name, $slug, $description) {
-    if (mb_strlen($name, 'UTF-8') > 255 || mb_strlen($slug, 'UTF-8') > 255) {
-        return 'Keep the name and slug to 255 characters or fewer.';
+$edit = null;
+if (isset($_GET['edit'])) {
+    $stmt = $pdo->prepare('SELECT id, name, slug, description FROM categories WHERE id = ? LIMIT 1');
+    $stmt->execute([get_query_param('edit', 0, FILTER_VALIDATE_INT) ?: 0]);
+    $edit = $stmt->fetch() ?: null;
+    if (!$edit) {
+        flash('error', 'We couldn\'t find that category. It may already be deleted.');
+        admin_redirect('categories.php');
     }
-    if (strlen($description) > 65535) {
-        return 'That description is too long. Keep it to about 60,000 characters.';
-    }
-    return '';
 }
 
-if ($edit_id) {
-    $stmt = $pdo->prepare('SELECT id, name, slug, description FROM categories WHERE id = ? LIMIT 1');
-    $stmt->execute([$edit_id]);
-    $edit_category = $stmt->fetch();
-    if (!$edit_category) {
-        $edit_id = null;
-    }
+// Values shown in the form: the saved category, or what was just sent if saving failed.
+$form = $edit ?: ['name' => '', 'slug' => '', 'description' => ''];
+
+/** Whether another category already has this value ($column is 'name' or 'slug'). */
+function category_value_taken($pdo, $column, $value, $own_id) {
+    $stmt = $pdo->prepare("SELECT 1 FROM categories WHERE $column = ? AND id <> ? LIMIT 1");
+    $stmt->execute([$value, $own_id]);
+    return (bool)$stmt->fetchColumn();
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = post_string('action');
+
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $error = 'Your session expired. Reload the page and try again.';
-    } else {
-        $action = $_POST['action'] ?? '';
+    } elseif ($action === 'delete') {
+        try {
+            $id = (int)post_string('id');
+            // Products in this category are kept; the foreign key sets their category_id to NULL.
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM products WHERE category_id = ?');
+            $stmt->execute([$id]);
+            $orphaned = (int)$stmt->fetchColumn();
 
-        if ($action === 'create') {
-            $name = post_string('name');
-            // Normalise the slug (lowercase, hyphens); if left blank, derive it from the name.
-            $slug = slugify(post_string('slug') !== '' ? post_string('slug') : $name);
-            $description = post_string('description');
-
-            if ($name === '' || $slug === '') {
-                $error = 'Enter a name for the category.';
-            } elseif (($lengthError = categoryLengthError($name, $slug, $description)) !== '') {
-                $error = $lengthError;
+            $stmt = $pdo->prepare('DELETE FROM categories WHERE id = ?');
+            $stmt->execute([$id]);
+            if ($stmt->rowCount() > 0) {
+                flash('success', 'Category deleted.' . ($orphaned > 0 ? ' ' . $orphaned . ($orphaned === 1 ? ' product now has' : ' products now have') . ' no category.' : ''));
             } else {
-                try {
+                flash('error', 'We couldn\'t find that category. It may already be deleted.');
+            }
+            admin_redirect('categories.php');
+        } catch (Exception $e) {
+            error_log('Failed to delete category: ' . $e->getMessage());
+            $error = 'We couldn\'t delete the category. Try again.';
+        }
+    } elseif ($action === ($edit ? 'update' : 'create')) {
+        $own_id = $edit ? (int)$edit['id'] : 0;
+        $form = [
+            'name' => post_string('name'),
+            'slug' => post_string('slug'),
+            'description' => post_string('description'),
+        ];
+        // Normalise the slug (lowercase, hyphens); if left blank, make it from the name.
+        $slug = slugify($form['slug'] !== '' ? $form['slug'] : $form['name']);
+
+        if ($form['name'] === '') {
+            $error = 'Enter a name for the category.';
+        } elseif ($slug === '') {
+            $error = 'The slug needs at least one letter or number.';
+        } elseif (mb_strlen($form['name'], 'UTF-8') > 255 || mb_strlen($slug, 'UTF-8') > 255) {
+            $error = 'Keep the name and slug to 255 characters or fewer.';
+        } elseif (strlen($form['description']) > 65535) {
+            // A TEXT column holds 65,535 bytes.
+            $error = 'That description is too long. Keep it to about 60,000 characters.';
+        } elseif (category_value_taken($pdo, 'name', $form['name'], $own_id)) {
+            $error = 'Another category already uses that name.';
+        } elseif (category_value_taken($pdo, 'slug', $slug, $own_id)) {
+            $error = 'Another category already uses the slug "' . $slug . '". Type a different one.';
+        } else {
+            $values = [$form['name'], $slug, $form['description'] !== '' ? $form['description'] : null];
+            try {
+                if ($edit) {
+                    $stmt = $pdo->prepare('UPDATE categories SET name = ?, slug = ?, description = ?, updated_at = NOW() WHERE id = ?');
+                    $stmt->execute(array_merge($values, [$own_id]));
+                    flash('success', 'Category saved.');
+                } else {
                     $stmt = $pdo->prepare('INSERT INTO categories (name, slug, description) VALUES (?, ?, ?)');
-                    $stmt->execute([$name, $slug, $description ?: null]);
-                    $message = 'Category created.';
-                } catch (Exception $e) {
-                    error_log('Failed to create category: ' . $e->getMessage());
-                    $error = 'We couldn\'t create the category. Another category may already use that name or slug.';
+                    $stmt->execute($values);
+                    flash('success', 'Category created.');
                 }
-            }
-            if ($error !== '') {
-                $new_category = ['name' => $name, 'slug' => post_string('slug'), 'description' => $description];
-            }
-        } elseif ($action === 'update') {
-            $id = (int)post_string('id');
-            $name = post_string('name');
-            $slug = slugify(post_string('slug') !== '' ? post_string('slug') : $name);
-            $description = post_string('description');
-
-            if ($id < 1 || $name === '' || $slug === '') {
-                $error = 'Enter a name for the category.';
-            } elseif (($lengthError = categoryLengthError($name, $slug, $description)) !== '') {
-                $error = $lengthError;
-            } else {
-                try {
-                    $existsStmt = $pdo->prepare('SELECT 1 FROM categories WHERE id = ? LIMIT 1');
-                    $existsStmt->execute([$id]);
-                    if (!$existsStmt->fetchColumn()) {
-                        $error = 'We couldn\'t find that category. It may already be deleted.';
-                    } else {
-                        $stmt = $pdo->prepare('UPDATE categories SET name = ?, slug = ?, description = ?, updated_at = NOW() WHERE id = ?');
-                        $stmt->execute([$name, $slug, $description ?: null, $id]);
-                        $message = 'Category saved.';
-                        $edit_category = null;
-                        $edit_id = null;
-                    }
-                } catch (Exception $e) {
-                    error_log('Failed to update category: ' . $e->getMessage());
-                    $error = 'We couldn\'t save the category. Another category may already use that name or slug.';
-                }
-            }
-            if ($error !== '' && $edit_category) {
-                $edit_category = ['name' => $name, 'slug' => post_string('slug'), 'description' => $description] + $edit_category;
-            }
-        } elseif ($action === 'delete') {
-            $id = (int)post_string('id');
-
-            if ($id < 1) {
-                $error = 'We couldn\'t find that category.';
-            } else {
-                try {
-                    // Products in this category are kept; the FK sets their category_id to NULL.
-                    $countStmt = $pdo->prepare('SELECT COUNT(*) FROM products WHERE category_id = ?');
-                    $countStmt->execute([$id]);
-                    $orphaned = (int)$countStmt->fetchColumn();
-
-                    $stmt = $pdo->prepare('DELETE FROM categories WHERE id = ?');
-                    $stmt->execute([$id]);
-                    if ($stmt->rowCount() > 0) {
-                        $message = 'Category deleted.' . ($orphaned > 0 ? ' ' . $orphaned . ($orphaned === 1 ? ' product now has' : ' products now have') . ' no category.' : '');
-                    } else {
-                        $error = 'We couldn\'t find that category. It may already be deleted.';
-                    }
-                    if ($edit_id === $id) {
-                        $edit_category = null;
-                        $edit_id = null;
-                    }
-                } catch (Exception $e) {
-                    error_log('Failed to delete category: ' . $e->getMessage());
-                    $error = 'We couldn\'t delete the category. Try again.';
-                }
+                admin_redirect('categories.php');
+            } catch (Exception $e) {
+                error_log('Failed to save category: ' . $e->getMessage());
+                $error = 'We couldn\'t save the category. Try again.';
             }
         }
+    } else {
+        $error = 'Something went wrong. Reload the page and try again.';
     }
 }
 
-$stmt = $pdo->prepare('SELECT id, name, slug, description, created_at FROM categories ORDER BY created_at DESC');
-$stmt->execute();
-$categories = $stmt->fetchAll();
+$categories = $pdo->query('
+    SELECT c.id, c.name, c.slug, c.description, COUNT(p.id) AS products
+    FROM categories c
+    LEFT JOIN products p ON p.category_id = c.id
+    GROUP BY c.id, c.name, c.slug, c.description
+    ORDER BY c.name
+')->fetchAll();
 
+admin_header('Categories', 'categories.php', $error);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage categories</title>
+                <section class="form-section">
+                    <h2><?php echo $edit ? 'Edit category' : 'New category'; ?></h2>
+                    <form method="POST" data-unsaved<?php echo $error !== '' ? ' data-failed' : ''; ?>>
+                        <input type="hidden" name="action" value="<?php echo $edit ? 'update' : 'create'; ?>">
+                        <?php echo csrf_field(); ?>
 
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
-</head>
-<body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <div class="admin-container">
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <h2>Admin panel</h2>
-            </div>
-            <nav aria-label="Admin">
-                <ul class="sidebar-nav">
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/index.php">Dashboard</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/categories.php" class="active" aria-current="page">Categories</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/products.php">Products</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/reviews.php">Reviews</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/admins.php">Admins</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a></li>
-                </ul>
-            </nav>
-        </aside>
-
-        <main class="main-content" id="main" tabindex="-1">
-            <div class="topbar">
-                <h1>Categories</h1>
-                <div class="topbar-user">
-                    <span><?php echo htmlspecialchars($admin['email']); ?></span>
-                    <a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a>
-                </div>
-            </div>
-
-            <div class="content">
-                <?php if ($message): ?>
-                    <div class="message success"><?php echo htmlspecialchars($message); ?></div>
-                <?php endif; ?>
-
-                <?php if ($error): ?>
-                    <div class="message error"><?php echo htmlspecialchars($error); ?></div>
-                <?php endif; ?>
-
-                <?php if ($edit_category): ?>
-                    <div class="form-section">
-                        <h3>Edit category</h3>
-                        <form method="POST">
-                            <input type="hidden" name="action" value="update">
-                            <input type="hidden" name="id" value="<?php echo htmlspecialchars($edit_category['id']); ?>">
-                            <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
-
+                        <div class="form-grid">
                             <div class="form-group">
-                                <label for="edit_name">Name</label>
-                                <input type="text" id="edit_name" name="name" maxlength="255" value="<?php echo htmlspecialchars($edit_category['name']); ?>" required>
+                                <label for="name">Name <span class="required">(required)</span></label>
+                                <input type="text" id="name" name="name" maxlength="255" value="<?php echo escape($form['name']); ?>" required>
                             </div>
-
-                            <div class="form-group">
-                                <label for="edit_slug">Slug</label>
-                                <input type="text" id="edit_slug" name="slug" maxlength="255" value="<?php echo htmlspecialchars($edit_category['slug']); ?>" placeholder="Leave blank to make one from the name">
-                            </div>
-
-                            <div class="form-group">
-                                <label for="edit_description">Description</label>
-                                <textarea id="edit_description" name="description"><?php echo htmlspecialchars($edit_category['description'] ?? ''); ?></textarea>
-                            </div>
-
-                            <div style="display: flex; gap: 0.5rem;">
-                                <button type="submit" class="btn">Save category</button>
-                                <a href="<?php echo SITE_PATH; ?>/admin/categories.php" class="btn btn-secondary">Cancel</a>
-                            </div>
-                        </form>
-                    </div>
-                <?php else: ?>
-                    <div class="form-section">
-                        <h3>New category</h3>
-                        <form method="POST">
-                            <input type="hidden" name="action" value="create">
-                            <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
-
-                            <div class="form-group">
-                                <label for="name">Name</label>
-                                <input type="text" id="name" name="name" maxlength="255" value="<?php echo htmlspecialchars($new_category['name']); ?>" required>
-                            </div>
-
                             <div class="form-group">
                                 <label for="slug">Slug</label>
-                                <input type="text" id="slug" name="slug" maxlength="255" value="<?php echo htmlspecialchars($new_category['slug']); ?>" placeholder="Leave blank to make one from the name">
+                                <input type="text" id="slug" name="slug" maxlength="255" value="<?php echo escape($form['slug']); ?>" aria-describedby="slug_hint">
+                                <p class="hint" id="slug_hint">The end of the category's web address. Leave it blank and we'll make one from the name.</p>
                             </div>
-
-                            <div class="form-group">
+                            <div class="form-group full">
                                 <label for="description">Description</label>
-                                <textarea id="description" name="description"><?php echo htmlspecialchars($new_category['description']); ?></textarea>
+                                <textarea id="description" name="description" rows="3" aria-describedby="description_hint"><?php echo escape($form['description']); ?></textarea>
+                                <p class="hint" id="description_hint">Visitors see this under the category's name in the shop.</p>
                             </div>
+                        </div>
 
-                            <button type="submit" class="btn">Create category</button>
-                        </form>
-                    </div>
-                <?php endif; ?>
+                        <div class="button-group">
+                            <button type="submit" class="btn"><?php echo $edit ? 'Save category' : 'Create category'; ?></button>
+                            <?php if ($edit): ?><a href="categories.php" class="btn btn-secondary">Cancel</a><?php endif; ?>
+                        </div>
+                    </form>
+                </section>
 
+                <?php if ($categories): ?>
                 <div class="table-section">
                     <table>
                         <thead>
                             <tr>
-                                <th>Name</th>
-                                <th>Slug</th>
-                                <th>Description</th>
-                                <th>Created</th>
-                                <th>Actions</th>
+                                <th scope="col">Name</th>
+                                <th scope="col">Products</th>
+                                <th scope="col">Description</th>
+                                <th scope="col">Slug</th>
+                                <th scope="col">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($categories as $category): ?>
+                                <?php $id = (int)$category['id']; $count = (int)$category['products']; ?>
                                 <tr>
-                                    <td><?php echo htmlspecialchars($category['name']); ?></td>
-                                    <td><?php echo htmlspecialchars($category['slug']); ?></td>
-                                    <td><?php echo htmlspecialchars(truncate_text($category['description'] ?? '', 50)); ?></td>
-                                    <td><?php echo date('M d, Y', strtotime($category['created_at'])); ?></td>
+                                    <td><?php echo escape($category['name']); ?></td>
+                                    <td class="num"><?php if ($count > 0): ?><a href="products.php?category=<?php echo $id; ?>"><?php echo $count === 1 ? '1 product' : $count . ' products'; ?></a><?php else: ?><span class="muted">None</span><?php endif; ?></td>
+                                    <td><?php echo escape(truncate_text($category['description'] ?? '', 60)); ?></td>
+                                    <td><?php echo escape($category['slug']); ?></td>
                                     <td>
                                         <div class="action-buttons">
-                                            <a href="<?php echo SITE_PATH; ?>/admin/categories.php?edit=<?php echo urlencode($category['id']); ?>" class="btn-primary">Edit</a>
-                                            <form method="POST" style="display: inline;">
+                                            <a href="categories.php?edit=<?php echo $id; ?>" class="btn">Edit<span class="visually-hidden"> <?php echo escape($category['name']); ?></span></a>
+                                            <form method="POST" action="categories.php" data-confirm="Delete <?php echo escape($category['name']); ?>?<?php echo $count > 0 ? ' Its products stay in the shop, but they\'ll have no category.' : ''; ?>">
                                                 <input type="hidden" name="action" value="delete">
-                                                <input type="hidden" name="id" value="<?php echo htmlspecialchars($category['id']); ?>">
-                                                <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
-                                                <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this category? Its products stay, but they\'ll have no category.')">Delete</button>
+                                                <input type="hidden" name="id" value="<?php echo $id; ?>">
+                                                <?php echo csrf_field(); ?>
+                                                <button type="submit" class="btn btn-danger">Delete<span class="visually-hidden"> <?php echo escape($category['name']); ?></span></button>
                                             </form>
                                         </div>
                                     </td>
@@ -275,9 +178,7 @@ $categories = $stmt->fetchAll();
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </main>
-    </div>
-    <script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>
-</body>
-</html>
+                <?php else: ?>
+                <p class="muted">No categories yet. Create the first one above; every product needs one.</p>
+                <?php endif; ?>
+<?php admin_footer(); ?>

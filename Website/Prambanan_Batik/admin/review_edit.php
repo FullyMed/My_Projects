@@ -9,241 +9,176 @@ requireDatabase($pdo);
 requireAdminLogin($pdo);
 $admin = getAdminSession();
 
-$message = '';
 $error = '';
 $review = null;
-$reviewId = get_query_param('id', 0, FILTER_VALIDATE_INT) ?: 0;
 
-if ($reviewId) {
+if (isset($_GET['id'])) {
     $stmt = $pdo->prepare('SELECT * FROM reviews WHERE id = ? LIMIT 1');
-    $stmt->execute([$reviewId]);
-    $review = $stmt->fetch();
-
+    $stmt->execute([get_query_param('id', 0, FILTER_VALIDATE_INT) ?: 0]);
+    $review = $stmt->fetch() ?: null;
     if (!$review) {
-        $error = 'We couldn\'t find that review.';
+        flash('error', 'We couldn\'t find that review. It may already be deleted.');
+        admin_redirect('reviews.php');
     }
 }
 
-/**
- * Recalculate the denormalized rating_avg / rating_count for one product (see CLAUDE.md).
- */
-function recalculateProductRating($pdo, $productId) {
-    $stmt = $pdo->prepare('
-        UPDATE products SET
-            rating_avg   = COALESCE((SELECT AVG(r.rating) FROM reviews r WHERE r.product_id = products.id), 0),
-            rating_count = (SELECT COUNT(*) FROM reviews r WHERE r.product_id = products.id)
-        WHERE id = ?
-    ');
-    $stmt->execute([$productId]);
+// Values shown in the form: the saved review, or what was just sent if saving failed.
+$saved_date = $review ? date('Y-m-d', strtotime($review['created_at'])) : '';
+$form = $review ?: ['product_id' => get_query_param('product_id', 0, FILTER_VALIDATE_INT) ?: 0];
+$form['review_date'] = $saved_date;
+
+/** Whether $date is a real "2026-12-23" date, from 2000 up to today. */
+function is_valid_review_date($date) {
+    $parsed = DateTime::createFromFormat('!Y-m-d', $date);
+    return $parsed && $parsed->format('Y-m-d') === $date && $date >= '2000-01-01' && $date <= date('Y-m-d');
 }
 
-// Values shown in the form: the saved review, or what was just submitted if saving failed.
-$form = $review ?: [];
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $error = 'Your session expired. Reload the page and try again.';
-    } else {
-        $action = post_string('action');
+    $form = [
+        'product_id'        => (int)post_string('product_id'),
+        'rating'            => (int)post_string('rating'),
+        'title'             => post_string('title'),
+        'content'           => post_string('content'),
+        'reviewer_name'     => post_string('reviewer_name'),
+        'reviewer_email'    => post_string('reviewer_email'),
+        'verified_purchase' => isset($_POST['verified_purchase']) ? 1 : 0,
+        'review_date'       => post_string('review_date'),
+    ];
 
-        $form = [
-            'product_id'        => (int)post_string('product_id'),
-            'rating'            => (int)post_string('rating'),
-            'title'             => post_string('title'),
-            'content'           => post_string('content'),
-            'reviewer_name'     => post_string('reviewer_name'),
-            'reviewer_email'    => post_string('reviewer_email'),
-            'verified_purchase' => isset($_POST['verified_purchase']) ? 1 : 0,
+    $productStmt = $pdo->prepare('SELECT 1 FROM products WHERE id = ? LIMIT 1');
+    $productStmt->execute([$form['product_id']]);
+
+    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        $error = 'Your session expired. Send the form again.';
+    } elseif (post_string('action') !== ($review ? 'update' : 'create')) {
+        $error = 'Something went wrong. Reload the page and try again.';
+    } elseif ($form['product_id'] < 1 || $form['rating'] < 1 || $form['rating'] > 5) {
+        $error = 'Pick a product and a rating from 1 to 5.';
+    } elseif (!$productStmt->fetchColumn()) {
+        $error = 'That product no longer exists. Pick another one.';
+    } elseif (mb_strlen($form['title'], 'UTF-8') > 255 || mb_strlen($form['reviewer_name'], 'UTF-8') > 255) {
+        $error = 'Keep the title and the reviewer\'s name to 255 characters or fewer.';
+    } elseif ($form['reviewer_email'] !== '' && (!is_valid_email($form['reviewer_email']) || strlen($form['reviewer_email']) > 255)) {
+        $error = 'The reviewer\'s email address doesn\'t look right.';
+    } elseif ($form['review_date'] !== '' && !is_valid_review_date($form['review_date'])) {
+        $error = 'The date must be a real one, and not later than today.';
+    } else {
+        // A new date is saved as noon that day. The same date (or none) leaves the time alone.
+        $created_at = $review ? $review['created_at'] : date('Y-m-d H:i:s');
+        if ($form['review_date'] !== '' && $form['review_date'] !== substr($created_at, 0, 10)) {
+            $created_at = $form['review_date'] === date('Y-m-d') ? date('Y-m-d H:i:s') : $form['review_date'] . ' 12:00:00';
+        }
+        $values = [
+            $form['product_id'],
+            $form['rating'],
+            $form['title'] !== '' ? $form['title'] : null,
+            $form['content'] !== '' ? $form['content'] : null,
+            $form['reviewer_name'] !== '' ? $form['reviewer_name'] : null,
+            $form['reviewer_email'] !== '' ? $form['reviewer_email'] : null,
+            $form['verified_purchase'],
+            $created_at,
         ];
 
-        $productStmt = $pdo->prepare('SELECT 1 FROM products WHERE id = ? LIMIT 1');
-        $productStmt->execute([$form['product_id']]);
-
-        if (!in_array($action, ['create', 'update'], true) || ($action === 'update') !== (bool)$review) {
-            $error = 'Something went wrong. Reload the page and try again.';
-        } elseif ($form['product_id'] < 1 || $form['rating'] < 1 || $form['rating'] > 5) {
-            $error = 'Pick a product and a rating from 1 to 5.';
-        } elseif (!$productStmt->fetchColumn()) {
-            $error = 'That product no longer exists. Pick another one.';
-        } elseif ($form['reviewer_email'] !== '' && (!is_valid_email($form['reviewer_email']) || strlen($form['reviewer_email']) > 255)) {
-            $error = 'The reviewer\'s email address doesn\'t look right.';
-        } else {
-            $values = [
-                $form['product_id'],
-                $form['rating'],
-                $form['title'] !== '' ? mb_substr($form['title'], 0, 255, 'UTF-8') : null,
-                $form['content'] !== '' ? $form['content'] : null,
-                $form['reviewer_name'] !== '' ? mb_substr($form['reviewer_name'], 0, 255, 'UTF-8') : null,
-                $form['reviewer_email'] !== '' ? $form['reviewer_email'] : null,
-                $form['verified_purchase'],
-            ];
-
-            try {
-                $pdo->beginTransaction();
-
-                if ($action === 'create') {
-                    $stmt = $pdo->prepare('INSERT INTO reviews (product_id, rating, title, content, reviewer_name, reviewer_email, verified_purchase) VALUES (?, ?, ?, ?, ?, ?, ?)');
-                    $stmt->execute($values);
-                    recalculateProductRating($pdo, $form['product_id']);
-                    $pdo->commit();
-                    header('Location: ' . BASE_URL . '/admin/reviews.php');
-                    exit;
-                }
-
-                $values[] = (int)$review['id'];
-                $stmt = $pdo->prepare('UPDATE reviews SET product_id = ?, rating = ?, title = ?, content = ?, reviewer_name = ?, reviewer_email = ?, verified_purchase = ?, updated_at = NOW() WHERE id = ?');
-                $stmt->execute($values);
-                recalculateProductRating($pdo, $form['product_id']);
-                // If the review was moved to a different product, the old product's rating changes too.
+        try {
+            $pdo->beginTransaction();
+            if ($review) {
+                $stmt = $pdo->prepare('UPDATE reviews SET product_id = ?, rating = ?, title = ?, content = ?, reviewer_name = ?, reviewer_email = ?, verified_purchase = ?, created_at = ?, updated_at = NOW() WHERE id = ?');
+                $stmt->execute(array_merge($values, [(int)$review['id']]));
+                // If the review moved to a different product, the old product's rating changes too.
                 if ((int)$review['product_id'] !== $form['product_id']) {
                     recalculateProductRating($pdo, (int)$review['product_id']);
                 }
-                $pdo->commit();
-
-                $message = 'Review saved.';
-                $stmt = $pdo->prepare('SELECT * FROM reviews WHERE id = ? LIMIT 1');
-                $stmt->execute([(int)$review['id']]);
-                $review = $stmt->fetch();
-                $form = $review;
-            } catch (Exception $e) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-                error_log('Failed to save review: ' . $e->getMessage());
-                $error = 'We couldn\'t save the review. Try again.';
+            } else {
+                $stmt = $pdo->prepare('INSERT INTO reviews (product_id, rating, title, content, reviewer_name, reviewer_email, verified_purchase, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute($values);
             }
+            recalculateProductRating($pdo, $form['product_id']);
+            $pdo->commit();
+            flash('success', $review ? 'Review saved.' : 'Review added.');
+            admin_redirect($review ? 'review_edit.php?id=' . (int)$review['id'] : 'reviews.php');
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Failed to save review: ' . $e->getMessage());
+            $error = 'We couldn\'t save the review. Try again.';
         }
     }
 }
 
-$stmt = $pdo->prepare('SELECT id, name FROM products ORDER BY name');
-$stmt->execute();
-$products = $stmt->fetchAll();
+$products = $pdo->query('SELECT id, name FROM products ORDER BY name')->fetchAll();
+$rating_labels = [5 => '5 - Excellent', 4 => '4 - Good', 3 => '3 - Average', 2 => '2 - Poor', 1 => '1 - Terrible'];
 
+admin_header($review ? 'Edit review' : 'Add review', 'reviews.php', $error);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo $review ? 'Edit review' : 'Create review'; ?></title>
-    
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
-</head>
-<body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <div class="admin-container">
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <h2>Admin panel</h2>
-            </div>
-            <nav aria-label="Admin">
-                <ul class="sidebar-nav">
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/index.php">Dashboard</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/categories.php">Categories</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/products.php">Products</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/reviews.php" class="active" aria-current="page">Reviews</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/admins.php">Admins</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a></li>
-                </ul>
-            </nav>
-        </aside>
-
-        <main class="main-content" id="main" tabindex="-1">
-            <div class="topbar">
-                <h1><?php echo $review ? 'Edit review' : 'Create review'; ?></h1>
-                <div class="topbar-user">
-                    <span><?php echo htmlspecialchars($admin['email']); ?></span>
-                    <a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a>
-                </div>
-            </div>
-
-            <div class="content">
                 <div class="page-header">
-                    <a href="<?php echo SITE_PATH; ?>/admin/reviews.php" class="back-link">← Back to reviews</a>
+                    <?php admin_back_link('reviews.php', 'Back to reviews'); ?>
                 </div>
-
-                <?php if ($message): ?>
-                    <div class="message success"><?php echo htmlspecialchars($message); ?></div>
-                <?php endif; ?>
-
-                <?php if ($error): ?>
-                    <div class="message error"><?php echo htmlspecialchars($error); ?></div>
-                <?php endif; ?>
 
                 <div class="form-section">
-                    <form method="POST">
+                    <form method="POST" data-unsaved<?php echo $error !== '' ? ' data-failed' : ''; ?>>
                         <input type="hidden" name="action" value="<?php echo $review ? 'update' : 'create'; ?>">
-                        <input type="hidden" name="csrf_token" value="<?php echo generateCsrfToken(); ?>">
-                        <?php if ($review): ?>
-                            <input type="hidden" name="id" value="<?php echo htmlspecialchars($review['id']); ?>">
-                        <?php endif; ?>
+                        <?php echo csrf_field(); ?>
 
                         <div class="form-grid">
                             <div class="form-group">
-                                <label for="product_id">Product <span class="required">*</span></label>
+                                <label for="product_id">Product <span class="required">(required)</span></label>
                                 <select id="product_id" name="product_id" required>
                                     <option value="">Choose a product</option>
                                     <?php foreach ($products as $product): ?>
-                                        <option value="<?php echo htmlspecialchars($product['id']); ?>" <?php echo ((int)($form['product_id'] ?? 0) === (int)$product['id']) ? 'selected' : ''; ?>>
-                                            <?php echo htmlspecialchars($product['name']); ?>
-                                        </option>
+                                        <option value="<?php echo (int)$product['id']; ?>"<?php echo (int)$form['product_id'] === (int)$product['id'] ? ' selected' : ''; ?>><?php echo escape($product['name']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
 
                             <div class="form-group">
-                                <label for="rating">Rating <span class="required">*</span></label>
+                                <label for="rating">Rating <span class="required">(required)</span></label>
                                 <select id="rating" name="rating" required>
                                     <option value="">Choose a rating</option>
-                                    <option value="5" <?php echo (int)($form['rating'] ?? 0) === 5 ? 'selected' : ''; ?>>5 - Excellent</option>
-                                    <option value="4" <?php echo (int)($form['rating'] ?? 0) === 4 ? 'selected' : ''; ?>>4 - Good</option>
-                                    <option value="3" <?php echo (int)($form['rating'] ?? 0) === 3 ? 'selected' : ''; ?>>3 - Average</option>
-                                    <option value="2" <?php echo (int)($form['rating'] ?? 0) === 2 ? 'selected' : ''; ?>>2 - Poor</option>
-                                    <option value="1" <?php echo (int)($form['rating'] ?? 0) === 1 ? 'selected' : ''; ?>>1 - Terrible</option>
+                                    <?php foreach ($rating_labels as $value => $label): ?>
+                                        <option value="<?php echo $value; ?>"<?php echo (int)($form['rating'] ?? 0) === $value ? ' selected' : ''; ?>><?php echo $label; ?></option>
+                                    <?php endforeach; ?>
                                 </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="reviewer_name">Reviewer's name</label>
+                                <input type="text" id="reviewer_name" name="reviewer_name" maxlength="255" value="<?php echo escape($form['reviewer_name'] ?? ''); ?>" aria-describedby="reviewer_name_hint">
+                                <p class="hint" id="reviewer_name_hint">Left blank, the shop shows "Anonymous".</p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="reviewer_email">Reviewer's email</label>
+                                <input type="email" id="reviewer_email" name="reviewer_email" maxlength="255" value="<?php echo escape($form['reviewer_email'] ?? ''); ?>" autocomplete="off" aria-describedby="reviewer_email_hint">
+                                <p class="hint" id="reviewer_email_hint">For your records. The shop never shows it.</p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="review_date">Date of the review</label>
+                                <input type="date" id="review_date" name="review_date" min="2000-01-01" max="<?php echo date('Y-m-d'); ?>" value="<?php echo escape($form['review_date']); ?>" aria-describedby="review_date_hint">
+                                <p class="hint" id="review_date_hint"><?php echo $review ? 'When the customer wrote it.' : 'When the customer wrote it. Left blank, we use today.'; ?></p>
                             </div>
 
                             <div class="form-group full">
                                 <label for="title">Title</label>
-                                <input type="text" id="title" name="title" value="<?php echo htmlspecialchars($form['title'] ?? ''); ?>">
-                            </div>
-
-                            <div class="form-group full">
-                                <label for="reviewer_name">Reviewer name</label>
-                                <input type="text" id="reviewer_name" name="reviewer_name" value="<?php echo htmlspecialchars($form['reviewer_name'] ?? ''); ?>">
-                            </div>
-
-                            <div class="form-group full">
-                                <label for="reviewer_email">Reviewer email</label>
-                                <input type="email" id="reviewer_email" name="reviewer_email" value="<?php echo htmlspecialchars($form['reviewer_email'] ?? ''); ?>">
+                                <input type="text" id="title" name="title" maxlength="255" value="<?php echo escape($form['title'] ?? ''); ?>">
                             </div>
 
                             <div class="form-group full">
                                 <label for="content">Review text</label>
-                                <textarea id="content" name="content"><?php echo htmlspecialchars($form['content'] ?? ''); ?></textarea>
+                                <textarea id="content" name="content" rows="6"><?php echo escape($form['content'] ?? ''); ?></textarea>
                             </div>
 
-                            <div class="form-group full">
-                                <div class="checkbox-group">
-                                    <input type="checkbox" id="verified_purchase" name="verified_purchase" <?php echo !empty($form['verified_purchase']) ? 'checked' : ''; ?>>
-                                    <label for="verified_purchase" style="margin-bottom: 0;">Verified purchase</label>
-                                </div>
+                            <div class="form-group full checkbox-group">
+                                <input type="checkbox" id="verified_purchase" name="verified_purchase"<?php echo !empty($form['verified_purchase']) ? ' checked' : ''; ?>>
+                                <label for="verified_purchase">Verified purchase</label>
                             </div>
                         </div>
 
                         <div class="button-group">
-                            <button type="submit" class="btn"><?php echo $review ? 'Save review' : 'Create review'; ?></button>
-                            <a href="<?php echo SITE_PATH; ?>/admin/reviews.php" class="btn btn-secondary">Cancel</a>
+                            <button type="submit" class="btn"><?php echo $review ? 'Save review' : 'Add review'; ?></button>
+                            <a href="reviews.php" class="btn btn-secondary">Cancel</a>
                         </div>
                     </form>
                 </div>
-            </div>
-        </main>
-    </div>
-    <script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>
-</body>
-</html>
+<?php admin_footer(); ?>

@@ -4,7 +4,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/functions.php';
 
 $page_title = 'Privacy Policy';
-$meta_description = 'What Prambanan Batik records about visitors (customer reviews, buy-button clicks and one session cookie), how long we keep it, and how to ask us to remove it.';
+$meta_description = 'What Prambanan Batik records about visitors (customer reviews and buy-button clicks, and no cookies), how long we keep it, and how to ask us to remove it.';
 $canonical_url = BASE_URL . '/privacy.php';
 
 ?>
@@ -20,7 +20,7 @@ $canonical_url = BASE_URL . '/privacy.php';
             <h2>1. What we collect</h2>
             <p><strong>Customer reviews.</strong> Our staff add the reviews you see on product pages, using feedback customers send us (by message or email, for example) or reviews from marketplaces. You can't post a review on the site yourself. For each review we store the reviewer's name, an email address if we have one, the rating, a title if there is one, and the review text. We never show the email address, and we only use it if we need to ask about that review.</p>
             <p><strong>Buy-button clicks.</strong> When you click a button that takes you to Shopee, Tokopedia or another marketplace, we record which product and marketplace you picked, your IP address, your browser's user agent and the page you came from. We look at these records in bulk to see which products and marketplaces people use. The public site has no customer accounts, so we can't link a click to an account.</p>
-            <p><strong>Cookies.</strong> We set one session cookie that the site needs to work, for example to keep a staff member signed in to the admin panel. It's <code>HttpOnly</code> and <code>SameSite=Lax</code>. We don't use advertising or third-party tracking cookies.</p>
+            <p><strong>Cookies.</strong> The pages you visit here don't set any cookies. Only the staff admin panel sets one, a session cookie that keeps a staff member signed in. It's <code>HttpOnly</code> and <code>SameSite=Lax</code>. We don't use advertising or third-party tracking cookies.</p>
             <p><strong>Other services our pages use.</strong> Our pages use our own copy of their font, so they don't contact Google Fonts or any other font service. Some product photos come from outside image hosts, and the motif notes link to the pages we checked them against. When your browser fetches a photo, or you follow one of those links, that service sees your IP address and browser details, as it would for any website.</p>
             <p><strong>Staff accounts.</strong> The people who manage this catalog sign in with an email address and a password, which we store only as a secure hash. We keep these accounts separate from anything we record about visitors.</p>
 

@@ -17,6 +17,12 @@
  * same shapes to paint the 3D cloth, so all three always agree.
  */
 
+// Only ever included by a page. Opened on its own it has nothing to show.
+if (!defined('SITE_PATH')) {
+    http_response_code(404);
+    exit;
+}
+
 function get_batik_motifs() {
     static $motifs = null;
     if ($motifs !== null) {
@@ -287,6 +293,21 @@ function count_products_by_motif($db, $sample_products = []) {
         $counts[$slug] = (int)$stmt->fetchColumn();
     }
     return $counts;
+}
+
+/**
+ * The first motif whose terms appear in a text (a product's name and description), or null.
+ */
+function motif_in_text($text) {
+    $text = mb_strtolower($text, 'UTF-8');
+    foreach (get_batik_motifs() as $slug => $m) {
+        foreach ($m['terms'] as $term) {
+            if (mb_strpos($text, $term) !== false) {
+                return $slug;
+            }
+        }
+    }
+    return null;
 }
 
 /**

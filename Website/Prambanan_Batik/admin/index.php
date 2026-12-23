@@ -9,182 +9,121 @@ requireDatabase($pdo);
 requireAdminLogin($pdo);
 $admin = getAdminSession();
 
-$stats = [
-    'products'   => 0,
-    'categories' => 0,
-    'reviews'    => 0,
-    'clicks'     => 0,
-];
+// Same order as the tiles on the page.
+$stats = $pdo->query('
+    SELECT (SELECT COUNT(*) FROM products) AS products,
+           (SELECT COUNT(*) FROM categories) AS categories,
+           (SELECT COUNT(*) FROM reviews) AS reviews,
+           (SELECT COUNT(*) FROM outbound_clicks) AS clicks,
+           (SELECT COUNT(*) FROM outbound_clicks WHERE created_at > NOW() - INTERVAL 30 DAY) AS clicks_month
+')->fetch();
 
-$recent_reviews = [];
+// What still stops a product from selling. Each line links to the matching list.
+$missing = $pdo->query('
+    SELECT COALESCE(SUM(NOT EXISTS (SELECT 1 FROM product_images i WHERE i.product_id = p.id)), 0) AS photo,
+           COALESCE(SUM(COALESCE(p.buy_link_shopee, \'\') = \'\' AND COALESCE(p.buy_link_tokopedia, \'\') = \'\' AND COALESCE(p.buy_link_other, \'\') = \'\'), 0) AS link,
+           COALESCE(SUM(p.category_id IS NULL), 0) AS category
+    FROM products p
+')->fetch();
+$missing_labels = ['photo' => 'no photo', 'link' => 'no buy link', 'category' => 'no category'];
 
-if ($pdo !== null) {
-    try {
-        $row = $pdo->query('SELECT COUNT(*) FROM products')->fetchColumn();
-        $stats['products'] = (int)$row;
+$most_clicked = $pdo->query('
+    SELECT p.id, p.name, COUNT(*) AS clicks
+    FROM outbound_clicks c
+    JOIN products p ON p.id = c.product_id
+    WHERE c.created_at > NOW() - INTERVAL 30 DAY
+    GROUP BY p.id, p.name
+    ORDER BY clicks DESC, p.name
+    LIMIT 5
+')->fetchAll();
 
-        $row = $pdo->query('SELECT COUNT(*) FROM categories')->fetchColumn();
-        $stats['categories'] = (int)$row;
+$recent_reviews = $pdo->query('
+    SELECT r.id, r.reviewer_name, r.rating, r.created_at, p.name AS product_name, p.id AS product_id
+    FROM reviews r
+    JOIN products p ON r.product_id = p.id
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT 5
+')->fetchAll();
 
-        $row = $pdo->query('SELECT COUNT(*) FROM reviews')->fetchColumn();
-        $stats['reviews'] = (int)$row;
-
-        $row = $pdo->query('SELECT COUNT(*) FROM outbound_clicks')->fetchColumn();
-        $stats['clicks'] = (int)$row;
-
-        $stmt = $pdo->prepare('
-            SELECT r.reviewer_name, r.rating, r.created_at, p.name AS product_name, p.id AS product_id
-            FROM reviews r
-            LEFT JOIN products p ON r.product_id = p.id
-            ORDER BY r.created_at DESC
-            LIMIT 5
-        ');
-        $stmt->execute();
-        $recent_reviews = $stmt->fetchAll();
-    } catch (Exception $e) {
-        error_log('Dashboard stats error: ' . $e->getMessage());
-    }
-}
-
+admin_header('Dashboard', 'index.php');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin dashboard</title>
-
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="<?php echo SITE_PATH; ?>/assets/favicon/favicon.ico" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="<?php echo SITE_PATH; ?>/assets/favicon/apple-touch-icon.png">
-    <link rel="stylesheet" href="<?php echo asset_url('admin/admin.css'); ?>">
-    <style>
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 1rem;
-            margin-bottom: 2rem;
-        }
-        .stat-card {
-            background: var(--admin-surface);
-            border: 1px solid var(--admin-border);
-            padding: 1.25rem 1.5rem;
-        }
-        .stat-number {
-            font-size: 2.25rem;
-            font-weight: 700;
-            letter-spacing: -0.03em;
-            color: var(--admin-primary);
-            font-variant-numeric: tabular-nums;
-            line-height: 1;
-            margin-bottom: 0.25rem;
-        }
-        .stat-label {
-            font-size: 0.875rem;
-            font-weight: 600;
-            color: var(--admin-muted);
-        }
-        .recent-table td, .recent-table th {
-            padding: 0.6rem 0.75rem;
-            font-size: 0.875rem;
-        }
-        .star-badge {
-            color: var(--admin-primary);
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-        }
-    </style>
-</head>
-<body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <div class="admin-container">
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <h2>Admin panel</h2>
-                <p>Prambanan Batik</p>
-            </div>
-            <nav aria-label="Admin">
-                <ul class="sidebar-nav">
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/index.php" class="active" aria-current="page">Dashboard</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/categories.php">Categories</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/products.php">Products</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/reviews.php">Reviews</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/admins.php">Admins</a></li>
-                    <li><a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a></li>
+                <ul class="stats-grid">
+                    <li class="stat-card">
+                        <a href="products.php"><span class="stat-number"><?php echo number_format($stats['products'], 0, ',', '.'); ?></span> Products</a>
+                    </li>
+                    <li class="stat-card">
+                        <a href="categories.php"><span class="stat-number"><?php echo number_format($stats['categories'], 0, ',', '.'); ?></span> Categories</a>
+                    </li>
+                    <li class="stat-card">
+                        <a href="reviews.php"><span class="stat-number"><?php echo number_format($stats['reviews'], 0, ',', '.'); ?></span> Reviews</a>
+                    </li>
+                    <li class="stat-card">
+                        <span class="stat-number"><?php echo number_format($stats['clicks_month'], 0, ',', '.'); ?></span> Buy-button clicks in the last 30 days
+                        <span class="muted"><?php echo number_format($stats['clicks'], 0, ',', '.'); ?> in total</span>
+                    </li>
                 </ul>
-            </nav>
-        </aside>
 
-        <main class="main-content" id="main" tabindex="-1">
-            <div class="topbar">
-                <h1>Dashboard</h1>
-                <div class="topbar-user">
-                    <span><?php echo htmlspecialchars($admin['email']); ?></span>
-                    <a href="<?php echo SITE_PATH; ?>/admin/logout.php">Log out</a>
-                </div>
-            </div>
-
-            <div class="content">
-
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="stat-number"><?php echo number_format($stats['products']); ?></div>
-                        <div class="stat-label">Products</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-number"><?php echo number_format($stats['categories']); ?></div>
-                        <div class="stat-label">Categories</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-number"><?php echo number_format($stats['reviews']); ?></div>
-                        <div class="stat-label">Reviews</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-number"><?php echo number_format($stats['clicks']); ?></div>
-                        <div class="stat-label">Buy-button clicks</div>
-                    </div>
+                <div class="button-group dashboard-actions">
+                    <a href="product_edit.php" class="btn">Create product</a>
+                    <a href="review_edit.php" class="btn btn-secondary">Add review</a>
+                    <a href="import_products.php" class="btn btn-secondary">Import CSV</a>
                 </div>
 
-                <div class="quick-actions" style="margin-bottom: 2rem;">
-                    <a href="<?php echo SITE_PATH; ?>/admin/categories.php" class="action-btn">Manage categories</a>
-                    <a href="<?php echo SITE_PATH; ?>/admin/products.php" class="action-btn">Manage products</a>
-                    <a href="<?php echo SITE_PATH; ?>/admin/reviews.php" class="action-btn">Manage reviews</a>
-                    <a href="<?php echo SITE_PATH; ?>/admin/import_products.php" class="action-btn">Import CSV</a>
-                </div>
-
-                <?php if (!empty($recent_reviews)): ?>
-                <div class="table-section">
-                    <h3 style="margin-bottom: 1rem;">Recent reviews</h3>
-                    <table class="recent-table">
-                        <thead>
-                            <tr>
-                                <th>Reviewer</th>
-                                <th>Rating</th>
-                                <th>Product</th>
-                                <th>Date</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($recent_reviews as $r): ?>
-                            <tr>
-                                <td><?php echo htmlspecialchars($r['reviewer_name'] ?? 'Anonymous'); ?></td>
-                                <td><span class="star-badge"><?php echo (int)$r['rating']; ?>★</span></td>
-                                <td>
-                                    <a href="<?php echo SITE_PATH; ?>/admin/product_edit.php?id=<?php echo urlencode($r['product_id']); ?>">
-                                        <?php echo htmlspecialchars($r['product_name'] ?? '(deleted product)'); ?>
-                                    </a>
-                                </td>
-                                <td><?php echo date('M d, Y', strtotime($r['created_at'])); ?></td>
-                            </tr>
+                <section class="section">
+                    <h2>Needs attention</h2>
+                    <?php if ((int)$stats['products'] === 0): ?>
+                        <p class="muted">There are no products yet. Create one, or import a CSV file.</p>
+                    <?php elseif (!array_filter(array_map('intval', $missing))): ?>
+                        <p class="muted">Nothing. Every product has a photo, a buy link and a category.</p>
+                    <?php else: ?>
+                        <ul class="todo-list">
+                            <?php foreach ($missing_labels as $key => $label): ?>
+                                <?php $count = (int)$missing[$key]; ?>
+                                <?php if ($count > 0): ?>
+                                    <li><a href="products.php?missing=<?php echo $key; ?>"><?php echo $count === 1 ? '1 product has ' : $count . ' products have '; ?><?php echo $label; ?></a></li>
+                                <?php endif; ?>
                             <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-                <?php endif; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
 
-            </div>
-        </main>
-    </div>
-    <script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>
-</body>
-</html>
+                <section class="table-section">
+                    <h2>Most clicked in the last 30 days</h2>
+                    <?php if ($most_clicked): ?>
+                        <table>
+                            <thead><tr><th scope="col">Product</th><th scope="col">Clicks to a store</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($most_clicked as $row): ?>
+                                    <tr>
+                                        <td><a href="product_edit.php?id=<?php echo (int)$row['id']; ?>"><?php echo escape($row['name']); ?></a></td>
+                                        <td class="num"><?php echo number_format($row['clicks'], 0, ',', '.'); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    <?php else: ?>
+                        <p class="muted table-empty">No clicks yet. A click counts when a visitor presses a buy button.</p>
+                    <?php endif; ?>
+                </section>
+
+                <section class="table-section">
+                    <h2>Newest reviews</h2>
+                    <?php if ($recent_reviews): ?>
+                        <table>
+                            <thead><tr><th scope="col">Reviewer</th><th scope="col">Rating</th><th scope="col">Product</th><th scope="col">Date</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($recent_reviews as $row): ?>
+                                    <tr>
+                                        <td><a href="review_edit.php?id=<?php echo (int)$row['id']; ?>"><?php echo escape($row['reviewer_name'] ?: 'Anonymous'); ?></a></td>
+                                        <td><span class="rating-badge"><?php echo (int)$row['rating']; ?></span> <span class="muted">out of 5</span></td>
+                                        <td><a href="product_edit.php?id=<?php echo (int)$row['product_id']; ?>"><?php echo escape($row['product_name']); ?></a></td>
+                                        <td class="nowrap"><?php echo admin_date($row['created_at']); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    <?php else: ?>
+                        <p class="muted table-empty">No reviews yet.</p>
+                    <?php endif; ?>
+                </section>
+<?php admin_footer(); ?>

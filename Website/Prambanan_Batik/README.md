@@ -4,40 +4,39 @@ A catalog website for Indonesian batik, built with PHP and MySQL. Visitors brows
 
 ## Still to do
 
-Last checked 2026-12-22.
+Last checked 2026-12-23.
 
 - **Contact email.** `CONTACT_EMAIL` is still the placeholder `hello@prambananbatik.com`. The Terms and Privacy pages show it, so set your real address in `.env` (or as an environment variable) before launch.
 - **Sample content to replace.** Everything in the catalog is a sample until you add your own:
-  - the 8 product photos (free Unsplash photos of real batik, but not your products, and only 600px wide). Add yours in Admin → Products → Images, at least 1600px wide so the magnifier has detail to show;
+  - the 8 product photos (free Unsplash photos of real batik, but not your products, and only 600px wide). Add yours in Admin → Products → Photos, at least 1600px wide so the magnifier has detail to show;
   - the 8 sample products and 10 sample reviews in `seed.sql` (delete them in the admin panel once your own are in);
   - in preview mode only, the 3 made-up reviews in `product.php` and the made-up review counts in `get_sample_batik_products()` (`functions.php`).
 - **About the shop.** The site says nothing about who makes the batik, where it comes from or how old the shop is. Add that only when you want to say it.
 - **Deploying.** Set `BASE_URL` to your domain, because the canonical and Open Graph URLs, `robots.txt` and the sitemap all come from it. If the site sits at the domain root, also change `ErrorDocument 404` in `.htaccess` to `/404.php`. See [Deploying to production](#deploying-to-production).
-- **Logout link.** Logging out uses a plain link, so another website could log an admin out by embedding that URL. It can't do anything worse than that. A POST button with a CSRF token would close the gap.
-- **Test script.** `prambanan_batik_checks.sh` in the project folder runs 110 checks on every page and admin action. Run instructions are at the top. Your host doesn't need it, and `.htaccess` blocks it.
-- **Optional ideas.** Uploading product photos instead of pasting links, and turning on compression (`mod_deflate`) on your host.
+- **Test script.** `prambanan_batik_checks.sh` runs 248 checks on every page and admin action in about a minute. It makes its own throwaway database, so your data isn't touched. GitHub runs it too, after each push that changes this project. Your host doesn't need the file, and `.htaccess` blocks it.
 
 ## What the site does
 
 For visitors:
 - **The cloth on the home page.** One big piece of cotton fills the screen. As you scroll, a canting draws a line of wax across it, the dye rises, the wax comes off and the finished batik pulls back. It follows the mouse. Phones and slower computers get a lighter version, and with reduced motion, no 3D support or no JavaScript you see a still picture of the same cloth that changes with the text.
 - **Four motifs.** Parang, Kawung, Truntum and Mega Mendung, each with what it means and a link to the source we checked it against (the Yogyakarta palace, Indonesia's tourism ministry, UNESCO). Picking one changes the pattern on the cloth and the page's colours, and links to matching products.
-- Browse batik by category or by motif, sorted by customer rating, on a layout that works from 320px phones to wide screens.
-- Open a product to see all its photos (click a small one to make it big) and look closer with the magnifier: a lens with the mouse, tap and drag on a phone, or the "Zoom in" button and arrow keys. Then see the price in rupiah, the description, the motif note (when the product names a motif) and reviews, and follow a buy button to Shopee, Tokopedia or another store.
+- Search batik by word, narrow it down by category or motif, and sort by rating, newest or price, on a layout that works from 320px phones to wide screens.
+- Open a product to see all its photos (click a small one to make it big) and look closer with the magnifier: a lens with the mouse, tap and drag on a phone, or the "Zoom in" button and arrow keys. Then see the price in rupiah, the description, the motif note (when the product names a motif) and reviews, and follow a buy button to Shopee, Tokopedia or another store. Four more pieces wait at the bottom of the page.
 - Share any page and get a preview card on WhatsApp, Facebook, X or Discord. Product pages use the product's photo; other pages use a branded 1200×630 image.
 - Read the Terms of Use and Privacy Policy, linked from the footer.
 
 Behind the scenes:
-- **Admin panel.** Staff sign in to manage products, categories, reviews, product photos and other admin accounts. The dashboard shows counts and the latest reviews.
-- **CSV import.** You can add or update many products at once from a spreadsheet. The SKU decides whether a row creates a product or updates one.
-- **Click tracking.** `go.php` records each buy-button click (product and marketplace) before sending the visitor on.
+- **Admin panel.** Staff sign in to manage products, categories, reviews, product photos and other admin accounts. The dashboard shows counts, the most clicked products, the latest reviews, and products that still miss a photo, a buy link or a category. Long lists have search, filters and pages.
+- **CSV import and export.** You can download every product as a spreadsheet file, change it and upload it again. The SKU decides whether a row creates a product or updates one.
+- **Click tracking.** `go.php` records each buy-button click (product and marketplace) before sending the visitor on. It leaves out bots, link previews and double clicks.
 - **Preview mode.** If the database is down or has no products, the site shows sample products under a banner instead of an error. With the database down, the pages also answer "503, try later", so Google doesn't index the samples.
 - **Graceful gaps.** A product without a photo, or whose photo link has died, shows a placeholder with the site's kawung motif. An empty category says "No batik here yet". Unknown pages and products get a styled 404 page.
-- **SEO.** Each page has its own title, description and canonical URL. Product pages carry structured data (name, photos, price, rating) for search results. There's an XML sitemap (home, collection, every category and motif page that has products, every product, the legal pages) and a generated `robots.txt`.
-- **Loading feedback.** A thin progress bar runs across the top when you change pages, product photos shimmer while they load, and submit buttons show a spinner.
+- **SEO.** Each page has its own title, description and canonical URL. Product pages carry structured data (name, photos, price, rating, breadcrumb) for search results. Search results and empty lists are kept out of Google. There's an XML sitemap (home, collection, every category and motif page that has products, every product, the legal pages) and a generated `robots.txt`.
+- **Loading feedback.** A thin progress bar runs across the top when you change pages, product photos shimmer while they load, and submit buttons show a spinner. In browsers that support it, a product's photo grows from the list into its page.
 - **Login protection.** Five failed logins from one IP address lock that address out for 15 minutes.
 - **Accessible.** Every page passes a WCAG AA contrast check, works from the keyboard (skip link, visible focus ring), has one clear page heading, and uses touch targets of at least 44px on phones (48px for buttons). Star ratings are read out as "Rated 4.5 out of 5". Motion is short and respects the reduced-motion setting.
 - **Admin on a phone.** The admin sidebar turns into a row of links across the top, and wide tables scroll inside their card.
+- **No cookies for visitors.** Only the admin panel sets one, to keep staff logged in.
 - **No outside fonts or scripts.** The typeface (Bricolage Grotesque) is stored on the site, so pages don't contact Google Fonts, and the security policy only allows the site's own fonts.
 
 ## Tech stack
@@ -97,29 +96,36 @@ The one line that doesn't follow `BASE_URL` is `ErrorDocument 404 /Prambanan_Bat
 
 ### 4. Create the first admin
 
-Nobody can sign up through the site, so add the first account by hand. Either run a one-off PHP script (and delete it afterwards):
+Nobody can sign up through the site, so make the first account from the command line in the project folder. It asks for a password:
 
-```php
-$hash = password_hash('your_password', PASSWORD_BCRYPT, ['cost' => 12]);
-// INSERT INTO admin_users (email, password_hash) VALUES ('admin@example.com', '$hash');
+```bash
+php admin/create-admin.php you@example.com
 ```
 
-or, if you already have a bcrypt hash, use phpMyAdmin's SQL tab:
-```sql
-INSERT INTO admin_users (email, password_hash, created_at)
-VALUES ('admin@example.com', '<bcrypt_hash_here>', NOW());
-```
+On XAMPP for Windows, PHP is at `C:\xampp\php\php.exe`. If your host has no command line, run the same command on your own computer against your local database, then copy that `admin_users` row across with phpMyAdmin.
 
 After that you can add admins, change their passwords and delete them in Admin → Admins (`/admin/admins.php`).
 
 > Passwords use `password_hash()` and `password_verify()` (bcrypt, cost 12). Don't use `SHA2('password', 256)`.
+
+## Checking your changes
+
+Start the database server (Apache isn't needed), then run this in Git Bash or any Linux shell:
+
+```bash
+bash prambanan_batik_checks.sh
+```
+
+It ends with `RESULT: 248 passed, 0 failed`. The script makes a throwaway database, a database user, an admin account and two PHP servers, and removes them all at the end. The settings (port, root password, which PHP to use) are listed at the top of the file.
+
+`.github/workflows/prambanan-batik.yml`, in the repository's root, runs the same script on GitHub with MySQL 8, and checks the PHP syntax on PHP 7.4 and 8.4. It uses no secrets and deploys nothing.
 
 ## Files
 
 ```
 /
 ├── index.php                    # Home page: the cloth story, the motif picker and top-rated products
-├── products.php                 # Collection, with category and motif filters
+├── products.php                 # Collection, with search, sorting, and category and motif filters
 ├── motifs.php                   # The four motifs: names, meanings, sources, colours and pattern shapes
 ├── product.php                  # Product page with reviews
 ├── go.php                       # Records a buy-button click, then redirects to the store
@@ -136,28 +142,33 @@ After that you can add admins, change their passwords and delete them in Admin �
 ├── footer.php                   # Shared footer; loads main.js, which the animations need
 ├── schema.sql                   # CREATE TABLE statements
 ├── seed.sql                     # Sample categories, products, photos and reviews
+├── prambanan_batik_checks.sh    # The regression checks (see Checking your changes)
 ├── .env.example                 # Template for .env
 ├── DESIGN.md                    # The design system (colours, type, components, rules)
 ├── PRODUCT.md                   # Who the site is for and what it must do (design brief)
 ├── assets/
-│   ├── css/styles.css           # Site styles (.reveal and .product-card start invisible until main.js shows them)
-│   ├── js/main.js               # Scroll reveal, sticky header, photo loading and fallback, magnifier, button spinners, progress bar (admin pages load it too)
+│   ├── css/styles.css           # Site styles
+│   ├── js/main.js               # Scroll reveal, filters, photo loading and fallback, magnifier, button spinners, progress bar (admin pages load it too)
 │   ├── js/cloth.js              # The home page's WebGL cloth (home page only)
 │   ├── fonts/                   # Bricolage Grotesque, self-hosted
 │   ├── images/                  # og-image.png (social preview), its HTML source and og-image-build.php that writes it, product-placeholder.svg
 │   └── favicon/                 # favicon.svg (the source), favicon-build.php that writes the ICO/PNG icons, and site.webmanifest
 └── admin/
     ├── admin.css                # Admin panel styles
+    ├── admin.js                 # Delete questions, the unsaved-changes warning, broken-photo notes, the CSV picker
+    ├── layout.php               # The page shell, messages and paging every admin page shares
     ├── auth.php                 # Sessions, CSRF tokens, login rate limiting
-    ├── index.php                # Dashboard: counts and recent reviews
+    ├── create-admin.php         # Makes an admin account (command line only)
+    ├── index.php                # Dashboard: counts, what needs attention, most clicked, recent reviews
     ├── login.php                # Login form
     ├── logout.php               # Logs the admin out
     ├── admins.php               # Add and delete admins, change passwords
     ├── categories.php           # Add, edit and delete categories
-    ├── products.php             # Product list
+    ├── products.php             # Product list, with search and filters
     ├── product_edit.php         # Add or edit a product
-    ├── product_images.php       # Add and remove a product's photos (by URL)
+    ├── product_images.php       # Add, describe, reorder and remove a product's photos (by URL)
     ├── import_products.php      # CSV import
+    ├── export_products.php      # Every product as a CSV file the import can read
     ├── reviews.php              # Review list; recalculates the product rating after a delete
     └── review_edit.php          # Add or edit a review; recalculates the rating on save
 ```
@@ -208,8 +219,10 @@ Failed admin logins by IP address (`ip_address`, `attempted_at`), used for the l
 | URL | What it is |
 |-----|---------|
 | `/` | Home page |
+| `/products.php?q=<words>&sort=<newest\|price-low\|price-high>` | Search and sorting; both work with the filters below |
 | `/products.php?category=<slug>` | Collection filtered to one category |
 | `/products.php?motif=<slug>` | Collection filtered to one motif (`parang`, `kawung`, `truntum`, `mega-mendung`); works with `category` too |
+| `/?motif=<slug>` | Home page with that motif on the cloth |
 | `/product.php?id=<id>` | Product page |
 | `/go.php?id=<id>&platform=<shopee\|tokopedia\|other>` | Buy-button redirect |
 | `/sitemap.php` | XML sitemap |
@@ -223,13 +236,13 @@ Failed admin logins by IP address (`ip_address`, `attempted_at`), used for the l
 ## CSV import
 
 ```
-sku,name,price,description,category_id,image_url
-BATIK-001,Parang Batik Cloth,350000,Hand-drawn parang pattern on cotton,1,https://example.com/img.jpg
+sku,name,price,description,category,image_url,shopee_link
+BATIK-001,Parang Batik Cloth,350000,Parang pattern on cotton,Traditional Patterns,https://example.com/img.jpg,https://shopee.co.id/example
 ```
 
-`sku`, `name` and `price` are required. `description`, `category_id` and `image_url` are optional.
+`sku`, `name` and `price` are required. `description`, `category` (its name) or `category_id`, `image_url`, `shopee_link`, `tokopedia_link` and `other_link` are optional. The easiest start is Admin → Products → Export CSV: change that file and import it again.
 
-- A row with a new SKU creates a product. A row with an existing SKU updates that product's name and price, plus its description and category when those cells aren't empty.
+- A row with a new SKU creates a product. A row with an existing SKU updates that product's name and price, plus its description, category and store links when those cells aren't empty.
 - Write `price` in rupiah as digits only (`350000`). The import rejects `350.000`, so it can't end up as Rp 350.
 - `sku` and `name` can be up to 255 characters. The import skips longer ones and says which row.
 - Header names can be any case. Files saved from Excel work as they are, including ones with semicolons between the columns (Excel does that on a computer set to Indonesian). Put double quotes around values that contain the separator.
@@ -246,12 +259,14 @@ BATIK-001,Parang Batik Cloth,350000,Hand-drawn parang pattern on cotton,1,https:
 - Each admin request checks that the account still exists, so a deleted admin is signed out on their next click. Changing a password signs that account out everywhere else.
 - Admin pages send `X-Robots-Tag: noindex, nofollow`, so search engines skip them even without `robots.txt`.
 - Five failed logins from one IP address within 15 minutes lock it out.
-- Session cookies are `HttpOnly` and `SameSite=Lax`, plus `Secure` over HTTPS. The session ID changes at login, an idle session ends after 30 minutes, and logout clears the cookie.
+- Session cookies are `HttpOnly` and `SameSite=Lax`, plus `Secure` over HTTPS. The session ID changes at login, an idle session ends after 30 minutes, and logging out clears the cookie. The cookie belongs to `/admin/` only, and logging out is a button with a CSRF token, so another website can't do it for you.
 - `go.php` and the product buy links only accept URLs that start with `http://` or `https://`. The photo form and the CSV import only accept `https://`.
-- Links that open in a new tab carry `rel="noopener noreferrer"`.
+- Links that open in a new tab carry `rel="noopener"`.
+- The `Content-Security-Policy` runs scripts from the site's own files only. The one inline script is allowed by its hash.
+- The CSV export puts a `'` in front of cells that a spreadsheet would run as a formula. The import takes it off again.
 - Every response gets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `Content-Security-Policy` headers (and `Strict-Transport-Security` over HTTPS), from `config.php` and again in `.htaccess`.
 - With `DEBUG_MODE` off, PHP errors go to the server log instead of the page. Admin pages log database errors and show a plain message, so visitors never see table names or SQL.
-- `.htaccess` blocks direct access to `config.php`, `db_connect.php` and `functions.php`, to `.env`, `.sql`, `.log`, `.md`, `.sh`, `.bak` and lock files, and to every dot-file and dot-folder (`.git`, `.claude`, `.htaccess`) except `.well-known`. It also turns off directory listings and sends visitors to HTTPS everywhere except `localhost` (and not again when a proxy such as Cloudflare already did).
+- `.htaccess` blocks direct access to the files that are only ever included (`config.php`, `db_connect.php`, `functions.php`, `admin/auth.php` and so on), which also answer 404 by themselves, to `.env`, `.sql`, `.log`, `.md`, `.sh`, `.bak` and lock files, and to every dot-file and dot-folder (`.git`, `.claude`, `.htaccess`) except `.well-known`. It also turns off directory listings and sends visitors to HTTPS everywhere except `localhost` (and not again when a proxy such as Cloudflare already did).
 - Admin forms read input with `post_string()`, so a crafted array field (`name[]=x`) counts as empty instead of crashing PHP 8.
 
 ### Recommendations
@@ -261,7 +276,7 @@ BATIK-001,Parang Batik Cloth,350000,Hand-drawn parang pattern on cotton,1,https:
 3. Consider renaming the `/admin/` folder to something harder to guess.
 4. Keep PHP up to date.
 5. If `.env` ever reached this repository's git history, treat its values as leaked and change them. `git rm --cached` doesn't remove a file from history; `git filter-repo` or BFG Repo-Cleaner does.
-6. The `Content-Security-Policy` allows `'unsafe-inline'` scripts and styles because a few admin pages use inline `<script>` and `<style>` blocks. Moving those into files (or using nonces) would let you tighten it.
+6. The `Content-Security-Policy` still allows inline styles (`'unsafe-inline'` in `style-src`), because the pages set a few colours that way. Scripts don't have that exception.
 7. Check the server error log now and then.
 
 ## Troubleshooting
@@ -276,11 +291,15 @@ BATIK-001,Parang Batik Cloth,350000,Hand-drawn parang pattern on cotton,1,https:
 
 **The site shows old code.** Make sure the web root points at this folder (a junction or symlink), not an old copy of it.
 
-**Admin login fails.** Check that the password hash came from `password_hash()` (bcrypt), not SHA2. See [Create the first admin](#4-create-the-first-admin).
+**Admin login fails.** Make a new account with `php admin/create-admin.php you@example.com`, log in with it and change the old one's password in Admin → Admins.
 
 **Admin login is locked.** Someone (you or a bot) failed five times in 15 minutes. Wait 15 minutes, or clear the table with `DELETE FROM login_attempts;`.
 
-**Products or text are invisible.** `footer.php` has to load `main.js`, because `.reveal` and `.product-card` elements start at `opacity: 0` until the script shows them. Check that `footer.php` ends with `<script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>`. Visitors with JavaScript turned off still see everything, thanks to a `<noscript>` rule in `header.php`.
+**Products or text are invisible.** They fade in when `assets/js/main.js` runs. If that file doesn't load, the page notices and shows everything anyway, and nothing is hidden with JavaScript off. So check for an old `styles.css` first: upload `header.php`, `config.php`, `styles.css` and `main.js` together.
+
+**The browser console says a script was blocked by the Content Security Policy.** Inline `<script>` blocks don't run on this site. Put the code in a file under `assets/js/` or in `admin/admin.js`.
+
+**The checks can't set up the test database.** Start MySQL first. If root has a password, run `TEST_DB_ROOT_PW=yourpassword bash prambanan_batik_checks.sh`. With MySQL 8.4, also point `MYSQL_BIN` at MySQL's own `mysql` program, because XAMPP's can't sign in to it.
 
 **"Not Found" after logging in or another redirect.** If the site lives in a folder such as `localhost/Prambanan_Batik`, `BASE_URL` has to include that folder. PHP redirects use `BASE_URL` and HTML links use `SITE_PATH`.
 
@@ -312,6 +331,25 @@ UPDATE products p SET
 Proprietary and confidential. All rights reserved.
 
 ## Version history
+
+- **v3.1.0** (2026-12-23): Full check, bug fixes and improvements. The look, the database tables, the prices and preview mode stay the same.
+  - Fixed on the shop:
+    - Without JavaScript, every product photo was invisible, reviewer initials were blank, and the "Zoom in" button showed but did nothing.
+    - Every public page set a session cookie and told browsers not to keep the page, so Back had to load every page again. Public pages set no cookies now, and the Privacy Policy says so.
+    - The category menu reloaded the page after one arrow key, so keyboard users could only reach the next category.
+    - Products without reviews showed 0.0 stars. "What the motif means" always opened Parang. Empty and unknown category pages could end up in Google.
+    - Files that are only meant to be included crashed when opened directly.
+  - Fixed in click counts: the page a click came from was never saved, and bots, link previews and double clicks were counted.
+  - Fixed in the admin panel:
+    - Reloading after saving sent the form again.
+    - The import counted rows before they were saved, couldn't read files with old Mac line ends, and had no columns for store links.
+    - Long review fields were cut without a word, and an unknown product or review address showed an empty "new" form.
+    - Photos couldn't be described, reordered or made the main photo after adding them.
+    - Logging out was a plain link that another website could trigger. It's a button now.
+  - New on the shop: search, sorting, four more pieces on each product page, breadcrumbs for search engines, and a photo that grows from the list into the product page (with a still version for reduced motion).
+  - New in the admin panel: search, filters and pages in the product and review lists, a dashboard with what needs attention and the most clicked products, CSV export, a warning before you leave unsaved changes, and `create-admin.php` for the first account.
+  - Under the hood: one shared layout for all admin pages, a stricter Content Security Policy (no inline scripts), a check script with its own throwaway database, and a GitHub Actions workflow that runs it.
+  - Checked with 248 checks on MariaDB 10.4 and MySQL 8.4, with PHP 8.2 and 7.4, plus a browser run of every public and admin page: contrast, keyboard, reduced motion, no WebGL, no JavaScript, and 320px to 1920px.
 
 - **v3.0.0** (2026-12-22): Redesign, "the canting table" (Impeccable, taste-skill, Emil Kowalski and UI/UX Pro Max skills)
   - New look everywhere: unbleached cotton, ink, amber wax and four dyes, one self-hosted typeface (Bricolage Grotesque), very large headlines, square corners, no shadows. The old espresso, copper-gold and cream look and Cormorant Garamond with Inter are gone.

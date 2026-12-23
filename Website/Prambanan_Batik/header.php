@@ -1,8 +1,9 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_name(SESSION_NAME);
-    session_start();
+// Only ever included by a page. Opened on its own it has nothing to show.
+if (!defined('SITE_PATH')) {
+    http_response_code(404);
+    exit;
 }
 
 $current_page = basename($_SERVER['PHP_SELF']);
@@ -14,7 +15,9 @@ $page_description = $meta_description ?? DEFAULT_META_DESCRIPTION;
 $og_image_url = absolute_url($og_image ?? SITE_PATH . '/assets/images/og-image.png');
 
 // Pages may set $body_class (the home page uses it to lay the header over the cloth) and
-// $page_motif, a slug from motifs.php that picks the page's dye colours.
+// $page_motif, a slug from motifs.php that picks the page's dye colours. $noindex = true keeps a
+// page (search results, an empty category) out of search engines. $structured_data is a list of
+// schema.org items to print as JSON-LD.
 $body_class = $body_class ?? '';
 $page_motif = $page_motif ?? 'parang';
 ?>
@@ -28,6 +31,9 @@ $page_motif = $page_motif ?? 'parang';
     <?php if (isset($canonical_url)): ?>
     <link rel="canonical" href="<?php echo escape($canonical_url); ?>">
     <meta property="og:url" content="<?php echo escape($canonical_url); ?>">
+    <?php endif; ?>
+    <?php if (!empty($noindex)): ?>
+    <meta name="robots" content="noindex, follow">
     <?php endif; ?>
     <meta property="og:site_name" content="<?php echo escape(SITE_NAME); ?>">
     <meta property="og:type" content="<?php echo escape($og_type ?? 'website'); ?>">
@@ -50,9 +56,11 @@ $page_motif = $page_motif ?? 'parang';
     <?php // The font is our own copy (assets/fonts), so pages don't contact Google Fonts. ?>
     <link rel="preload" href="<?php echo SITE_PATH; ?>/assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="<?php echo asset_url('assets/css/styles.css'); ?>">
-    <script>document.documentElement.classList.add('js');</script>
-    <?php // Without JS, main.js never adds .is-visible, so show the scroll-reveal content anyway. ?>
-    <noscript><style>.reveal, .product-card { opacity: 1 !important; transform: none !important; }</style></noscript>
+    <?php // Styles that hide something until main.js shows it start with .js, so nothing is hidden without JavaScript. ?>
+    <script><?php echo JS_FLAG_SCRIPT; ?></script>
+    <?php foreach ($structured_data ?? [] as $schema): ?>
+    <script type="application/ld+json"><?php echo json_encode(['@context' => 'https://schema.org'] + $schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); ?></script>
+    <?php endforeach; ?>
 </head>
 <body<?php echo $body_class !== '' ? ' class="' . escape($body_class) . '"' : ''; ?>>
     <a class="skip-link" href="#main">Skip to content</a>

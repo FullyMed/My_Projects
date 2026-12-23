@@ -7,6 +7,7 @@ require_once __DIR__ . '/motifs.php';
 $page_title = 'Indonesian batik';
 $meta_description = 'Batik cloth, clothing and pieces for the home from Prambanan Batik, with the meaning of each motif. See photos, prices and what other customers thought.';
 $canonical_url = BASE_URL . '/';
+$structured_data = [['@type' => 'WebSite', 'name' => SITE_NAME, 'url' => BASE_URL . '/', 'inLanguage' => 'en']];
 $body_class = 'page-home';
 $load_cloth = true;
 
@@ -46,6 +47,12 @@ if ($preview_mode || empty($featured_products)) {
 
 // How many pieces mention each motif, for the picker's links. Preview mode counts the samples.
 $motifs = get_batik_motifs();
+
+// ?motif=kawung opens the picker on that motif (the collection's "What the motif means" link).
+$chosen_motif = get_string('motif');
+$chosen_motif = isset($motifs[$chosen_motif]) ? $chosen_motif : 'parang';
+$page_motif = $chosen_motif;
+
 try {
     $motif_counts = count_products_by_motif($preview_mode ? null : $db, get_sample_batik_products());
 } catch (Exception $e) {
@@ -54,11 +61,6 @@ try {
 }
 
 $_ENV['PREVIEW_MODE'] = $preview_mode;
-
-/** "1 piece" / "3 pieces" */
-function piece_count_label($n) {
-    return $n === 1 ? '1 piece' : $n . ' pieces';
-}
 
 ?>
 <?php include __DIR__ . '/header.php'; ?>
@@ -72,14 +74,14 @@ function piece_count_label($n) {
                 <defs>
                     <mask id="still-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
                         <rect width="100%" height="100%" fill="#fff"/>
-                        <rect width="100%" height="100%" fill="url(#mp-parang-mask)" data-pattern="mask"/>
+                        <rect width="100%" height="100%" fill="url(#mp-<?php echo escape($chosen_motif); ?>-mask)" data-pattern="mask"/>
                     </mask>
                 </defs>
                 <g class="still-cloth">
                     <rect width="100%" height="100%" style="fill: var(--cotton)"/>
-                    <rect class="still-wax" width="100%" height="100%" fill="url(#mp-parang-wax)" data-pattern="wax"/>
+                    <rect class="still-wax" width="100%" height="100%" fill="url(#mp-<?php echo escape($chosen_motif); ?>-wax)" data-pattern="wax"/>
                     <rect class="still-dye" width="100%" height="100%" mask="url(#still-mask)" style="fill: var(--dye)"/>
-                    <rect class="still-wax-on-dye" width="100%" height="100%" fill="url(#mp-parang-wax)" data-pattern="wax" opacity="0.9"/>
+                    <rect class="still-wax-on-dye" width="100%" height="100%" fill="url(#mp-<?php echo escape($chosen_motif); ?>-wax)" data-pattern="wax" opacity="0.9"/>
                 </g>
             </svg>
             <div class="canting">
@@ -93,7 +95,7 @@ function piece_count_label($n) {
                     <path d="M42 104 L141 7" stroke="#8f6c3e" stroke-width="9" stroke-linecap="round" stroke-dasharray="1.5 30" opacity="0.8"/>
                 </svg>
             </div>
-            <p class="story-caption">On the cloth: <span data-motif-name><?php echo escape($motifs['parang']['name']); ?></span></p>
+            <p class="story-caption">On the cloth: <span data-motif-name><?php echo escape($motifs[$chosen_motif]['name']); ?></span></p>
         </div>
 
         <div class="story-copy">
@@ -149,7 +151,7 @@ function piece_count_label($n) {
                             <legend class="visually-hidden">Motif</legend>
                             <?php foreach ($motifs as $slug => $motif): ?>
                                 <div class="motif-option">
-                                    <input type="radio" name="motif" id="motif-<?php echo escape($slug); ?>" value="<?php echo escape($slug); ?>"<?php echo $slug === 'parang' ? ' checked' : ''; ?>>
+                                    <input type="radio" name="motif" id="motif-<?php echo escape($slug); ?>" value="<?php echo escape($slug); ?>"<?php echo $slug === $chosen_motif ? ' checked' : ''; ?>>
                                     <label for="motif-<?php echo escape($slug); ?>">
                                         <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><rect width="120" height="120" fill="<?php echo escape($motif['dye']); ?>"/><rect width="120" height="120" fill="url(#mp-<?php echo escape($slug); ?>-cloth)"/></svg>
                                         <?php echo escape($motif['name']); ?>
@@ -186,28 +188,7 @@ function piece_count_label($n) {
             <h2 class="section-title reveal">Top-rated batik</h2>
             <p class="section-subtitle reveal">The pieces our customers rate highest.</p>
             <div class="products-grid">
-                <?php foreach ($featured_products as $product): ?>
-                    <article class="product-card">
-                        <div class="product-image">
-                            <img src="<?php echo escape(product_image_url($product['image_url'] ?? '')); ?>" data-fallback="<?php echo SITE_PATH; ?>/assets/images/product-placeholder.svg" alt="<?php echo escape($product['name']); ?>" loading="lazy" decoding="async">
-                        </div>
-                        <div class="product-info">
-                            <?php if (!empty($product['category'])): ?>
-                                <span class="category"><?php echo escape($product['category']); ?></span>
-                            <?php endif; ?>
-                            <h3><a href="<?php echo SITE_PATH; ?>/product.php?id=<?php echo (int)$product['id']; ?>"><?php echo escape($product['name']); ?></a></h3>
-                            <div class="rating">
-                                <?php echo get_star_rating($product['rating_avg'] ?? $product['rating'] ?? 0); ?>
-                                <span class="rating-value" aria-hidden="true"><?php echo number_format($product['rating_avg'] ?? $product['rating'] ?? 0, 1); ?></span>
-                                <span class="review-count"><?php echo review_count_label($product['rating_count'] ?? $product['review_count'] ?? 0); ?></span>
-                            </div>
-                            <div class="product-footer">
-                                <span class="price"><?php echo format_currency($product['price_display'] ?? $product['price'] ?? 0); ?></span>
-                                <a href="<?php echo SITE_PATH; ?>/product.php?id=<?php echo (int)$product['id']; ?>" class="btn btn-quiet" tabindex="-1" aria-hidden="true">View</a>
-                            </div>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
+                <?php foreach ($featured_products as $product) { render_product_card($product); } ?>
             </div>
         </div>
     </section>

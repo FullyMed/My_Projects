@@ -10,6 +10,7 @@ $db_failed = false;
 $product = null;
 $images = [];
 $reviews = [];
+$more_products = [];
 
 $product_id = get_query_param('id', 0, FILTER_VALIDATE_INT);
 
@@ -27,7 +28,7 @@ try {
     } else {
         $stmt = $db->prepare('
             SELECT p.id, p.name, p.slug, p.rating_avg, p.rating_count, p.price_display, p.description,
-                   p.buy_link_shopee, p.buy_link_tokopedia, p.buy_link_other,
+                   p.buy_link_shopee, p.buy_link_tokopedia, p.buy_link_other, p.category_id,
                    c.name as category, c.slug as category_slug
             FROM products p
             LEFT JOIN categories c ON p.category_id = c.id
@@ -60,6 +61,20 @@ try {
             $reviews_stmt->bindValue(2, REVIEWS_PER_PAGE, PDO::PARAM_INT);
             $reviews_stmt->execute();
             $reviews = $reviews_stmt->fetchAll();
+
+            // "More batik": pieces from the same category first, then the highest rated.
+            $more_stmt = $db->prepare('
+                SELECT p.id, p.name, p.rating_avg, p.rating_count, p.price_display,
+                       (SELECT image_url FROM product_images WHERE product_id = p.id ORDER BY sort_order, id LIMIT 1) as image_url,
+                       c.name as category
+                FROM products p
+                LEFT JOIN categories c ON p.category_id = c.id
+                WHERE p.id <> ?
+                ORDER BY (p.category_id <=> ?) DESC, p.rating_avg DESC, p.rating_count DESC, p.id ASC
+                LIMIT 4
+            ');
+            $more_stmt->execute([$product_id, $product['category_id']]);
+            $more_products = $more_stmt->fetchAll();
         }
     }
 } catch (Exception $e) {
@@ -67,6 +82,7 @@ try {
     $product = null;
     $images = [];
     $reviews = [];
+    $more_products = [];
     $preview_mode = true;
     $db_failed = true;
 }
@@ -85,6 +101,10 @@ if ($preview_mode) {
     }
 
     if ($product) {
+        $more_products = array_slice(array_values(array_filter(get_sample_batik_products(), function ($p) use ($product_id) {
+            return $p['id'] !== $product_id;
+        })), 0, 4);
+
         // Sample data has no category slug; derive it the same way the DB slugs were made.
         $product['category_slug'] = slugify($product['category']);
 
@@ -138,25 +158,14 @@ $_ENV['PREVIEW_MODE'] = $preview_mode;
 
 // When the name or description names one of our four motifs, the page takes that motif's
 // colours and says what it means (with its source).
-$product_motif = null;
-$product_text = mb_strtolower($product['name'] . ' ' . ($product['description'] ?? ''), 'UTF-8');
-foreach (get_batik_motifs() as $slug => $m) {
-    foreach ($m['terms'] as $term) {
-        if (mb_strpos($product_text, $term) !== false) {
-            $product_motif = $slug;
-            break 2;
-        }
-    }
-}
+$product_motif = motif_in_text($product['name'] . ' ' . ($product['description'] ?? ''));
 if ($product_motif !== null) {
     $page_motif = $product_motif;
 }
 
 // Structured data for search engines. Never for sample items: their prices and ratings aren't real.
-$product_schema = null;
 if (!$preview_mode) {
     $product_schema = [
-        '@context' => 'https://schema.org',
         '@type' => 'Product',
         'name' => $product['name'],
         'description' => !empty($product['description']) ? $product['description'] : $meta_description,
@@ -178,15 +187,23 @@ if (!$preview_mode) {
             'reviewCount' => (int)$product['rating_count'],
         ];
     }
+
+    $trail = [['Home', '/'], ['Batik collection', '/products.php']];
+    if (!empty($product['category'])) {
+        $trail[] = [$product['category'], '/products.php?' . http_build_query(['category' => $product['category_slug']])];
+    }
+    $trail[] = [$product['name'], '/product.php?id=' . (int)$product['id']];
+    $crumbs = [];
+    foreach ($trail as $i => $step) {
+        $crumbs[] = ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $step[0], 'item' => BASE_URL . $step[1]];
+    }
+
+    $structured_data = [$product_schema, ['@type' => 'BreadcrumbList', 'itemListElement' => $crumbs]];
 }
 
 ?>
 <?php include __DIR__ . '/header.php'; ?>
     <?php if ($product_motif !== null) echo render_motif_defs(1.1); ?>
-
-    <?php if ($product_schema): ?>
-        <script type="application/ld+json"><?php echo json_encode($product_schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); ?></script>
-    <?php endif; ?>
 
     <section class="product-detail">
         <div class="container">
@@ -194,18 +211,17 @@ if (!$preview_mode) {
                 <a href="<?php echo SITE_PATH; ?>/">Home</a>
                 <span aria-hidden="true">/</span>
                 <a href="<?php echo SITE_PATH; ?>/products.php">Batik collection</a>
-                <span aria-hidden="true">/</span>
                 <?php if (!empty($product['category'])): ?>
-                    <a href="<?php echo SITE_PATH; ?>/products.php?category=<?php echo urlencode($product['category_slug'] ?? ''); ?>"><?php echo escape($product['category']); ?></a>
                     <span aria-hidden="true">/</span>
+                    <a href="<?php echo SITE_PATH; ?>/products.php?category=<?php echo urlencode($product['category_slug'] ?? ''); ?>"><?php echo escape($product['category']); ?></a>
                 <?php endif; ?>
-                <span aria-current="page"><?php echo escape($product['name']); ?></span>
+                <span class="breadcrumb-here"><span aria-hidden="true">/</span> <span aria-current="page"><?php echo escape($product['name']); ?></span></span>
             </nav>
 
             <div class="product-layout">
                 <div class="product-media">
                 <div class="product-image-section" data-magnifier>
-                    <img src="<?php echo escape(product_image_url($product['image_url'] ?? '')); ?>" data-fallback="<?php echo SITE_PATH; ?>/assets/images/product-placeholder.svg" alt="<?php echo escape(!empty($product['image_alt']) ? $product['image_alt'] : $product['name']); ?>" class="product-main-image">
+                    <img src="<?php echo escape(product_image_url($product['image_url'] ?? '')); ?>" data-fallback="<?php echo SITE_PATH; ?>/assets/images/product-placeholder.svg" alt="<?php echo escape(!empty($product['image_alt']) ? $product['image_alt'] : $product['name']); ?>" class="product-main-image" fetchpriority="high">
                 </div>
                 <?php // The magnifier (initMagnifier in main.js). The button is for keyboards; it appears once the script runs. ?>
                 <div class="zoom-bar" hidden>
@@ -225,15 +241,16 @@ if (!$preview_mode) {
                 </div>
 
                 <div class="product-details-section">
-                    <?php if (!empty($product['category'])): ?>
-                        <span class="category-tag"><?php echo escape($product['category']); ?></span>
-                    <?php endif; ?>
                     <h1><?php echo escape($product['name']); ?></h1>
 
                     <div class="rating-section">
-                        <?php echo get_star_rating($product['rating_avg'] ?? $product['rating'] ?? 0, 'star-rating star-rating-lg'); ?>
-                        <span class="rating-text"><?php echo number_format($product['rating_avg'] ?? $product['rating'] ?? 0, 1); ?> out of 5</span>
-                        <span class="review-text"><?php echo review_count_label($product['rating_count'] ?? $product['review_count'] ?? 0, 'customer review'); ?></span>
+                        <?php if ((int)$product['rating_count'] > 0): ?>
+                            <?php echo get_star_rating($product['rating_avg'], 'star-rating star-rating-lg'); ?>
+                            <span class="rating-text"><?php echo number_format((float)$product['rating_avg'], 1); ?> out of 5</span>
+                            <span class="review-text"><?php if ($reviews): ?><a href="#reviews"><?php echo review_count_label($product['rating_count'], 'customer review'); ?></a><?php else: ?><?php echo review_count_label($product['rating_count'], 'customer review'); ?><?php endif; ?></span>
+                        <?php else: ?>
+                            <span class="review-text">No reviews yet</span>
+                        <?php endif; ?>
                     </div>
 
                     <div class="price-section">
@@ -261,13 +278,13 @@ if (!$preview_mode) {
 
                     <div class="action-buttons">
                         <?php if (!empty($product['buy_link_shopee'])): ?>
-                            <a href="<?php echo SITE_PATH; ?>/go.php?id=<?php echo (int)$product['id']; ?>&platform=shopee" class="btn btn-primary btn-large" target="_blank" rel="noopener noreferrer">Buy on Shopee<span class="visually-hidden"> (opens in a new tab)</span></a>
+                            <a href="<?php echo SITE_PATH; ?>/go.php?id=<?php echo (int)$product['id']; ?>&amp;platform=shopee" class="btn btn-primary btn-large" target="_blank" rel="noopener nofollow">Buy on Shopee<span class="visually-hidden"> (opens in a new tab)</span></a>
                         <?php endif; ?>
                         <?php if (!empty($product['buy_link_tokopedia'])): ?>
-                            <a href="<?php echo SITE_PATH; ?>/go.php?id=<?php echo (int)$product['id']; ?>&platform=tokopedia" class="btn btn-primary btn-large" target="_blank" rel="noopener noreferrer">Buy on Tokopedia<span class="visually-hidden"> (opens in a new tab)</span></a>
+                            <a href="<?php echo SITE_PATH; ?>/go.php?id=<?php echo (int)$product['id']; ?>&amp;platform=tokopedia" class="btn btn-primary btn-large" target="_blank" rel="noopener nofollow">Buy on Tokopedia<span class="visually-hidden"> (opens in a new tab)</span></a>
                         <?php endif; ?>
                         <?php if (!empty($product['buy_link_other'])): ?>
-                            <a href="<?php echo SITE_PATH; ?>/go.php?id=<?php echo (int)$product['id']; ?>&platform=other" class="btn btn-primary btn-large" target="_blank" rel="noopener noreferrer">Buy now<span class="visually-hidden"> (opens in a new tab)</span></a>
+                            <a href="<?php echo SITE_PATH; ?>/go.php?id=<?php echo (int)$product['id']; ?>&amp;platform=other" class="btn btn-primary btn-large" target="_blank" rel="noopener nofollow">Buy now<span class="visually-hidden"> (opens in a new tab)</span></a>
                         <?php endif; ?>
                         <?php if (empty($product['buy_link_shopee']) && empty($product['buy_link_tokopedia']) && empty($product['buy_link_other'])): ?>
                             <a href="https://shopee.co.id/search?keyword=<?php echo urlencode($product['name']); ?>" class="btn btn-primary btn-large" target="_blank" rel="noopener noreferrer">Search on Shopee<span class="visually-hidden"> (opens in a new tab)</span></a>
@@ -278,20 +295,20 @@ if (!$preview_mode) {
             </div>
 
             <?php if (!empty($reviews)): ?>
-                <div class="reviews-section">
+                <div class="reviews-section" id="reviews">
                     <h2 class="reveal">Customer reviews</h2>
                     <div class="reviews-list">
                         <?php foreach ($reviews as $review): ?>
                             <article class="review-item reveal">
                                 <div class="review-header">
                                     <div class="review-info">
-                                        <div class="reviewer-avatar" data-name="<?php echo escape($review['reviewer_name'] ?? ''); ?>"></div>
+                                        <div class="reviewer-avatar" aria-hidden="true"><?php echo escape(mb_strtoupper(mb_substr(trim((string)$review['reviewer_name']), 0, 1, 'UTF-8'), 'UTF-8') ?: '?'); ?></div>
                                         <div>
-                                            <strong><?php echo escape($review['reviewer_name'] ?? 'Anonymous'); ?></strong>
+                                            <strong><?php echo escape($review['reviewer_name'] ?: 'Anonymous'); ?></strong>
                                             <div class="review-rating"><?php echo get_star_rating($review['rating']); ?></div>
                                         </div>
                                     </div>
-                                    <span class="review-date"><?php echo time_ago($review['created_at']); ?></span>
+                                    <time class="review-date" datetime="<?php echo date('Y-m-d', strtotime($review['created_at'])); ?>"><?php echo time_ago($review['created_at']); ?></time>
                                 </div>
                                 <?php if (!empty($review['title'])): ?>
                                     <h3 class="review-title"><?php echo escape($review['title']); ?></h3>
@@ -305,6 +322,15 @@ if (!$preview_mode) {
                     <?php if (!$preview_mode && (int)$product['rating_count'] > count($reviews)): ?>
                         <p class="reviews-note">These are the newest <?php echo count($reviews); ?> of <?php echo review_count_label($product['rating_count']); ?>.</p>
                     <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($more_products): ?>
+                <div class="more-section">
+                    <h2 class="reveal">More batik</h2>
+                    <div class="products-grid">
+                        <?php foreach ($more_products as $more) { render_product_card($more); } ?>
+                    </div>
                 </div>
             <?php endif; ?>
         </div>

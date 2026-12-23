@@ -1,3 +1,12 @@
+<?php
+
+// Only ever included by a page. Opened on its own it has nothing to show.
+if (!defined('SITE_PATH')) {
+    http_response_code(404);
+    exit;
+}
+
+?>
     </main>
 
     <footer class="footer">

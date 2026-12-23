@@ -119,14 +119,17 @@ function initStory() {
     };
   }
 
-  reduceMotion.addEventListener('change', function () {
+  function onMotionChange() {
     if (reduceMotion.matches && cloth) {
       cloth.destroy();
       cloth = null;
     } else if (!reduceMotion.matches) {
       startCloth();
     }
-  });
+  }
+  // Safari 13 and older only know addListener().
+  if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', onMotionChange);
+  else reduceMotion.addListener(onMotionChange);
 
   startCloth();
 }
@@ -543,7 +546,8 @@ function createCloth(opts) {
     schedule();
   });
   io.observe(opts.story);
-  document.addEventListener('visibilitychange', function () { last = 0; schedule(); });
+  function onVisibility() { last = 0; schedule(); }
+  document.addEventListener('visibilitychange', onVisibility);
 
   const api = {
     onFail: null,
@@ -562,6 +566,7 @@ function createCloth(opts) {
       if (raf) cancelAnimationFrame(raf);
       io.disconnect();
       opts.story.removeEventListener('pointermove', onPointer);
+      document.removeEventListener('visibilitychange', onVisibility);
       stage.classList.remove('is-live');
       canting.classList.remove('is-drawing');
       canvas.remove();
@@ -571,6 +576,9 @@ function createCloth(opts) {
   };
 
   canvas.addEventListener('webglcontextlost', function (e) {
+    // destroy() drops the context on purpose, and that lands here too. By then a new cloth
+    // may be running, so only a real loss may report a failure.
+    if (destroyed) return;
     e.preventDefault();
     api.destroy();
     if (api.onFail) api.onFail();

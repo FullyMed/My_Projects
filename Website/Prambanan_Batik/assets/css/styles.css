@@ -65,6 +65,7 @@
 
 /* ── Base ─────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* so a display rule can't bring back something marked hidden */
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -273,8 +274,7 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   .btn:hover .arrow { transform: translateX(4px); }
 }
 
-/* Button loading state (initFormLoadingStates in main.js). admin.css and the admin
-   login page have their own copies; change all three together. */
+/* Button loading state (initFormLoadingStates in main.js). Also in admin.css; change both together. */
 .btn.is-loading {
   color: transparent !important;
   pointer-events: none;
@@ -314,15 +314,30 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   transition: width 4s cubic-bezier(0.1, 0.6, 0.2, 1), opacity 0.15s ease-out;
 }
 
-/* ── Scroll reveal (initScrollReveal in main.js) ──────────── */
-.reveal,
-.product-card {
+/* ── Scroll reveal (initScrollReveal in main.js) ────────────
+   Anything hidden until a script shows it starts with .js, so it's never hidden without one. */
+.js .reveal,
+.js .product-card {
   opacity: 0;
   transform: translateY(16px);
   transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
 }
-.reveal.is-visible,
-.product-card.is-visible { opacity: 1; transform: none; }
+.js .reveal.is-visible,
+.js .product-card.is-visible { opacity: 1; transform: none; }
+
+/* ── From a card to its product page ────────────────────────
+   Browsers with cross-page view transitions grow the photo you clicked into the big one
+   (initPhotoMorph in main.js names it); the rest of the page crossfades. Others just open the
+   page, and so does anyone who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .product-image-section { view-transition-name: product-photo; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: 180ms; }
+  ::view-transition-group(product-photo) { animation-duration: 420ms; animation-timing-function: var(--ease-expo); }
+  ::view-transition-old(product-photo),
+  ::view-transition-new(product-photo) { height: 100%; object-fit: cover; }
+}
 
 /* ── Star ratings (get_star_rating in functions.php) ──────── */
 .star-rating {
@@ -437,10 +452,14 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
 }
 
 /* Image loading shimmer (initImageLoading in main.js) */
-.product-image img,
-.product-image-section img { opacity: 0; }
-.product-image img.img-loaded,
-.product-image-section img.img-loaded { opacity: 1; }
+.js .product-image img,
+.js .product-image-section img { opacity: 0; }
+.js .product-image img.img-loaded,
+.js .product-image-section img.img-loaded { opacity: 1; }
+/* Keeps the photo's place while it loads, so the product's name doesn't jump down. */
+.js .product-main-image:not(.img-loaded) { aspect-ratio: 4 / 5; }
+/* A thumbnail was picked: the old photo dims until the new one is ready. */
+.js .product-image-section .product-main-image.is-swapping { opacity: 0.35; transition-duration: 150ms; }
 .product-image.is-img-loading::before,
 .product-image-section.is-img-loading::before {
   content: '';
@@ -726,6 +745,14 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   width: min(34%, 30rem);
   height: 100%;
 }
+/* Picking a motif dips the cloth: its pattern rises the way dye climbs through cotton. */
+@media (prefers-reduced-motion: no-preference) {
+  .collection-cloth.is-dyeing { animation: dye-rise 1100ms var(--ease-expo) both; }
+}
+@keyframes dye-rise {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
 .collection-head .page-head { position: relative; }
 .collection-head .section-subtitle a { color: var(--on-dye); }
 .products-section { padding-bottom: clamp(4rem, 8vw, 7rem); }
@@ -746,23 +773,38 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   padding-block: 1.5rem;
   border-block: 1px solid var(--rule);
 }
+.filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  width: 100%;
+}
 .filter-group { display: grid; gap: 0.35rem; }
+.filter-search { flex: 1 1 16rem; }
 .filter-group label,
 .motif-filter-label { font-size: 0.875rem; font-weight: 600; color: var(--ink-soft); }
-.filter-group select {
-  min-height: 48px;
-  min-width: 15rem;
-  padding: 0.6rem 2.75rem 0.6rem 0.9rem;
+.filter-group select,
+.filter-group input {
+  min-height: 50px;
   border: 2px solid var(--ink);
   border-radius: 0;
-  background: var(--cotton) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23141414' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 1rem center;
+  background: var(--cotton);
   color: var(--ink);
   font: inherit;
   font-weight: 500;
   appearance: none;
+}
+.filter-group input { width: 100%; padding: 0.6rem 0.9rem; }
+.filter-group input::placeholder { color: var(--ink-soft); opacity: 1; font-weight: 400; }
+.filter-group select {
+  min-width: 13rem;
+  padding: 0.6rem 2.75rem 0.6rem 0.9rem;
+  background: var(--cotton) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23141414' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 1rem center;
   cursor: pointer;
 }
-.filter-group .btn { margin-top: 0.5rem; }
+
+.filter-form .btn { min-height: 50px; }
 
 .motif-filter { display: grid; gap: 0.35rem; }
 .motif-filter ul {
@@ -777,7 +819,7 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 48px;
+  min-height: 50px;
   padding: 0.35rem 0.9rem 0.35rem 0.35rem;
   border: 2px solid var(--rule);
   font-weight: 500;
@@ -792,7 +834,8 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   .motif-filter a:hover { border-color: var(--ink); }
 }
 
-.results-note { margin-top: 1.5rem; color: var(--ink-soft); }
+.results-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-top: 1rem; min-height: 44px; color: var(--ink-soft); }
+.results-note a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
 .products-section .products-grid { margin-top: 2.5rem; }
 
 .empty-state {
@@ -845,7 +888,7 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   min-height: 44px;
   color: var(--ink);
 }
-.breadcrumb [aria-current] { color: var(--ink-soft); }
+.breadcrumb-here { display: inline-flex; gap: 0.6rem; }
 
 .product-layout {
   display: grid;
@@ -927,12 +970,10 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
 .product-thumbs img { width: 100%; height: 100%; object-fit: cover; }
 
 .product-details-section { display: grid; gap: 1.5rem; align-content: start; }
-.category-tag { font-size: 0.9375rem; font-weight: 600; color: var(--ink-soft); }
 .product-details-section h1 {
   font-size: clamp(2.5rem, 1.4rem + 4vw, 4.75rem);
   line-height: 0.98;
   letter-spacing: -0.04em;
-  margin-top: -0.75rem;
 }
 .rating-section {
   display: flex;
@@ -965,7 +1006,10 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   padding-top: clamp(2.5rem, 5vw, 4rem);
   border-top: 2px solid var(--ink);
 }
-.reviews-section > h2 { font-size: var(--title); }
+.reviews-section > h2,
+.more-section > h2 { font-size: var(--title); }
+.more-section { margin-top: clamp(4rem, 8vw, 7rem); }
+.more-section .products-grid { margin-top: 2.5rem; }
 .reviews-list { display: grid; margin-top: 2rem; }
 .review-item {
   display: grid;
@@ -1096,8 +1140,13 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
   .header { padding-block: 0.75rem; }
   .header-content { gap: 0 1.25rem; }
   .nav ul { gap: 0 1.25rem; }
-  .filter-group select { min-width: 0; width: 100%; font-size: 16px; }
+  .filter-group select,
+  .filter-group input { min-width: 0; width: 100%; font-size: 16px; }
   .filter-group { width: 100%; }
+  .filter-search { flex-basis: auto; }
+  .filter-form .btn { width: 100%; }
+  /* The heading right below says the same name. */
+  .breadcrumb-here { display: none; }
   .btn-large { width: 100%; }
   .action-buttons .btn { width: 100%; }
   /* The picker runs edge to edge on phones, so the four choices get the whole width. */
@@ -1116,8 +1165,8 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em
 /* ── Reduced motion: fades stay, movement goes ───────────── */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .reveal,
-  .product-card { transform: none; transition: opacity 300ms ease-out; }
+  .js .reveal,
+  .js .product-card { transform: none; transition: opacity 300ms ease-out; }
   .btn:active,
   .motif-option input:active + label,
   .motif-filter a:active,

@@ -209,6 +209,15 @@ Square corners throughout (0px), including buttons, chips, cards, labels and pho
 ### The Cloth (signature component)
 Plain WebGL1 in `assets/js/cloth.js`. The canting waxes seven rows, one unbroken line; the dye rises with an uneven edge; the wax lifts; the cloth pulls back and follows the mouse through a spring. A lighter version (fewer segments, 30fps, no ripple) runs on weak devices; reduced motion, no WebGL or no JavaScript show `.story-still`, an SVG of the same cloth that steps through the same stages.
 
+### Collection filters
+Search, category and sort in one row (stacked on phones), 2px ink borders, 50px tall, with a Show button of the same height. The motif chips sit below. Choosing with the mouse sends the form; from the keyboard you press Show.
+
+### Photo Morph and Dye Rise
+Two short motions that explain where you're going. A product's photo grows from the list into its page (a view transition, where the browser has them). Choosing a motif lets the dye rise over the collection's cloth from the bottom (1.1s, once). With reduced motion both are off and the end state shows at once.
+
+### Admin Lists
+Row buttons are outlined; one ink button per page is the main action. Filters sit above the table, messages above everything. Any box that scrolls sideways is `position: relative`, so hidden labels stay inside it.
+
 ### Story Label
 A cotton block (max 30rem) that holds each stage's text over the cloth, so text never sits on the pattern.
 

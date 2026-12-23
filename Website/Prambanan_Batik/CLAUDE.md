@@ -9,7 +9,7 @@ Prambanan Batik is a PHP/MySQL catalog of Indonesian batik with customer reviews
 ## Working agreement
 
 - **The owner commits and pushes himself.** Never run `git commit` or `git push`, and don't offer to. Leave changes in the working tree and list the changed files at the end. He often commits during a session, so check `git status` before calling anything "uncommitted".
-- **Docs are part of every change.** In the same turn, update this file, `README.md` (features, setup, troubleshooting, and a Version history entry) and the Claude memory notes. When setup or run details change, also update the project summary in the root `D:\My Projects\CLAUDE.md`.
+- **Docs are part of every change.** In the same turn, update this file, `README.md` (features, setup, troubleshooting, and a Version history entry) and the Claude memory notes. When setup or run details change, also update the project summary in the root `D:\My Projects\.claude\CLAUDE.md`.
 - **Test for real.** Run changes against the local database and look at them in the browser (see Local development). Reading the code isn't enough.
 
 ## Writing style
@@ -42,7 +42,7 @@ On 2026-12-22 the owner had the site redesigned (README v3.0.0) with the Impecca
 - **No sacred images as decoration**: no Prambanan temple or its reliefs, deities, garuda wings (sawat, lar), meru, naga, huk or cemukiran. The comment at the top of `motifs.php` explains why.
 - A product "has" a motif when its name or description contains one of the motif's `terms`. `products.php?motif=slug` filters on that (`motif_where_clause()`), and a product page whose text names a motif takes that motif's colours and shows a "The motif" note with its source. Unknown slugs are ignored.
 
-**Page variables** (set before `include header.php`, next to `$page_title`): `$body_class` (`page-home` lays the header over the cloth; `header-dyed` puts it on the deep dye, used by the collection and 404), `$page_motif` (a slug from `motifs.php`, default `parang`, printed as `html[data-motif]`), and `$load_cloth = true` (home only) so `footer.php` adds `cloth.js` as a module script.
+**Page variables** (set before `include header.php`, next to `$page_title`): `$body_class` (`page-home` lays the header over the cloth; `header-dyed` puts it on the deep dye, used by the collection and 404), `$page_motif` (a slug from `motifs.php`, default `parang`, printed as `html[data-motif]`), `$load_cloth = true` (home only) so `footer.php` adds `cloth.js` as a module script, `$noindex = true` (searches and lists with nothing in them) and `$structured_data` (arrays that `header.php` prints as JSON-LD).
 
 **The cloth (`assets/js/cloth.js`).** Plain WebGL1 with no library, so it stays light on phones (the brief allowed Three.js, but it wasn't needed). It reads `#motif-data` and the story blocks' `data-stage` (plain, wax, dye, done, pick) and draws the stage as you scroll. Weak devices (phones, 4 cores or less, 4 GB or less, Save-Data) get a lighter version: fewer segments, a smaller texture, about 30fps and no mouse ripple. Drawing stops while the story is off-screen or the tab is hidden, and a lost GPU context falls back to the still picture. **Reduced motion, no WebGL and no JavaScript show `.story-still` instead**, an SVG of the same cloth that switches stage with the text. Its default in the HTML is `data-stage="plain"`, so with JavaScript off the hero text sits on cotton, not on dye. Story text always sits on a cotton `.story-label`, never straight on the pattern. The flat cloth renders exactly `--cotton`, which is what keeps that text readable.
 
@@ -50,16 +50,23 @@ On 2026-12-22 the owner had the site redesigned (README v3.0.0) with the Impecca
 
 **Kept from the 2026-10-20 design pass** (still binding):
 - **Contrast (WCAG AA):** 4.5:1 for body text, 3:1 for large text. The 2026-12-22 audit measured every text element on every public and admin page against its real background.
-- **One `<h1>` per page.** The site name in `header.php` is a `<p class="logo">`. The collection has a visually hidden "Products" `<h2>`; don't skip levels.
+- **One `<h1>` per page.** The site name in `header.php` is a `<p class="logo">`. Don't skip levels.
 - **Keyboard:** a skip link to `<main id="main" tabindex="-1">` on every page, one 2px `:focus-visible` ring 3px out (ink on cotton, glow on dye and in the footer), `aria-current="page"` on navs. Never `outline: none` without a replacement. Product cards draw their ring on the title link's `::after`, which covers the whole card.
 - **Touch:** buttons at least 48px tall (44px for `.btn-small` and quiet links), inputs and selects 16px on phones so iOS doesn't zoom.
 - **Hover only under `(hover: hover) and (pointer: fine)`.**
 - **Motion:** `--ease-out` (`cubic-bezier(0.23, 1, 0.32, 1)`), `--fast` 160ms for press, `--base` 200ms for hover fills. Buttons press to `scale(0.97)`. Name the transitioned properties; never `transition: all`. Under `prefers-reduced-motion` the cloth is replaced by the still picture, reveals are plain fades and smooth scrolling is off.
 - **Star ratings** come from `get_star_rating()`; **screen-reader text** uses `.visually-hidden`; category tags are sentence case.
-- **Admin on phones:** below 768px the sidebar is a sideways-scrolling bar (`initAdminNav()`), wide tables scroll inside `.table-section`, and `.nowrap` keeps SKUs and prices on one line.
+- **Admin on phones:** below 768px the sidebar is a sideways-scrolling bar (`admin.js` scrolls the current link into view), wide tables scroll inside `.table-section`, and `.nowrap` keeps SKUs and prices on one line. **Every box that scrolls sideways needs `position: relative`**: `.visually-hidden` text is absolutely positioned, and without it the hidden labels in the table's buttons stretch the whole page (found on 2026-12-23).
 - **Admin styles live in `admin.css`**; a new admin page must not rely on classes that exist nowhere.
 
-**The admin panel is the same material, turned down.** `admin.css` uses its own `--admin-*` variables: a cotton page, white-ish cards, ink buttons with cotton text, an indigo sidebar with the current page in wax and a 3px wax edge, sentence-case table heads, and brick (`#a8321f`) for deletes. Row actions in tables (`.action-buttons`, `.review-actions`, `.image-actions`) are **outlined**, not filled, so a long table isn't a wall of black and red. `admin/login.php` keeps its own inline `<style>` (deep indigo page, cotton box). No admin page loads Google Fonts any more.
+**The admin panel is the same material, turned down.** `admin.css` uses its own `--admin-*` variables: a cotton page, white-ish cards, ink buttons with cotton text, an indigo sidebar with the current page in wax and a 3px wax edge, sentence-case table heads, and brick (`#a8321f`) for deletes. Row actions in tables (`.action-buttons`, `.review-actions`, `.image-actions`) are **outlined**, not filled, so a long table isn't a wall of black and red. The login page (deep indigo, cotton box) is styled by `body.login-page` in the same file.
+
+**Added on 2026-12-23.**
+- **Filters:** `.filter-form` on the collection sends itself only when a menu is changed with a pointer. From the keyboard you press Show, because arrow keys change a `<select>` at every step.
+- **Photo morph:** `@view-transition` plus the name `product-photo`, set by `initPhotoMorph()` on the one card you clicked, grows its photo into the product page. It only exists under `prefers-reduced-motion: no-preference`, and browsers without it just load the page.
+- **Dye rise:** `.collection-cloth.is-dyeing` fills the collection's cloth from the bottom when a motif is chosen. Off with reduced motion.
+- **Nothing is hidden unless the script runs.** Styles that start something invisible begin with `.js`. A small inline script in `header.php` (`JS_FLAG_SCRIPT` in `config.php`) adds that class and takes it off again if `main.js` hasn't set `window.pageReady` by the `load` event.
+- `[hidden] { display: none !important; }` in `styles.css` keeps a `display` rule from showing something marked `hidden`.
 
 ## Still to do
 
@@ -72,11 +79,18 @@ Check here first when you start a session on this project.
   - in preview mode only: the 3 made-up reviews in `product.php` (Siti Nurhaliza, Bambang, Dewi) and the made-up `rating_count` values (97 to 405) in `get_sample_batik_products()`.
 - **The site says nothing about the business.** The owner chose this on 2026-12-22. Don't add who makes the batik, where it comes from or how old the shop is until the owner says so. The 2026-12-22 redesign removed the last "handmade" and "made by hand" claims (the tagline, the meta description, the social image).
 - **Deploying.** Set `BASE_URL` to the real domain (it drives canonical and Open Graph URLs, `robots.txt` and the sitemap), and switch `.htaccess`'s `ErrorDocument 404` to `/404.php` at the domain root.
-- **Logout is a GET link** (`admin/logout.php`, linked twice on every admin page). That's a low-risk logout CSRF, left alone on purpose. Fixing it means a small POST form with a CSRF check on every admin page.
-- **The regression script is `prambanan_batik_checks.sh` in the project folder** (moved in from `C:\CSIE\` on 2026-12-07). It runs 110 checks (90 before 2026-12-22, 74 before 2026-12-17): every page, preview mode, every admin message, the 2026-12-17 fixes, lockout pruning and, since the redesign, the motif picker, the `?motif=` filter, the product's motif note and magnifier, the self-hosted font in the CSP, no Google Fonts on any page, the category and motif pages in the sitemap and the new icon colours. Run instructions are in its header, and it finds the project from its own location. It holds no secrets because it reads them from `.env`, and the owner committed it on 2026-12-08 (`b0cf3fb`). Don't upload it to the host (`.htaccess` blocks `.sh` files since 2026-12-17, but the host may ignore `.htaccess`). The strict log should hold exactly one line after a run: "Failed to create category: ... Duplicate entry 'Accessories'", which is the app's own `error_log()` from the duplicate-name check, not a PHP warning. Run it after any change. Some checks match exact page wording, so update them when the copy changes.
-- **Optional ideas the owner was offered (not requested yet):** uploading product photos to the server instead of pasting URLs (that changes what the admin does, so it needs his OK); turning on `mod_deflate` for HTML, CSS, JS and SVG on the host.
+- **The regression script is `prambanan_batik_checks.sh`.** It was rewritten on 2026-12-23: 248 checks in about a minute, on a throwaway database it creates and drops itself (`prambanan_batik_test`; the name must end in `_test`), with its own limited database user, random admin and two PHP servers (one with the database "down"). It never opens the dev database. It needs the database server running and a root account (settings at the top of the file: `DB_PORT`, `TEST_DB_ROOT_PW`, `PHP_BIN`, `MYSQL_BIN` and so on), exits with 1 when something fails, and also fails on any PHP warning. Run it after any change. Some checks match exact page wording, so update them when the copy changes. `.github/workflows/prambanan-batik.yml` (repository root) runs it on GitHub with MySQL 8 and checks the syntax on PHP 7.4 and 8.4. **That workflow couldn't be run locally, so look at its first run after the push.**
+- **Optional idea the owner was offered (not requested yet):** uploading product photos to the server instead of pasting URLs. It needs the owner's OK, server space and a `finfo` type check. The unused upload settings and helper were removed on 2026-12-23.
+- **Not tried yet:** a real phone.
 
-**2026-12-22 redesign (README v3.0.0), not committed, not deployed.** A full new look, see Design rules. No database, login, security, preview-mode, price or admin-behaviour change. Checked with the check script (110 checks, in strict mode), a WCAG AA contrast audit of every public and admin page, a keyboard pass, reduced motion and no-WebGL runs, and a browser sweep from 320 to 1920px of 17 public and admin pages with no sideways scroll. The owner picked the "canting table" idea from three and asked to finish the whole site in one go, so the home hero wasn't shown for approval separately. He looked at the finished site and approved it the same day, then asked to finish it. That finishing pass redrew the favicon set and the photo placeholder in the new colours (with a builder, see Favicon set) and added category pages, and motif pages that have products, to `sitemap.php`.
+**2026-12-23 check and improvement pass (README v3.1.0), not deployed.** The owner asked for a full check with direct fixes, then improvements to the workflow, design and system. The fixed bugs and new parts are listed in the README's version history. The look, the schema, the prices and preview mode didn't change; what the admin panel does did grow (search, export, photo order). Checked with 248 checks on MariaDB 10.4 (PHP 8.2) and MySQL 8.4 (PHP 8.2 and 7.4), axe on every public and admin page at 375 and 1366px, a 320 to 1920px sweep, keyboard, reduced-motion, no-WebGL and no-JavaScript runs in Edge, an Apache run and a security read of the changed code. Things to keep:
+- **Public pages have no session.** Don't call `session_start()` outside `admin/auth.php`: it brings back the cookie and `no-store`, and makes `privacy.php` wrong.
+- **No inline scripts.** The CSP is `script-src 'self'` plus the hash of `JS_FLAG_SCRIPT`. No `onclick=`, no `<script>` blocks (JSON-LD and `application/json` data are fine, because they don't run).
+- **Every admin form that worked ends in `flash()` + `admin_redirect()`**, so a reload can't send it twice.
+- **`db_connect.php` turns on strict SQL mode for its own connection**, so a value that's too long fails locally as it would in production.
+- **axe reports the logo and headline on the home page once you've scrolled past them.** That's a false alarm: they're off screen, and axe compares them with the page's dark background.
+
+**2026-12-22 redesign (README v3.0.0), committed, not deployed.** A full new look, see Design rules. No database, login, security, preview-mode, price or admin-behaviour change. Checked with the check script (110 checks, in strict mode), a WCAG AA contrast audit of every public and admin page, a keyboard pass, reduced motion and no-WebGL runs, and a browser sweep from 320 to 1920px of 17 public and admin pages with no sideways scroll. The owner picked the "canting table" idea from three and asked to finish the whole site in one go, so the home hero wasn't shown for approval separately. He looked at the finished site and approved it the same day, then asked to finish it. That finishing pass redrew the favicon set and the photo placeholder in the new colours (with a builder, see Favicon set) and added category pages, and motif pages that have products, to `sitemap.php`.
 
 **2026-12-17 fix pass (README v2.13.0), committed and pushed (`a535356`), not deployed.** Every bug was reproduced first, with MariaDB in strict mode. The 90-check script passes in strict and in XAMPP's default mode with no PHP warnings, and the public and admin pages pass a browser check at 375 and 1280px. The dev database was restored from a dump afterwards. No schema change and no new env var. Admins who are signed in during the deploy have to sign in again once. Things to keep:
 - **Prices go through `is_valid_price()`** (form and import). `350.000` passes `is_numeric()` and `<input type="number">`, and means Rp 350 to PHP and MySQL.
@@ -113,18 +127,13 @@ History: the 2026-09-30 bug-fix pass (README v2.10.0) is committed. It was teste
 - XAMPP's `php.ini` hides `E_DEPRECATED`. For a strict check, run PHP's built-in server with `-d error_reporting=-1` and set `BASE_URL=http://localhost:<port>` as a real env var, so links resolve at the root (a real env var beats `.env`).
 - `.claude/launch.json` attaches the preview to Apache on port 80. The old `php -S localhost:8091` setup was broken because every link pointed at `/Prambanan_Batik/...`.
 
-To create the **first** admin (nobody can log in until one exists), use a one-off PHP script or insert directly:
-
-```php
-$hash = password_hash('your_password', PASSWORD_BCRYPT, ['cost' => 12]);
-// INSERT INTO admin_users (email, password_hash) VALUES ('admin@example.com', '$hash');
-```
+To create the **first** admin (nobody can log in until one exists), run `php admin/create-admin.php you@example.com` in the project folder. It asks for the password, and answers 404 on the web.
 
 After that, manage admins in **Admin panel → Admins** (`/admin/admins.php`).
 
 Always use `password_hash()` / `password_verify()` (bcrypt, cost 12). Never SHA2.
 
-There's no committed test suite and no linter.
+The tests are `prambanan_batik_checks.sh` (see Still to do). There's no linter; `php -l` and `node --check` run in the GitHub workflow.
 
 ## Architecture
 
@@ -137,7 +146,7 @@ require config.php → require functions.php → $db = require db_connect.php �
 
 `db_connect.php` returns `$pdo` via `require` (not `include`), so callers write `$db = require __DIR__ . '/db_connect.php'`. When the database is unreachable it returns `null`, and pages must handle `$db === null`.
 
-`footer.php` includes `<script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>`. Don't remove it: CSS starts `.reveal` and `.product-card` at `opacity: 0`, and `main.js` adds `is-visible` through an IntersectionObserver to show them. `header.php` has a `<noscript><style>` override so the content still shows with JavaScript off.
+`footer.php` includes `<script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>`. It shows the `.reveal` and `.product-card` blocks, which start at `opacity: 0` under `.js`. Without JavaScript, or if the file doesn't load, they're simply visible (see Design rules, "Added on 2026-12-23").
 
 **Static asset URLs.** Link the site's own CSS and JS with `asset_url('assets/...')` (`functions.php`), which returns `SITE_PATH` + path + `?v=<filemtime>`. `.htaccess` caches `.css` and `.js` for a year (`immutable`), so a link without the version would serve a stale file after a deploy. Admin pages link `admin/admin.css` and `main.js` the same way. Images and icons have no version and get 30 days.
 
@@ -149,7 +158,7 @@ Pages fall back to the sample data in `get_sample_batik_products()` (`functions.
 
 `is_preview_mode()` checks the `PREVIEW_MODE` constant and `$_ENV['PREVIEW_MODE']`, so the banner in `header.php` ("Preview mode: we can't load our products right now, so these are sample items.") appears when the database goes down at runtime.
 
-A category with no products is **not** preview mode: `products.php` shows an `.empty-state` block instead. A page number past the end isn't either: `get_pagination()` clamps it, so `?page=99` shows the last page (and the canonical URL points there). In preview mode, `products.php` applies the category filter to the sample data (`slugify($sample['category'])` matches the database slugs).
+A category with no products is **not** preview mode: `products.php` shows an `.empty-state` block instead. A page number past the end isn't either: `get_pagination()` clamps it, so `?page=99` shows the last page (and the canonical URL points there). In preview mode, `products.php` applies the category, motif, search and sort to the sample data too (`slugify($sample['category'])` matches the database slugs).
 
 `product.php` with an unknown `id` `require`s `404.php` and exits, so the status is a real 404. The exception is preview mode, where sample ids 1 to 8 resolve to sample products, because the preview cards link to them.
 
@@ -157,7 +166,7 @@ A category with no products is **not** preview mode: `products.php` shows an `.e
 
 ### Structured data
 
-`product.php` prints a schema.org `Product` (name, description, photos, price in IDR, and the rating when there are reviews) as JSON-LD. It's skipped in preview mode, because sample prices and ratings aren't real. Keep the `JSON_HEX_TAG` flag: it stops a product name from closing the `<script>` tag.
+Pages put arrays in `$structured_data` before including `header.php`, which prints them as JSON-LD: `WebSite` on the home page, `Product` (name, description, photos, price in IDR, and the rating when there are reviews) and `BreadcrumbList` on product pages. It's skipped in preview mode, because sample prices and ratings aren't real. Keep the `JSON_HEX_TAG` flag in `header.php`: it stops a product name from closing the `<script>` tag.
 
 ### Titles and descriptions: `$page_title` and `$meta_description`
 
@@ -194,9 +203,7 @@ The icon is the header logo's mark: four kawung petals in wax (`#d9a441`) on an 
 
 Every raster file in that folder (`favicon.ico` with 16, 32 and 48px PNGs inside, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-192x192.png`, `android-chrome-512x512.png`) is built from the SVG by **`assets/favicon/favicon-build.php`** (command line only; it answers 404 on the web). XAMPP's PHP has no GD, so it works in three steps written in its header: it writes a page to the temp folder, headless Edge draws the SVG on a canvas at each size and dumps the result, and a second run writes the files and copies `favicon.ico` to the project root. Each size is drawn from the vector, not shrunk from the big one. `safari-pinned-tab.svg` is a black-on-transparent copy of the same shapes for Safari's `mask-icon`. Safari recolours it from the `color` attribute on the `<link>` tag (ink, `#141414`), so its own fill doesn't matter. `site.webmanifest` uses cotton for `theme_color` and `background_color`, matching the `theme-color` meta tag.
 
-`header.php` links the full set on every public page: SVG first, then ICO and PNG fallbacks, `apple-touch-icon`, `mask-icon`, `site.webmanifest` and a `theme-color` meta tag. Each `admin/*.php` page has its own `<head>` (not `header.php`) and links only the SVG, ICO and `apple-touch-icon`, because the admin panel needs no manifest or mask icon (and `robots.txt` blocks it anyway). A plain copy of `favicon.ico` sits in the project root for browsers that ignore `<link>` tags and ask for `/favicon.ico`. That only helps at the domain root, the same caveat as the `404.php` `ErrorDocument` path.
-
-**Rule:** a new admin page copies the same three favicon `<link>` lines (SVG, ICO, apple-touch-icon) as the other `admin/*.php` heads.
+`header.php` links the full set on every public page: SVG first, then ICO and PNG fallbacks, `apple-touch-icon`, `mask-icon`, `site.webmanifest` and a `theme-color` meta tag. The admin pages' `<head>` comes from `admin_head()` in `admin/layout.php` and links only the SVG, ICO and `apple-touch-icon`, because the admin panel needs no manifest or mask icon (and `robots.txt` blocks it anyway). A plain copy of `favicon.ico` sits in the project root for browsers that ignore `<link>` tags and ask for `/favicon.ico`. That only helps at the domain root, the same caveat as the `404.php` `ErrorDocument` path.
 
 ### Legal pages: `terms.php` and `privacy.php`
 
@@ -205,7 +212,7 @@ Static pages with the same `header.php`/`footer.php` flow as the other public pa
 The "What we collect" section of `privacy.php` describes what the code stores:
 - Customer reviews (`reviews` table). **Staff enter these in the admin panel; there's no public review form**, and the policy says so.
 - Buy-button clicks (`outbound_clicks`: product, platform, IP, user agent, referrer), written by `go.php`.
-- The session cookie that `config.php` sets.
+- The admin panel's session cookie. Public pages set no cookies, and the policy says so.
 - Requests to outside image hosts (product photos) and the motif source pages it links to. Since 2026-12-22 the font is self-hosted, so the policy says pages don't contact Google Fonts or any other font service. Its "Last updated" is December 2026; `terms.php` didn't change and stays October 2026.
 
 Its "How long we keep it" section promises that failed-login records are cleared once they're a day old. `isLoginRateLimited()` (every login page view) and `recordFailedLoginAttempt()` both delete `login_attempts` rows older than a day to keep that true.
@@ -216,16 +223,16 @@ Both pages use the `CONTACT_EMAIL` constant (`config.php`, overridable like `BAS
 
 ### Loading feedback: `main.js` serves public and admin pages
 
-`footer.php` loads `assets/js/main.js` on every public page, and every `admin/*.php` page includes it directly (`<script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>`) just before any page-specific inline `<script>`. Its public-only init functions (`initHeader`, `initScrollReveal`, `initProductCards`, `initSelectMenus`) all check for selectors that admin pages don't have, so they do nothing there.
+`footer.php` loads `assets/js/main.js` on every public page, and `admin_footer()` loads it on every admin page, followed by `admin/admin.js`. Its public-only functions (`initScrollReveal`, `initFilterForm`, `initPhotoMorph`, `initProductThumbs`, `initMagnifier`) look for selectors that admin pages don't have, so they do nothing there.
 
-Three loading behaviours live in `main.js` (plus `initAdminNav`, see Design rules):
+Three loading behaviours live in `main.js`:
 - `initImageLoading()` adds `is-img-loading` to `.product-image` and `.product-image-section` containers (shimmer CSS) until their `<img>` fires `load` or `error`, then adds `img-loaded` to fade it in. On `error` it first swaps to the img's `data-fallback` URL, once (see Product images). It works off selectors, so a new product image block needs no JS changes as long as it uses one of those container classes and carries `data-fallback`.
-- `initFormLoadingStates()` disables a form's submit button and adds `is-loading` (a spinner via `::after`) on `submit`. It waits a tick (`setTimeout(fn, 0)`) so the browser has already captured the clicked button's value. That's also why admin delete buttons (`onclick="return confirm(...)"`) get a spinner: `confirm()` runs first, and if you cancel, no `submit` event fires. When the page comes back from the back/forward cache (`pageshow` with `persisted`), `initNavProgressBar` re-enables any `.is-loading` buttons.
+- `initFormLoadingStates()` disables a form's submit button and adds `is-loading` (a spinner via `::after`) on `submit`. It waits a tick (`setTimeout(fn, 0)`) so the browser has already captured the clicked button's value. Admin delete forms carry `data-confirm="question"`; `admin.js` asks in the capture phase and stops the event when you say no, so no spinner starts. When the page comes back from the back/forward cache (`pageshow` with `persisted`), `initNavProgressBar` re-enables any `.is-loading` buttons.
 - `initNavProgressBar()` appends one fixed `.nav-progress-bar` div to `<body>` and grows it toward 100% (never to it) on same-tab link clicks and form submits. Every navigation is a full page reload, so the bar never has to finish.
 
-**Rule:** the `.btn.is-loading` and `.nav-progress-bar` CSS exists **twice**: in `assets/css/styles.css` (public, `--color-*` variables) and in `admin/admin.css` (admin, `--admin-*` variables), because the two stylesheets don't share `:root` variables. `admin/login.php`'s `.btn-login` doesn't use the shared `.btn` class, so its inline `<style>` has its own `.btn-login.is-loading` rule. When you restyle buttons or the progress bar, change all three.
+**Rule:** the `.btn.is-loading` and `.nav-progress-bar` CSS exists **twice**: in `assets/css/styles.css` (public, `--color-*` variables) and in `admin/admin.css` (admin, `--admin-*` variables), because the two stylesheets don't share `:root` variables. When you restyle buttons or the progress bar, change both.
 
-The category `<select>` on `products.php` is submitted **only** by `initSelectMenus()` in `main.js`, using `form.requestSubmit()` (or `.submit()` as a fallback). `.submit()` doesn't fire a `submit` event, so the progress bar wouldn't start. An old inline `onchange="this.form.submit()"` double-submitted; it's gone, and a `<noscript>` Filter button covers visitors without JavaScript.
+`admin/admin.js` handles the rest of the admin: `data-confirm`, moving the focus to a page's message, the phone menu's scroll position, the "leave without saving?" warning on `form[data-unsaved]`, a note under photos that don't load (`img[data-check]`) and the CSV drop zone.
 
 ### URLs: `SITE_PATH` and `BASE_URL`
 
@@ -238,7 +245,7 @@ Two constants build every URL:
 
 `SITE_PATH` comes from `rtrim(parse_url(BASE_URL, PHP_URL_PATH) ?: '', '/')`. At the domain root it's empty, so `href="<?php echo SITE_PATH; ?>/page.php"` links work without code changes.
 
-**Rule:** prefix every HTML `href`/`src` with `SITE_PATH` and use `BASE_URL` for every PHP redirect. Never hard-code `/admin/...` or `/assets/...`.
+**Rule:** prefix every HTML `href`/`src` with `SITE_PATH` and use `BASE_URL` for every PHP redirect. Never hard-code `/admin/...` or `/assets/...`. Links from one admin page to another may be plain file names (`products.php`).
 
 `.htaccess`'s `ErrorDocument 404 <path>` is the exception. Apache resolves it from the server's DocumentRoot, not this folder, and it can't read `SITE_PATH`, so keep it in step with `BASE_URL`'s path by hand: `/Prambanan_Batik/404.php` locally, `/404.php` at the domain root in production.
 
@@ -258,28 +265,31 @@ require_once __DIR__ . '/auth.php';
 
 requireDatabase($pdo);
 requireAdminLogin($pdo);
+$admin = getAdminSession();
 ```
 
-- `requireDatabase($pdo)` shows a small 503 "can't reach the database" page and exits when `$pdo` is null. Admin pages call `$pdo->prepare()` unguarded, and on PHP 8 that throws an uncaught `Error`, not an `Exception`. `login.php` calls it too.
-- `requireAdminLogin($pdo)` redirects to `BASE_URL . '/admin/login.php'` when the session isn't valid. Given `$pdo`, it also checks that `admin_users` still has the signed-in id and refreshes the email, so a deleted admin is signed out on their next request. It also compares the session's `admin_password_mark` (a hash of the stored password hash, set at login) with the account, so a password change ends every older session. `admins.php` updates the mark when you change your own password, so you stay signed in there.
+Then it handles its form, calls `admin_header($title, $active, $error)`, prints its content and ends with `admin_footer()`. `admin/layout.php` has these, plus `flash()`, `admin_redirect()`, `csrf_field()`, `admin_back_link()`, `admin_query()`, `admin_pagination()`, `admin_date()` and `recalculateProductRating()`.
 
-The session lives under the name `product_hub_session` with a **30-minute idle timeout**, refreshed on each signed-in request by `isAdminLoggedIn()`. On timeout, `isAdminLoggedIn()` unsets the admin keys and regenerates the session id instead of calling `session_destroy()`. Destroying the session dropped the CSRF token that `login.php` generates right afterwards, so the first login after a timeout always failed.
+- `requireDatabase($pdo)` shows a small 503 "can't reach the database" page and exits when `$pdo` is null. Admin pages call `$pdo->prepare()` unguarded, and on PHP 8 that throws an uncaught `Error`, not an `Exception`. `login.php` calls it too.
+- `requireAdminLogin($pdo)` redirects to `BASE_URL . '/admin/login.php'` when the session isn't valid. Given `$pdo`, it also checks that `admin_users` still has the signed-in id and refreshes the email, so a deleted admin is signed out on their next request. It also compares the session's `admin_password_mark` (a hash of the stored password hash, set at login) with the account, so a password change ends every older session. `admins.php` updates the mark when you change your own password, so you stay signed in there. If that check itself fails, the page answers 503 instead of opening.
+
+The session lives under the name `product_hub_session` with a **30-minute idle timeout**, refreshed on each signed-in request by `isAdminLoggedIn()`. Its cookie path is `SITE_PATH/admin/`. After a timeout the login page says why you were logged out, and `takeReturnUrl()` brings you back to the page you wanted (only paths inside the admin panel). On timeout, `isAdminLoggedIn()` unsets the admin keys and regenerates the session id instead of calling `session_destroy()`. Destroying the session dropped the CSRF token that `login.php` generates right afterwards, so the first login after a timeout always failed.
 
 `auth.php` also sends `X-Robots-Tag: noindex, nofollow` on every admin response.
 
-Read POST fields with `post_string($key, $trim = true)` (`functions.php`), not `trim($_POST[...])`. It returns `''` for a missing field and for a crafted array (`name[]=x`), which would otherwise make `trim()` or `strlen()` throw a `TypeError` on PHP 8. Pass `$trim = false` for passwords. Read GET ids with `get_query_param('id', 0, FILTER_VALIDATE_INT)`.
+Read POST fields with `post_string($key, $trim = true)` (`functions.php`), not `trim($_POST[...])`. It returns `''` for a missing field and for a crafted array (`name[]=x`), which would otherwise make `trim()` or `strlen()` throw a `TypeError` on PHP 8. Pass `$trim = false` for passwords. Read GET ids with `get_query_param('id', 0, FILTER_VALIDATE_INT)` and other GET text with `get_string()`.
 
 **Login lockout.** `admin/login.php` allows **5 failed attempts per IP per 15 minutes**, tracked in `login_attempts`. `recordFailedLoginAttempt()` records a failure, and a successful login clears that IP's rows with `clearLoginAttempts()`. `admin/auth.php` defines `LOGIN_MAX_ATTEMPTS` (5) and `LOGIN_LOCKOUT_MINUTES` (15).
 
 ### CSRF protection
 
-Every admin POST form carries a hidden `csrf_token` field, including the **login form**, which answers a bad token with "Your session expired. Try logging in again." Every POST handler calls `validateCsrfToken($_POST['csrf_token'] ?? '')` before doing anything, and shows an error and stops if it fails. Both helpers live in `admin/auth.php`:
-- `generateCsrfToken()` prints the token value in the form.
+Every admin POST form carries a hidden `csrf_token` field, including the Log out button and the **login form**, which answers a bad token with "Your session expired. Try logging in again." Every POST handler calls `validateCsrfToken($_POST['csrf_token'] ?? '')` before doing anything, and shows an error and stops if it fails. Both helpers live in `admin/auth.php`:
+- `csrf_field()` (`admin/layout.php`) prints the hidden field, from `generateCsrfToken()`.
 - `validateCsrfToken($token)` runs at the top of each POST handler and compares with `hash_equals()`.
 
 ### Stored rating fields
 
-`products.rating_avg` and `products.rating_count` are stored copies, so they have to be recalculated whenever a review is **added, edited or deleted**. `admin/review_edit.php` and `admin/reviews.php` use this query:
+`products.rating_avg` and `products.rating_count` are stored copies, so they have to be recalculated whenever a review is **added, edited or deleted**. `recalculateProductRating($pdo, $productId)` in `admin/layout.php` runs this query, and `admin/review_edit.php` and `admin/reviews.php` call it inside the same transaction as the change:
 
 ```sql
 UPDATE products SET
@@ -290,36 +300,41 @@ WHERE id = ?
 
 For a delete, read the review's `product_id` **before** deleting it, then run the update.
 
-When an edit **moves a review to another product**, recalculate both the new and the old product. `review_edit.php` does this in a transaction with its `recalculateProductRating()` helper. `seed.sql` ends with the same UPDATE, so the seeded ratings match the reviews it inserts (it used to hard-code made-up totals like 342 reviews).
+When an edit **moves a review to another product**, recalculate both the new and the old product. `review_edit.php` does this. `seed.sql` ends with the same UPDATE, so the seeded ratings match the reviews it inserts (it used to hard-code made-up totals like 342 reviews).
 
 ### Key files
 
 | File | Purpose |
 |------|---------|
-| `config.php` | Loads `.env` into `$_ENV`, defines `config_env()`, then every constant (`BASE_URL`, `SITE_PATH`, `DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD`, `ITEMS_PER_PAGE`, `SESSION_TIMEOUT`, `SITE_TAGLINE`, `DEFAULT_META_DESCRIPTION`, `CONTACT_EMAIL` and so on). Order: real env var, then `.env`, then the default. `DB_PASSWORD` defaults to `''`. |
-| `db_connect.php` | Creates and returns a PDO connection (the DSN includes `port=DB_PORT`), or `null` on failure. |
-| `functions.php` | Helpers: `escape()` (null-safe), `slugify()`, `format_currency()`, `get_pagination()`, `is_preview_mode()`, `truncate_text()` (multibyte-safe), `review_count_label()` ("1 review"/"2 reviews"), `get_star_rating()` (labelled star image, see Design rules), `asset_url()`, `absolute_url()`, `product_image_url()`, `post_string()`, `is_valid_price()`, `is_valid_image_url()`, `is_valid_buy_link()`, `send_unavailable_status()`, `get_sample_batik_products()` and more. |
+| `config.php` | Loads `.env` into `$_ENV`, defines `config_env()`, then every constant (`BASE_URL`, `SITE_PATH`, `DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD`, `ITEMS_PER_PAGE`, `SESSION_TIMEOUT`, `SITE_TAGLINE`, `DEFAULT_META_DESCRIPTION`, `CONTACT_EMAIL` and so on), and sends the security headers. Order: real env var, then `.env`, then the default. `DB_PASSWORD` defaults to `''`. |
+| `db_connect.php` | Creates and returns a PDO connection (the DSN includes `port=DB_PORT`), or `null` on failure. Sets PHP's time zone and strict SQL mode on the connection. |
+| `functions.php` | Helpers: `escape()` (null-safe), `slugify()`, `format_currency()`, `get_pagination()`, `is_preview_mode()`, `truncate_text()` (multibyte-safe), `review_count_label()` ("1 review"/"2 reviews"), `get_star_rating()` (labelled star image, see Design rules), `asset_url()`, `absolute_url()`, `product_image_url()`, `post_string()`, `get_string()`, `search_where_clause()`, `fetch_page()`, `render_product_card()` (the one product card, used by home, collection and product pages), `is_valid_price()`, `is_valid_image_url()`, `is_valid_buy_link()`, `send_unavailable_status()`, `get_sample_batik_products()` and more. |
 | `header.php` / `footer.php` | Shared page chrome. `header.php` prints the title, description, canonical, Open Graph and Twitter tags and the preview banner; `footer.php` loads `main.js`. |
 | `robots.php` | Builds `robots.txt` (served through an `.htaccess` rewrite) from `SITE_PATH` and `BASE_URL`. |
-| `motifs.php` | The four motifs (Parang, Kawung, Truntum, Mega Mendung): names, search terms, dye colours, meanings and source links, plus their SVG shapes. `render_motif_defs()`, `motif_where_clause()`, `count_products_by_motif()`, `motif_cloth_json()`. See Design rules. |
+| `motifs.php` | The four motifs (Parang, Kawung, Truntum, Mega Mendung): names, search terms, dye colours, meanings and source links, plus their SVG shapes. `render_motif_defs()`, `motif_where_clause()`, `motif_in_text()`, `count_products_by_motif()`, `motif_cloth_json()`. See Design rules. |
 | `assets/js/cloth.js` | The home page's WebGL cloth (module script, home only through `$load_cloth`). See Design rules. |
 | `assets/fonts/` | Self-hosted Bricolage Grotesque (latin and latin-ext woff2), used by the site, the admin panel and the social image. |
 | `DESIGN.md`, `PRODUCT.md`, `.impeccable/` | The design system (and its sidecar `design.json`), the product brief, and the home page's surface brief. Docs only; nothing reads them at runtime. |
 | `assets/images/` | `og-image.png`, `og-image-source.html` and its generator `og-image-build.php` (social preview, CLI only), `product-placeholder.svg` (missing or dead product photo). |
-| `assets/js/main.js` | Shared JS: scroll reveal, sticky header, avatar initials, the category filter's auto-submit, the product thumbnails (`initProductThumbs`), the photo magnifier (`initMagnifier`), the loading feedback (`initImageLoading`, `initFormLoadingStates`, `initNavProgressBar`) and `initAdminNav` (scrolls the current admin link into view on phones). Public pages load it through `footer.php`, and every `admin/*.php` page loads it directly. |
-| `go.php` | Checks that the store URL starts with `http(s)://`, logs the click to `outbound_clicks`, then redirects. |
+| `assets/js/main.js` | Shared JS: scroll reveal, the filter form, the photo morph, product thumbnails, the magnifier and the loading feedback (see Loading feedback). |
+| `go.php` | Checks that the store URL starts with `http(s)://`, logs the click to `outbound_clicks`, then redirects. Bots, prefetches, HEAD requests and a second click within 5 seconds aren't counted. An unknown store falls back to one the product has. |
 | `sitemap.php` | Builds the XML sitemap from the database: home, collection, every category with products, every motif with products (`count_products_by_motif()`), every product and the legal pages. Still works when `$pdo` is null. |
 | `404.php` | Not-found page, styled like the rest of the site, sending a real 404 via `http_response_code(404)`. `.htaccess` uses it as `ErrorDocument 404`. |
 | `terms.php` / `privacy.php` | Legal pages (see Legal pages). |
 | `admin/auth.php` | Sessions (`loginAdmin`, `requireAdminLogin($pdo)`, `requireDatabase($pdo)`, `logoutAdmin`, `isAdminLoggedIn`), CSRF helpers (`generateCsrfToken`, `validateCsrfToken`) and the login lockout (`isLoginRateLimited`, `recordFailedLoginAttempt`, `clearLoginAttempts`). |
-| `admin/admins.php` | Add and delete admins and change passwords. You can't delete yourself or the last admin. Passwords must be 8 to 72 bytes (bcrypt ignores anything past 72). The delete `confirm()` message goes through `json_encode` and then `htmlspecialchars`; `htmlspecialchars` alone inside a JS string was an XSS with an email containing `'`. |
-| `admin/import_products.php` | CSV import, matching on SKU, one transaction per row. `openCsv()` turns the file into clean UTF-8 (Excel's plain CSV is Windows-1252) and picks the separator from the header row (comma, semicolon or tab). `fgetcsv` gets an empty escape character, because the default backslash made a cell ending in `\` swallow the next row. It lower-cases headers, skips and reports rows whose column count doesn't match the header (`array_combine` used to crash), rejects `350.000`-style prices, unknown `category_id`s and SKUs or names over 255 characters, gives duplicate names unique slugs with `uniqueProductSlug()` (the base slug is cut to 240 characters so a `-2` suffix fits), and doesn't re-add an `image_url` the product already has. `fgetcsv` has no line-length limit. CSRF-protected. |
-| `admin/product_edit.php` | Add or edit a product. Submitted values live in `$form`, so the form keeps what you typed after an error. A blank slug becomes the slugified name. Price range, category, lengths (name, SKU and slug 255 characters, buy links 500) and duplicate SKU or slug are checked first, each with its own message. A new product redirects to `?id=<new>&created=1`. |
-| `admin/products.php` | Product list and delete. A delete that removes no row says "We couldn't find that product. It may already be deleted." instead of a false success. |
+| `admin/layout.php` | The shared page shell and helpers (see Admin authentication). |
+| `admin/admin.js` | Admin behaviour (see Loading feedback). |
+| `admin/create-admin.php` | Makes an admin account, command line only. |
+| `admin/export_products.php` | Every product as a CSV that the import reads back. A `'` goes in front of cells that start like a formula; the import takes it off. |
+| `admin/index.php` | Dashboard: counts, what needs attention, most clicked in 30 days, newest reviews. |
+| `admin/admins.php` | Add and delete admins and change passwords. You can't delete yourself or the last admin. Passwords must be 8 to 72 bytes (bcrypt ignores anything past 72). |
+| `admin/import_products.php` | CSV import, matching on SKU, one transaction per row. `openCsv()` turns the file into clean UTF-8 (Excel's plain CSV is Windows-1252) and picks the separator from the header row (comma, semicolon or tab). `fgetcsv` gets an empty escape character, because the default backslash made a cell ending in `\` swallow the next row. It lower-cases headers, skips and reports rows whose column count doesn't match the header (`array_combine` used to crash), rejects `350.000`-style prices, unknown categories (by name or `category_id`), bad store links and SKUs or names over 255 characters, gives duplicate names unique slugs with `uniqueProductSlug()` (the base slug is cut to 240 characters so a `-2` suffix fits), and doesn't re-add an `image_url` the product already has. Rows count only after their commit, `\r` line ends work, and the report is shown after a redirect. |
+| `admin/product_edit.php` | Add or edit a product. Submitted values live in `$form`, so the form keeps what you typed after an error. A blank slug becomes the slugified name. Price range, category, lengths (name, SKU and slug 255 characters, buy links 500) and duplicate SKU or slug are checked first, each with its own message. A new product goes on to its photos page. |
+| `admin/products.php` | Product list with search, category and "missing" filters, 25 a page, and delete. A delete that removes no row says "We couldn't find that product. It may already be deleted." instead of a false success. |
 | `admin/categories.php` | Add, edit (`?edit=<id>`) and delete categories. Slugs go through `slugify()` (blank means "from the name"). `categoryLengthError()` checks name and slug (255 characters) and description (`TEXT`, 65,535 bytes). A delete says how many products lost their category; the foreign key sets them to NULL, and public pages hide the empty category tag and breadcrumb. |
 | `admin/review_edit.php` | Add or edit a review. Recalculates `rating_avg`/`rating_count` on save, for both products when a review moves. Checks the reviewer's email (255 characters at most) and that the product exists. |
-| `admin/reviews.php` | Review list and delete; recalculates `rating_avg`/`rating_count` after a delete. |
-| `admin/product_images.php` | A product's photo URLs (must start with `https://`, 500 characters at most). Deletes are limited to `WHERE id = ? AND product_id = ?`. Updates `products.updated_at` so the sitemap's `lastmod` follows. |
+| `admin/reviews.php` | Review list with filters, 20 a page, and delete; recalculates `rating_avg`/`rating_count` after a delete. |
+| `admin/product_images.php` | A product's photo URLs (must start with `https://`, 500 characters at most): add (always last), describe, make main, move earlier, delete. Deletes are limited to `WHERE id = ? AND product_id = ?`. Updates `products.updated_at` so the sitemap's `lastmod` follows. |
 
 ### Database notes
 
@@ -332,6 +347,8 @@ When an edit **moves a review to another product**, recalculate both the new and
 ### URL patterns
 
 - `/products.php?motif=<slug>` filters by motif (`parang`, `kawung`, `truntum`, `mega-mendung`), matching the motif's terms in the product name or description, and can be combined with `category`. Other values are ignored.
+- `/products.php?q=<words>` searches names, descriptions and categories, and `&sort=newest|price-low|price-high` sorts (default: highest rated). Both combine with the filters below, and searches are `noindex`.
+- `/?motif=<slug>` opens the home page with that motif picked.
 - `/products.php?category=<slug>` filters by category slug. Categories come from the database; the fixed list is used **only** in preview mode, not when the database just has no categories.
 - `/product.php?id=<id>` is a product page with reviews. An unknown id gets a 404; a missing or non-numeric id redirects to `/products.php`.
 - `/robots.txt` is generated by `robots.php`.
@@ -346,14 +363,11 @@ When an edit **moves a review to another product**, recalculate both the new and
 - Every admin POST handler calls `validateCsrfToken()` first.
 - Check any redirect target that comes from the database or user input (for example `preg_match('/^https?:\/\//')`) before sending a `Location:` header.
 - Check image URLs that admins submit with `is_valid_image_url()` and buy links with `is_valid_buy_link()` before saving them.
-- File uploads: check the `finfo` MIME type and an extension allow-list with `is_valid_image_upload()`.
 - A new admin page:
   - starts with the standard include block (config, functions, db_connect, auth, then `requireDatabase($pdo); requireAdminLogin($pdo);`; see Admin authentication);
-  - puts a CSRF token in every form and reads POST fields with `post_string()`;
-  - uses `SITE_PATH` for links and `BASE_URL` for PHP redirects;
-  - gets added to the sidebar on every admin page;
-  - links `asset_url('admin/admin.css')` in its `<head>` and copies the three favicon `<link>` lines (see Favicon set);
-  - includes `<script src="<?php echo asset_url('assets/js/main.js'); ?>"></script>` before `</body>`, ahead of any page-specific inline `<script>`, so its buttons get the spinner and the progress bar runs.
-- A value going into an inline JS handler (`onclick="…"`) must be encoded with `htmlspecialchars(json_encode($value), ENT_QUOTES, 'UTF-8')`. `htmlspecialchars` alone isn't enough, because the browser decodes the entities before the JS runs.
-- Check lengths against the column sizes (`VARCHAR(255)`, `VARCHAR(500)`, `TEXT` 65,535 bytes) before inserting, with `mb_strlen($v, 'UTF-8')` for `VARCHAR` (it counts characters, not bytes) and `strlen()` for `TEXT`. Add a matching `maxlength` to the input. The local XAMPP MariaDB runs in non-strict mode and silently cuts long values, but a strict production MySQL rejects the insert.
-- Code that writes reviews must recalculate `rating_avg`/`rating_count` with the query in `admin/review_edit.php`.
+  - uses `admin_header()` / `admin_footer()` for the page, `csrf_field()` in every form, and `post_string()` for POST fields;
+  - ends a form that worked with `flash()` and `admin_redirect()`;
+  - gets added to `$pages` in `admin_header()` if it belongs in the sidebar;
+  - puts its JavaScript in `admin/admin.js`, with `data-` attributes for values (inline handlers don't run).
+- Check lengths against the column sizes (`VARCHAR(255)`, `VARCHAR(500)`, `TEXT` 65,535 bytes) before inserting, with `mb_strlen($v, 'UTF-8')` for `VARCHAR` (it counts characters, not bytes) and `strlen()` for `TEXT`. Add a matching `maxlength` to the input. The connection is always strict, so a value that's too long is an error, not a silent cut.
+- Code that writes reviews must recalculate `rating_avg`/`rating_count` with `recalculateProductRating()`.

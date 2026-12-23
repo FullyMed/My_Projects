@@ -52,16 +52,20 @@ define('DB_PASSWORD', config_env('DB_PASSWORD', ''));
 // Application Settings
 define('ITEMS_PER_PAGE', 12);
 define('REVIEWS_PER_PAGE', 10);
+define('ADMIN_PRODUCTS_PER_PAGE', 25);
+define('ADMIN_REVIEWS_PER_PAGE', 20);
 define('PREVIEW_MODE', false);
 define('DEBUG_MODE', false);
 
-// Session Configuration
+// Session Configuration (admin panel only: the public pages don't start a session)
 define('SESSION_TIMEOUT', 1800); // 30 minutes
 define('SESSION_NAME', 'product_hub_session');
 
-// Security
-define('ALLOWED_IMAGE_TYPES', ['jpg', 'jpeg', 'png', 'gif', 'webp']);
-define('MAX_UPLOAD_SIZE', 5 * 1024 * 1024); // 5MB
+// The one inline script on the site (header.php prints it in the <head>). The Content-Security-Policy
+// below allows it by its hash and allows no other inline script, so keep this the only one.
+// It marks the page as "js", which lets the CSS hide what main.js is about to reveal. If main.js
+// never arrives (a dropped connection), the mark comes off again and everything shows.
+define('JS_FLAG_SCRIPT', "(function(d){d.classList.add('js');addEventListener('load',function(){if(!window.pageReady)d.classList.remove('js')})})(document.documentElement);");
 
 // Set timezone
 date_default_timezone_set(SITE_TIMEZONE);
@@ -74,19 +78,7 @@ $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
     || (($_SERVER['SERVER_PORT'] ?? '') === '443');
 
-// Session cookie hardening. Must run before session_start() (header.php / admin/auth.php).
-if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
-    // PHP may delete session files after 24 minutes by default, which is sooner than SESSION_TIMEOUT.
-    ini_set('session.gc_maxlifetime', (string)SESSION_TIMEOUT);
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path'     => (SITE_PATH !== '' ? SITE_PATH : '') . '/',
-        'domain'   => '',
-        'secure'   => $is_https,
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-}
+define('IS_HTTPS', $is_https);
 
 // Baseline security headers for every response (also reinforced at the web-server level in .htaccess).
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
@@ -95,13 +87,17 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    // Browsers may keep a page, but must check with us before showing it again. The admin panel's
+    // session replaces this with no-store.
+    header('Cache-Control: no-cache');
     header(
         "Content-Security-Policy: default-src 'self'; " .
-        "script-src 'self' 'unsafe-inline'; " .
+        "script-src 'self' 'sha256-" . base64_encode(hash('sha256', JS_FLAG_SCRIPT, true)) . "'; " .
         "style-src 'self' 'unsafe-inline'; " .
         "font-src 'self'; " .
         "img-src 'self' https: data:; " .
         "connect-src 'self'; " .
+        "object-src 'none'; " .
         "frame-ancestors 'self'; " .
         "base-uri 'self'; " .
         "form-action 'self'"
