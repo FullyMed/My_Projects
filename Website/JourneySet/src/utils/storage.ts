@@ -1,11 +1,5 @@
 type StorageKey =
-  | 'journeyset:v1:planner'
-  | 'journeyset:v1:goals'
-  | 'journeyset:v1:events'
-  | 'journeyset:v1:user'
-  | 'journeyset:v1:users'
   | 'journeyset:v1:theme'
-  | 'journeyset:v1:lastQuoteDate'
   | 'journeyset:v1:last_sync'
   | 'journeyset:v1:analytics_consent';
 
@@ -38,24 +32,6 @@ export const storage = {
       localStorage.removeItem(key);
     } catch (error) {
       console.error(`Error removing ${key} from storage:`, error);
-    }
-  },
-
-  clearAll(): void {
-    try {
-      const keys: StorageKey[] = [
-        'journeyset:v1:planner',
-        'journeyset:v1:goals',
-        'journeyset:v1:events',
-        'journeyset:v1:user',
-        'journeyset:v1:users',
-        'journeyset:v1:theme',
-        'journeyset:v1:lastQuoteDate',
-        'journeyset:v1:last_sync'
-      ];
-      keys.forEach(key => localStorage.removeItem(key));
-    } catch (error) {
-      console.error('Error clearing storage:', error);
     }
   },
 

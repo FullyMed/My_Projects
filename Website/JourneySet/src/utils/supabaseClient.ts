@@ -15,7 +15,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 export const initialUrlHash = typeof window !== 'undefined' ? window.location.hash : '';
 
 /** Where supabase-js keeps the session in localStorage. This is its default name, spelled out so we can read it. */
-const AUTH_STORAGE_KEY = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
+export const AUTH_STORAGE_KEY = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, { auth: { storageKey: AUTH_STORAGE_KEY } });
 

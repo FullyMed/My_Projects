@@ -8,37 +8,41 @@ interface ConfirmDialogProps {
   title: string;
   message: React.ReactNode;
   confirmLabel?: string;
-  /** Resolves when the action settles; the dialog shows a spinner meanwhile. */
-  onConfirm: () => Promise<unknown> | void;
-  onCancel: () => void;
+  /** Resolves to an error message, or to null when it worked. The dialog closes only then. */
+  onConfirm: () => Promise<string | null>;
+  onClose: () => void;
 }
 
 /**
- * Small destructive-action confirmation. Portalled to <body> so it can sit on
- * top of another modal (e.g. the event modal) without either modal's
- * Escape/Tab handling seeing the other's key events.
+ * Small confirmation for anything that can't be undone. Portalled to <body> at
+ * a higher layer, so it can open on top of the event dialog.
  */
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   title,
   message,
   confirmLabel = 'Delete',
   onConfirm,
-  onCancel,
+  onClose,
 }) => {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const closeUnlessBusy = () => {
-    if (!busy) onCancel();
+    if (!busy) onClose();
   };
   const { modalRef } = useModalFocus(true, closeUnlessBusy);
   const backdrop = useBackdropClose(closeUnlessBusy);
 
   const handleConfirm = async () => {
+    if (busy) return;
     setBusy(true);
-    try {
-      await onConfirm();
-    } finally {
-      setBusy(false);
+    setError(null);
+    const problem = await onConfirm();
+    if (problem === null) {
+      onClose();
+      return;
     }
+    setError(problem);
+    setBusy(false);
   };
 
   return createPortal(
@@ -58,24 +62,18 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <h3 id="confirm-dialog-title" className="font-display text-2xl leading-tight font-extrabold tracking-tight mb-2">
           {title}
         </h3>
-        <div id="confirm-dialog-message" className="text-[0.9375rem] leading-relaxed mb-6 break-words">
+        <div id="confirm-dialog-message" className="text-[0.9375rem] leading-relaxed break-words">
           {message}
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={onCancel}
-            disabled={busy}
-            data-autofocus
-            className="btn btn-soft flex-1"
-          >
+        {error && (
+          <p role="alert" className="mt-4 text-sm font-semibold text-danger">{error}</p>
+        )}
+        <div className="flex gap-2 mt-6">
+          <button type="button" onClick={onClose} disabled={busy} data-autofocus className="btn btn-soft flex-1">
             Cancel
           </button>
-          <button
-            onClick={handleConfirm}
-            disabled={busy}
-            className="btn btn-danger flex-1"
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          <button type="button" onClick={handleConfirm} aria-disabled={busy} className="btn btn-danger flex-1">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {confirmLabel}
           </button>
         </div>

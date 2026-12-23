@@ -4,6 +4,7 @@ import { X, Eye, EyeOff, Compass, Loader2, MailCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { useBackdropClose } from '../hooks/useBackdropClose';
+import { MAX_NAME } from '../constants/limits';
 
 interface AuthModalProps {
   mode: 'login' | 'register';
@@ -179,6 +180,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ mode, onClose, onSwitchMode }) =>
                   className={inputClass}
                   placeholder="e.g. Alex"
                   required
+                  maxLength={MAX_NAME}
                   autoComplete="name"
                 />
               </div>

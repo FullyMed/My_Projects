@@ -29,7 +29,10 @@ export interface Goal {
   updatedAt: string;
 }
 
-export type GoalStatus = 'Not Started' | 'In Progress' | 'Completed';
+export type GoalStatus = 'Not started' | 'In progress' | 'Completed';
+
+/** What a create call takes: the id is made in the browser (see utils/newId.ts). */
+export type New<T> = Omit<T, 'createdAt' | 'updatedAt'>;
 
 export interface CalendarEvent {
   id: string;
@@ -47,5 +50,4 @@ export interface Quote {
   author: string;
 }
 
-export type Task = PlannerTask;
 export type Event = CalendarEvent;

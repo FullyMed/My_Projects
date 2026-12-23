@@ -11,7 +11,7 @@ const TermsPage: React.FC = () => {
   );
 
   return (
-    <LegalPageLayout title="Terms of Use" lastUpdated="December 18, 2026">
+    <LegalPageLayout title="Terms of Use" lastUpdated="December 23, 2026">
       <section>
         <h2>1. Accepting these terms</h2>
         <p>
@@ -54,8 +54,9 @@ const TermsPage: React.FC = () => {
           The tasks, goals, events and anything else you add to JourneySet ("Your Content") stay
           yours. You let us store and process Your Content only so we can run the Service for you.
           You're responsible for Your Content and for keeping your own copies if they matter to
-          you. You can print any of it, or save it as a PDF, with the <strong>Export</strong>{' '}
-          button at any time.
+          you. At any time, you can print any of it or save it as a PDF with the{' '}
+          <strong>Export</strong> button, or download all of it from{' '}
+          <strong>Settings → Download my data</strong>.
         </p>
       </section>
 

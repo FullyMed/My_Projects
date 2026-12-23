@@ -1,8 +1,10 @@
 import { supabase } from '../utils/supabaseClient';
-import { CalendarEvent } from '../types';
-import { storage } from '../utils/storage';
-import { fetchAllRows, requireSession, type Loaded } from './fetchRows';
+import type { CalendarEvent, New } from '../types';
+import { fetchAllRows, write, type Loaded } from './fetchRows';
+import { offlineCopy } from './offlineCopy';
 import { recordSync } from './plannerApi';
+
+const copy = offlineCopy<CalendarEvent>('events');
 
 interface EventRow {
   id: string;
@@ -39,33 +41,36 @@ export const getEvents = async (userId: string): Promise<Loaded<CalendarEvent>> 
     );
 
     const events = rows.map(toEvent);
-    saveLocalCache(userId, events);
+    copy.replace(userId, events);
     return { items: events, fromCache: false };
   } catch (err) {
     console.error('Error fetching events:', err);
-    return { items: getLocalCache(userId), fromCache: true };
+    return { items: copy.read(userId), fromCache: true };
   }
 };
 
-export const createEvent = async (userId: string, event: Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>): Promise<CalendarEvent | null> => {
+/** Safe to repeat with the same id: a second try updates the row that the first one may have made. */
+export const createEvent = async (userId: string, event: New<CalendarEvent>): Promise<CalendarEvent | null> => {
   try {
-    const { data, error } = await supabase
-      .from('events')
-      .insert({
-        user_id: userId,
-        date_iso: event.dateISO,
-        time: event.time || null,
-        title: event.title,
-        description: event.description || null,
-        category: event.category
-      })
-      .select()
-      .single();
+    const row = await write<EventRow>(signal =>
+      supabase
+        .from('events')
+        .upsert({
+          id: event.id,
+          user_id: userId,
+          date_iso: event.dateISO,
+          time: event.time || null,
+          title: event.title,
+          description: event.description || null,
+          category: event.category
+        })
+        .select()
+        .abortSignal(signal)
+        .single()
+    );
 
-    if (error) throw error;
-
-    const newEvent = toEvent(data);
-    saveLocalCache(userId, [...getLocalCache(userId), newEvent]);
+    const newEvent = toEvent(row);
+    copy.put(userId, newEvent);
     recordSync();
     return newEvent;
   } catch (err) {
@@ -87,18 +92,19 @@ export const updateEvent = async (userId: string, eventId: string, updates: Part
     if ('description' in updates) updateData.description = updates.description || null;
     if (updates.category !== undefined) updateData.category = updates.category;
 
-    const { data, error } = await supabase
-      .from('events')
-      .update(updateData)
-      .eq('id', eventId)
-      .eq('user_id', userId)
-      .select()
-      .single();
+    const row = await write<EventRow>(signal =>
+      supabase
+        .from('events')
+        .update(updateData)
+        .eq('id', eventId)
+        .eq('user_id', userId)
+        .select()
+        .abortSignal(signal)
+        .single()
+    );
 
-    if (error) throw error;
-
-    const updated = toEvent(data);
-    saveLocalCache(userId, getLocalCache(userId).map(e => (e.id === eventId ? updated : e)));
+    const updated = toEvent(row);
+    copy.put(userId, updated);
     recordSync();
     return updated;
   } catch (err) {
@@ -109,29 +115,20 @@ export const updateEvent = async (userId: string, eventId: string, updates: Part
 
 export const deleteEvent = async (userId: string, eventId: string): Promise<boolean> => {
   try {
-    await requireSession();
-    const { error } = await supabase
-      .from('events')
-      .delete()
-      .eq('id', eventId)
-      .eq('user_id', userId);
+    await write(signal =>
+      supabase
+        .from('events')
+        .delete()
+        .eq('id', eventId)
+        .eq('user_id', userId)
+        .abortSignal(signal)
+    );
 
-    if (error) throw error;
-
-    saveLocalCache(userId, getLocalCache(userId).filter(e => e.id !== eventId));
+    copy.remove(userId, eventId);
     recordSync();
     return true;
   } catch (err) {
     console.error('Error deleting event:', err);
     return false;
   }
-};
-
-const saveLocalCache = (userId: string, events: CalendarEvent[]) => {
-  storage.save(storage.getUserKey('events', userId), events);
-};
-
-const getLocalCache = (userId: string): CalendarEvent[] => {
-  const cached = storage.load<CalendarEvent[]>(storage.getUserKey('events', userId), []);
-  return Array.isArray(cached) ? cached : [];
 };

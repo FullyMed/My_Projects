@@ -1,172 +1,127 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Minus, Trash2, RotateCcw, Unlock, Lock, Loader2 } from 'lucide-react';
-import { Goal, GoalStatus } from '../types';
+import React, { useMemo, useRef, useState } from 'react';
+import { Plus, Minus, Trash2, Pencil, RotateCcw, Unlock, Lock, Loader2 } from 'lucide-react';
+import { Goal } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { useCompactMode } from '../hooks/useCompactMode';
+import { useItems } from '../hooks/useItems';
 import { getGoals, createGoal, updateGoal, deleteGoal } from '../api/goalsApi';
 import ErrorBanner from './ErrorBanner';
 import ConfirmDialog from './ConfirmDialog';
+import EditGoalModal from './EditGoalModal';
 import OfflineNotice from './OfflineNotice';
 import GoalBeads from './GoalBeads';
-import { useReload } from '../hooks/useReload';
-import { SAVE_ERROR } from '../constants/messages';
+import { createLatestSave } from '../utils/latestSave';
+import { newId } from '../utils/newId';
+import { addProgress, goalPercent, goalStatus, isGoalDone, percent } from '../utils/goalProgress';
+import { GOAL_UNITS } from '../constants/units';
+import { MAX_DESCRIPTION, MAX_GOAL_VALUE, MAX_TITLE, NOT_BLANK } from '../constants/limits';
+import { DELETE_ERROR, SAVE_ERROR } from '../constants/messages';
+
+const EMPTY_GOAL = { title: '', description: '', target: '', unit: 'times', allowExceedTarget: false };
+
+/** Goals with a bigger target also get a +10, so 300 minutes isn't 300 presses. */
+const BIG_TARGET = 30;
 
 const GoalTracker: React.FC = () => {
   const { isCompact } = useCompactMode();
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [newGoal, setNewGoal] = useState({
-    title: '',
-    description: '',
-    target: '',
-    unit: 'times',
-    allowExceedTarget: false,
-  });
-  const [resetConfirmId, setResetConfirmId] = useState<string | null>(null);
-  const [goalsLoading, setGoalsLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-  // Goals with an update in flight. Their controls are disabled so rapid
-  // clicks can't send two writes computed from the same stale value.
-  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
-  const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null);
-  const [fromCache, setFromCache] = useState(false);
-  const { reloadKey, reload } = useReload();
   const { user } = useAuth();
   const userId = user?.id;
+  const { items: goals, setItems: setGoals, loading, fromCache, reload } = useItems<Goal>(userId ?? null, () => getGoals(userId!));
+  const [newGoal, setNewGoal] = useState(EMPTY_GOAL);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [resettingGoal, setResettingGoal] = useState<Goal | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null);
+  /** The goal that was just added, so only that one moves in. */
+  const [newestId, setNewestId] = useState<string | null>(null);
+  /** The goal that was just reached, so its beads can celebrate. */
+  const [reachedId, setReachedId] = useState<string | null>(null);
+  // Trying again after a failed save sends the same id, so it can't make a second goal.
+  const draftId = useRef(newId());
 
-  const units = [
-    { value: 'times', label: 'times' },
-    { value: 'hours', label: 'hours' },
-    { value: 'minutes', label: 'minutes' },
-    { value: 'days', label: 'days' },
-    { value: 'pages', label: 'pages' },
-    { value: 'miles', label: 'miles' },
-    { value: 'kg', label: 'kg' },
-  ];
+  const change = (fields: Partial<typeof EMPTY_GOAL>) => setNewGoal(prev => ({ ...prev, ...fields }));
 
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    setGoalsLoading(true);
-    getGoals(userId).then(loaded => {
-      if (cancelled) return;
-      setGoals(loaded.items);
-      setFromCache(loaded.fromCache);
-      setGoalsLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, reloadKey]);
-
-  const parsedTarget = Number(newGoal.target);
-  const targetValid = newGoal.target.trim() !== '' && Number.isFinite(parsedTarget) && parsedTarget > 0;
-
-  const addGoal = async () => {
-    if (!newGoal.title.trim() || !targetValid || !userId || adding) return;
+  const addGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId || adding) return;
+    const targetValue = Number(newGoal.target);
+    if (!(targetValue > 0)) {
+      setError('The target needs to be more than 0.');
+      return;
+    }
 
     setAdding(true);
     const goal = await createGoal(userId, {
+      id: draftId.current,
       title: newGoal.title.trim(),
       description: newGoal.description.trim() || undefined,
-      targetValue: parsedTarget,
+      targetValue,
       currentValue: 0,
       unit: newGoal.unit,
       allowExceedTarget: newGoal.allowExceedTarget,
     });
     setAdding(false);
 
-    if (goal) {
-      setGoals(prev => [...prev, goal]);
-      setNewGoal({ title: '', description: '', target: '', unit: 'times', allowExceedTarget: false });
-      setError(null);
-    } else {
+    if (!goal) {
       setError(SAVE_ERROR);
+      return;
     }
+    setGoals(prev => [...prev.filter(g => g.id !== goal.id), goal]);
+    setNewestId(goal.id);
+    draftId.current = newId();
+    setNewGoal(EMPTY_GOAL);
+    setError(null);
   };
 
-  const setPending = (goalId: string, pending: boolean) =>
-    setPendingIds(prev => {
-      const next = new Set(prev);
-      if (pending) next.add(goalId);
-      else next.delete(goalId);
-      return next;
-    });
+  const setProgress = useMemo(
+    () => (id: string, currentValue: number) =>
+      setGoals(prev => prev.map(g => (g.id === id ? { ...g, currentValue } : g))),
+    [setGoals]
+  );
+  const saveProgress = useMemo(
+    () =>
+      createLatestSave<number>(
+        async (id, currentValue) => userId !== undefined && (await updateGoal(userId, id, { currentValue })) !== null,
+        setProgress
+      ),
+    [userId, setProgress]
+  );
 
-  /** Runs one update for a goal, locking its controls until it settles. */
-  const runGoalUpdate = async (goalId: string, updates: Partial<Goal>): Promise<boolean> => {
-    if (!userId || pendingIds.has(goalId)) return false;
-    setPending(goalId, true);
-    const updated = await updateGoal(userId, goalId, updates);
-    setPending(goalId, false);
-    if (updated) {
-      setGoals(prev => prev.map(g => (g.id === goalId ? updated : g)));
-      return true;
-    }
-    setError(SAVE_ERROR);
-    return false;
+  /** The beads fill at once. If it can't be saved, they go back and the page says so. */
+  const changeProgress = async (goal: Goal, amount: number) => {
+    const next = addProgress(goal, amount);
+    if (next === goal.currentValue) return;
+    setProgress(goal.id, next);
+    if (!isGoalDone(goal) && next >= goal.targetValue) setReachedId(goal.id);
+    else if (goal.id === reachedId && next < goal.targetValue) setReachedId(null);
+    const saved = await saveProgress(goal.id, goal.currentValue, next);
+    setError(saved ? null : SAVE_ERROR);
   };
 
-  const updateGoalProgress = (goal: Goal, increment: number) => {
-    let newCurrentValue = goal.currentValue + increment;
-    if (!goal.allowExceedTarget) {
-      // A goal switched back to "stops at target" can already be past it; -1 should still take off only 1.
-      newCurrentValue = Math.max(0, Math.min(newCurrentValue, Math.max(goal.targetValue, goal.currentValue)));
-    } else {
-      newCurrentValue = Math.max(0, newCurrentValue);
-    }
-    if (newCurrentValue === goal.currentValue) return;
-    runGoalUpdate(goal.id, { currentValue: newCurrentValue });
+  /** Saves a change from a dialog. Resolves to an error message, or to null when it worked. */
+  const saveGoal = async (goal: Goal, updates: Partial<Goal>): Promise<string | null> => {
+    const updated = userId ? await updateGoal(userId, goal.id, updates) : null;
+    if (!updated) return SAVE_ERROR;
+    setGoals(prev => prev.map(g => (g.id === goal.id ? updated : g)));
+    setError(null);
+    return null;
   };
 
-  const toggleAllowExceed = (goal: Goal) => {
-    runGoalUpdate(goal.id, { allowExceedTarget: !goal.allowExceedTarget });
+  const removeGoal = async (goal: Goal): Promise<string | null> => {
+    if (!userId || !(await deleteGoal(userId, goal.id))) return DELETE_ERROR;
+    setGoals(prev => prev.filter(g => g.id !== goal.id));
+    setError(null);
+    return null;
   };
 
-  const resetProgress = async (goalId: string) => {
-    if (await runGoalUpdate(goalId, { currentValue: 0 })) {
-      setResetConfirmId(null);
-    }
-  };
-
-  const deleteGoalHandler = async (goalId: string) => {
-    if (!userId || pendingIds.has(goalId)) return;
-    setPending(goalId, true);
-    const success = await deleteGoal(userId, goalId);
-    setPending(goalId, false);
-    if (success) {
-      setGoals(prev => prev.filter(goal => goal.id !== goalId));
-    } else {
-      setError(SAVE_ERROR);
-    }
-  };
-
-  const getProgressPercentage = (current: number, target: number, allowExceed: boolean) => {
-    if (target <= 0) return 0;
-    if (allowExceed) return (current / target) * 100;
-    return Math.min((current / target) * 100, 100);
-  };
-
-  const getGoalStatus = (goal: Goal): GoalStatus => {
-    if (goal.currentValue === 0) return 'Not Started';
-    if (goal.currentValue >= goal.targetValue) return 'Completed';
-    return 'In Progress';
-  };
-
-  const completedCount = goals.filter(g => g.currentValue >= g.targetValue).length;
-  const completionPct = goals.length > 0 ? Math.round((completedCount / goals.length) * 100) : 0;
-
-  const statusLabels: Record<GoalStatus, string> = {
-    'Completed': 'Completed',
-    'In Progress': 'In progress',
-    'Not Started': 'Not started',
-  };
+  const doneCount = goals.filter(isGoalDone).length;
 
   return (
     <div className="space-y-4">
       {goals.length > 0 && (
         <p className="text-lg font-bold tabular-nums">
-          {completedCount} of {goals.length} goal{goals.length !== 1 ? 's' : ''} completed ({completionPct}%)
+          {doneCount} of {goals.length} goal{goals.length !== 1 ? 's' : ''} completed ({percent(doneCount, goals.length)}%)
         </p>
       )}
 
@@ -174,42 +129,47 @@ const GoalTracker: React.FC = () => {
       {fromCache && <OfflineNotice what="goals" empty={goals.length === 0} onRetry={reload} />}
 
       {/* New goal */}
-      <section aria-label="New goal" className="pane p-3 grid grid-cols-2 gap-2 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7.5rem_auto]">
+      <form
+        onSubmit={addGoal}
+        aria-label="New goal"
+        className="pane p-3 grid grid-cols-2 gap-2 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7.5rem_auto]"
+      >
         <input
           type="text"
           value={newGoal.title}
-          onChange={e => setNewGoal({ ...newGoal, title: e.target.value })}
+          onChange={e => change({ title: e.target.value })}
           placeholder="Goal (e.g. Run, Read books)"
           aria-label="Goal"
+          maxLength={MAX_TITLE}
+          pattern={NOT_BLANK}
+          required
           className="field col-span-2 md:col-span-1"
         />
         <input
           type="text"
           value={newGoal.description}
-          onChange={e => setNewGoal({ ...newGoal, description: e.target.value })}
+          onChange={e => change({ description: e.target.value })}
           placeholder="Description (optional)"
           aria-label="Description (optional)"
+          maxLength={MAX_DESCRIPTION}
           className="field col-span-2 md:col-span-1"
         />
         <input
           type="number"
+          inputMode="decimal"
           value={newGoal.target}
-          onChange={e => setNewGoal({ ...newGoal, target: e.target.value })}
+          onChange={e => change({ target: e.target.value })}
           placeholder="Target"
           aria-label="Target"
           min="0"
+          max={MAX_GOAL_VALUE}
           step="any"
-          aria-invalid={newGoal.target !== '' && !targetValid}
+          required
           className="field"
         />
-        <select
-          value={newGoal.unit}
-          onChange={e => setNewGoal({ ...newGoal, unit: e.target.value })}
-          aria-label="Unit"
-          className="field"
-        >
-          {units.map(unit => (
-            <option key={unit.value} value={unit.value}>{unit.label}</option>
+        <select value={newGoal.unit} onChange={e => change({ unit: e.target.value })} aria-label="Unit" className="field">
+          {GOAL_UNITS.map(unit => (
+            <option key={unit} value={unit}>{unit}</option>
           ))}
         </select>
         <div className="col-span-2 2xl:col-span-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -217,12 +177,12 @@ const GoalTracker: React.FC = () => {
             <input
               type="checkbox"
               checked={newGoal.allowExceedTarget}
-              onChange={e => setNewGoal({ ...newGoal, allowExceedTarget: e.target.checked })}
+              onChange={e => change({ allowExceedTarget: e.target.checked })}
               className="check"
             />
             Can go past the target
           </label>
-          <button onClick={addGoal} disabled={!newGoal.title.trim() || !targetValid || adding} className="btn btn-solid">
+          <button type="submit" aria-disabled={adding} className="btn btn-solid max-sm:flex-1">
             {adding ? (
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
             ) : (
@@ -231,10 +191,10 @@ const GoalTracker: React.FC = () => {
             Add goal
           </button>
         </div>
-      </section>
+      </form>
 
       {/* The goals: each one is a glass that fills with beads */}
-      {goalsLoading ? (
+      {loading ? (
         <div className="flex flex-col items-center justify-center py-16 gap-3" role="status">
           <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
           <p className="text-base font-medium">Loading goals…</p>
@@ -242,64 +202,82 @@ const GoalTracker: React.FC = () => {
       ) : goals.length > 0 ? (
         <ul className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 ${isCompact ? 'gap-2.5' : 'gap-3 sm:gap-4'}`}>
           {goals.map(goal => {
-            const progressPercentage = getProgressPercentage(goal.currentValue, goal.targetValue, goal.allowExceedTarget);
-            const isComplete = goal.currentValue >= goal.targetValue;
-            const isPending = pendingIds.has(goal.id);
+            const done = isGoalDone(goal);
+            const full = done && !goal.allowExceedTarget;
 
             return (
-              <li key={goal.id} className={`pane flex flex-col ${isComplete ? 'pane-lit' : ''} ${isCompact ? 'p-4' : 'p-5'}`}>
+              <li
+                key={goal.id}
+                className={`pane flex flex-col ${done ? 'pane-lit' : ''} ${isCompact ? 'p-4' : 'p-5'} ${
+                  goal.id === newestId ? 'item-enter' : ''
+                }`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <h2 className="font-display text-2xl leading-[1.15] pb-1 -mb-1 font-extrabold tracking-tight line-clamp-2 break-words min-w-0">{goal.title}</h2>
                   <div className="flex flex-shrink-0 -mr-2 -mt-1">
+                    <button onClick={() => setEditingGoal(goal)} aria-label={`Edit "${goal.title}"`} className="icon-btn icon-btn-sm" title="Edit">
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
                     <button
-                      onClick={() => setResetConfirmId(goal.id)}
-                      aria-label="Reset progress"
+                      onClick={() => setResettingGoal(goal)}
+                      disabled={goal.currentValue === 0}
+                      aria-label={`Reset the progress of "${goal.title}"`}
                       className="icon-btn icon-btn-sm"
                       title="Reset progress"
                     >
                       <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     </button>
-                    <button
-                      onClick={() => setDeletingGoal(goal)}
-                      disabled={isPending}
-                      aria-label="Delete goal"
-                      className="icon-btn icon-btn-sm"
-                      title="Delete"
-                    >
+                    <button onClick={() => setDeletingGoal(goal)} aria-label={`Delete "${goal.title}"`} className="icon-btn icon-btn-sm" title="Delete">
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
 
                 {goal.description && (
-                  <p className="mt-1.5 text-[0.9375rem] leading-snug break-words">{goal.description}</p>
+                  <p className="mt-1.5 text-[0.9375rem] leading-snug break-words whitespace-pre-line">{goal.description}</p>
                 )}
 
                 {/* mt-auto lines the beads and buttons up across a row */}
                 <div className="mt-auto pt-5">
-                  <GoalBeads title={goal.title} current={goal.currentValue} target={goal.targetValue} unit={goal.unit} />
-                  <div className="flex items-end justify-between gap-3 mt-4">
+                  <GoalBeads
+                    title={goal.title}
+                    current={goal.currentValue}
+                    target={goal.targetValue}
+                    unit={goal.unit}
+                    celebrate={goal.id === reachedId}
+                  />
+                  <div className="flex flex-wrap items-end justify-between gap-3 mt-4">
                     <div className="min-w-0">
                       <p className="text-lg font-bold tabular-nums leading-tight break-words">
                         {goal.currentValue} / {goal.targetValue} {goal.unit}
                       </p>
                       <p className="text-sm tabular-nums text-fg/80">
-                        {statusLabels[getGoalStatus(goal)]}, {Math.round(progressPercentage)}%
+                        {goalStatus(goal)}, {goalPercent(goal)}%
                       </p>
                     </div>
-                    <div className="flex gap-1.5 flex-shrink-0">
+                    <div className="flex gap-1.5 flex-shrink-0 ml-auto">
                       <button
-                        onClick={() => updateGoalProgress(goal, -1)}
-                        disabled={goal.currentValue <= 0 || isPending}
-                        aria-label="Decrease progress by 1"
+                        onClick={() => changeProgress(goal, -1)}
+                        disabled={goal.currentValue <= 0}
+                        aria-label={`Take 1 off "${goal.title}"`}
                         className="btn btn-soft w-12 px-0"
                       >
                         <Minus className="h-5 w-5" aria-hidden="true" />
                       </button>
+                      {goal.targetValue > BIG_TARGET && (
+                        <button
+                          onClick={() => changeProgress(goal, 10)}
+                          disabled={full}
+                          aria-label={`Add 10 to "${goal.title}"`}
+                          className="btn btn-soft tabular-nums px-3.5"
+                        >
+                          +10
+                        </button>
+                      )}
                       <button
-                        onClick={() => updateGoalProgress(goal, 1)}
-                        disabled={isPending || (!goal.allowExceedTarget && goal.currentValue >= goal.targetValue)}
-                        aria-label="Increase progress by 1"
+                        onClick={() => changeProgress(goal, 1)}
+                        disabled={full}
+                        aria-label={`Add 1 to "${goal.title}"`}
                         className="btn btn-solid tabular-nums"
                       >
                         +1
@@ -308,31 +286,18 @@ const GoalTracker: React.FC = () => {
                   </div>
                 </div>
 
-                {resetConfirmId === goal.id ? (
-                  <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                    <p className="flex-1 text-[0.9375rem] font-semibold">Reset progress to 0?</p>
-                    <button onClick={() => setResetConfirmId(null)} className="btn btn-soft">
-                      Cancel
-                    </button>
-                    <button onClick={() => resetProgress(goal.id)} disabled={isPending} className="btn btn-solid">
-                      Reset
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => toggleAllowExceed(goal)}
-                    disabled={isPending}
-                    aria-pressed={goal.allowExceedTarget}
-                    className="btn mt-2 -ml-2.5 -mb-2 px-2.5 self-start font-semibold hover:bg-fg/10"
-                  >
-                    {goal.allowExceedTarget ? (
-                      <Unlock className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Lock className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    {goal.allowExceedTarget ? 'Can go past target' : 'Stops at target'}
-                  </button>
-                )}
+                <button
+                  onClick={async () => setError(await saveGoal(goal, { allowExceedTarget: !goal.allowExceedTarget }))}
+                  aria-pressed={goal.allowExceedTarget}
+                  className="btn mt-2 -ml-2.5 -mb-2 px-2.5 self-start font-semibold hover:bg-fg/10"
+                >
+                  {goal.allowExceedTarget ? (
+                    <Unlock className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Lock className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {goal.allowExceedTarget ? 'Can go past target' : 'Stops at target'}
+                </button>
               </li>
             );
           })}
@@ -349,15 +314,30 @@ const GoalTracker: React.FC = () => {
         </div>
       )}
 
+      {editingGoal && (
+        <EditGoalModal
+          goal={editingGoal}
+          onSave={updates => saveGoal(editingGoal, updates)}
+          onClose={() => setEditingGoal(null)}
+        />
+      )}
+
+      {resettingGoal && (
+        <ConfirmDialog
+          title="Reset progress?"
+          message={<>&quot;{resettingGoal.title}&quot; will go back to 0 {resettingGoal.unit}. You can't undo this.</>}
+          confirmLabel="Reset"
+          onConfirm={() => saveGoal(resettingGoal, { currentValue: 0 })}
+          onClose={() => setResettingGoal(null)}
+        />
+      )}
+
       {deletingGoal && (
         <ConfirmDialog
           title="Delete goal?"
           message={<>&quot;{deletingGoal.title}&quot; and its progress will be deleted. You can't undo this.</>}
-          onConfirm={async () => {
-            await deleteGoalHandler(deletingGoal.id);
-            setDeletingGoal(null);
-          }}
-          onCancel={() => setDeletingGoal(null)}
+          onConfirm={() => removeGoal(deletingGoal)}
+          onClose={() => setDeletingGoal(null)}
         />
       )}
     </div>

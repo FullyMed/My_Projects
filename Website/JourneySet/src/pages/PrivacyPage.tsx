@@ -10,7 +10,7 @@ const PrivacyPage: React.FC = () => {
   );
 
   return (
-    <LegalPageLayout title="Privacy Policy" lastUpdated="December 18, 2026">
+    <LegalPageLayout title="Privacy Policy" lastUpdated="December 23, 2026">
       <section>
         <h2>1. Overview</h2>
         <p>
@@ -25,7 +25,7 @@ const PrivacyPage: React.FC = () => {
         <ul>
           <li>The email address and name you give when you sign up.</li>
           <li>The tasks, goals (with their progress) and calendar events you create, including the titles, descriptions, dates, times and categories you enter.</li>
-          <li>On your own device: your theme, your compact mode setting and an offline copy of your data. Your browser keeps these in <code>localStorage</code> so the app still loads when you lose your connection.</li>
+          <li>On your own device: your theme, your compact mode setting and an offline copy of your data. Your browser keeps these in <code>localStorage</code> so you can still see what you loaded before if the server can't be reached.</li>
           <li>Visit statistics from Google Analytics, only if you accept cookies. Section 5 lists what's in them.</li>
         </ul>
       </section>
@@ -110,7 +110,8 @@ const PrivacyPage: React.FC = () => {
         <h2>8. Your choices</h2>
         <p>At any time, you can:</p>
         <ul>
-          <li>See and edit anything you've entered in the app.</li>
+          <li>See and edit anything you've entered in the app. Your name is under <strong>Settings → Change name</strong>.</li>
+          <li>Download everything you've entered as one file from <strong>Settings → Download my data</strong>.</li>
           <li>Print your planner, goals or calendar, or save them as a PDF, with the <strong>Export</strong> button.</li>
           <li>Delete single items, or clear the offline copy from Settings.</li>
           <li>Accept or turn off Google Analytics with <strong>Cookie settings</strong> at the bottom of this page.</li>

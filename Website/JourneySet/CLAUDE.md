@@ -9,6 +9,7 @@ npm run dev        # Start dev server (Vite, http://localhost:5173)
 npm run typecheck  # tsc --noEmit on tsconfig.app.json + tsconfig.node.json (0 errors expected)
 npm run build      # typecheck, then vite build; a type error fails the build (and the Vercel deploy)
 npm run lint       # ESLint (0 errors, 0 warnings expected)
+npm test           # Unit tests; `npm run test:browser` for the browser checks (see Tests)
 npm run preview    # Serve the production build locally
 npm run icons      # Regenerate favicons + public/og-image.png (scripts/generate-icons.mjs; `-- og` / `-- favicons` for one set)
 ```
@@ -17,7 +18,22 @@ npm run icons      # Regenerate favicons + public/og-image.png (scripts/generate
 
 **WSL / Linux note**: `node_modules` is installed on Windows. If Vite can't find its Linux files (`@rolldown/binding-linux-x64-gnu`), run `npm ci` inside WSL.
 
-There is no test suite. Verify changes by running the dev server and exercising the affected flow.
+### Tests
+
+```bash
+npm test                              # 19 unit tests (node --test, about 5 s): dates, sorting, goals, saving, CSP and limits in step
+npm run test:browser                  # everything below, about 2 minutes
+npm run test:browser -- features      # one part: regressions, features or looks
+npm run test:browser -- goals         # only the checks with "goals" in their name
+```
+
+- **Unit tests** (`tests/utils.test.mjs`) load the TypeScript through Vite (`tests/load.mjs`), so there's no test framework.
+- **Browser checks** (`tests/browser/`) build the app with the made-up address `https://example.supabase.co` and answer every request from a made-up server in `harness.mjs`, so they can't reach the real database. `d.rule` makes that server slow, silent or broken. `looks.mjs` measures contrast, tap targets and sideways scrolling.
+- They need Google Chrome and `playwright-core`, which isn't a dependency: `npm install --no-save playwright-core`, or set `PLAYWRIGHT_CORE` to a copy's folder.
+- **Run one part at a time.** Three at once take just as long, and checks then fail for lack of speed. Wait with `until()`, not a fixed `sleep`.
+- **CI**: `.github/workflows/journeyset.yml` at the monorepo root runs lint, the unit tests and the build on every push that touches the project. No secrets, no deploy. The browser checks aren't in it.
+
+A new bug gets a check in `regressions.mjs`. See it fail before you fix the bug.
 
 ## Environment
 
@@ -33,7 +49,20 @@ VITE_SUPABASE_ANON_KEY=...
 
 **Paused again in December 2026, despite the ping.** The daily runs succeeded up to 2026-12-04, then every run from 2026-12-05 to 2026-12-10 failed with `HTTP 000` (the step took about 30s each time: three instant failures 10s apart, which is a hostname that doesn't resolve). The project logs are empty until 2026-12-11 01:00 UTC, and then every service boots at once: Supabase's management API restored the project at 01:16 UTC (a dashboard or MCP restore from before the 2026-12-11 check; Postgres start time `2026-12-11 01:15:26+00`). So the project was paused for about six days while the ping was running daily. Why is not known: the pings were answering 200 until 12-04, so the 7-day idle rule alone doesn't explain it. Supabase emails the owner when it pauses a project, so that email should give the reason. Also note GitHub runs this cron hours late (03:17 UTC scheduled, 12:00 to 18:22 UTC actual in December). If the next runs are green the ping still works; if the project pauses again with green runs, the ping isn't counted as activity any more and needs a different approach.
 
-**Signed-in app redesign (2026-12-21)**: finished, **not committed yet**. The owner liked the public site and asked for the same inside. Everything under `/app` now uses the public site's colours, headline font and glass panes. It's a look-and-layout change: no migration, no new dependency, no new env var, no CSP change, and the data layer, auth and legal promises are untouched.
+**Check and improvement pass (2026-12-23)**: finished, **not committed yet**. The owner asked for every file to be checked, every bug fixed, and then the workflow, design and system improved. `tests/browser/regressions.mjs` has 22 checks for what was found: 2 of them (midnight, the menu's logo link) already passed on the old build and guard behaviour that was only fixed by accident there, the other 20 failed on it. It adds one migration, **not applied to the live database yet** (see Database schema); the app works with or without it. No new dependency or env var.
+- **Lost or doubled work**: a save the server never answered spun for ever; trying again after a lost answer made a second task; a task or goal added while the page was loading vanished from the screen; closing the event dialog while it saved closed the next one too, with its text; an event that couldn't be saved after closing said nothing; a double click on Duplicate made two copies.
+- **Keyboard**: Escape and Tab stopped working in a dialog after a click on blank space; Enter while choosing Chinese or Japanese characters saved half a word; Enter did nothing in the goal form; the phone menu didn't keep the focus.
+- **Out of date**: a change made on another device didn't show when you came back to the tab, and the other open tabs stayed signed in after signing out offline.
+- **Today** moves on by itself at midnight (it used to wait until something else redrew the page).
+- **Calendar**: "+2 more" and a tap on a busy day opened New event instead of showing the day. Today is selected first now.
+- **New**: edit a goal, +10 for big goals, move a task to next week, one quote a day, Settings → Change name, Email me a link (password) and Download my data. A finished goal's beads do one small wave, new items fade in, and the page behind a dialog no longer scrolls.
+- **Fonts come from our own site** (`src/fonts.css`), so visitors' addresses no longer go to Google Fonts and its CSP entries are gone.
+- **Quotes**: Gandhi, Churchill, Roosevelt and Disney never said the lines credited to them, so those read "Unknown".
+- **Tests and CI**: see "Tests" above.
+
+Checked on the final build: typecheck, lint, 19 unit tests, 57 browser checks, 137 screens (five themes, desktop and phone, dialogs, eight widths) with no contrast, tap target, overflow or console problem, `npm audit` (0), and the migration on a throwaway Postgres (28 checks). **Not tried on a real phone.**
+
+**Signed-in app redesign (2026-12-21)**: committed, pushed and live. The owner liked the public site and asked for the same inside. Everything under `/app` now uses the public site's colours, headline font and glass panes. It's a look-and-layout change: no migration, no new dependency, no new env var, no CSP change, and the data layer, auth and legal promises are untouched.
 - **Planner**: seven panes side by side (rows on tablets, a list on phones). Today is lit, and the other days get lighter as their tasks get done. New: "x of y done" per day, a + in each day that picks the day and goes to the title field, and a "This week" button when you're elsewhere.
 - **Goals**: each goal is a set of beads and +1 fills one (`GoalBeads`). A full goal lights up.
 - **Calendar**: a month of small panes with a "This month" button; it fills a tall window.
@@ -73,7 +102,7 @@ Checked with the SQL on a throwaway Postgres (15 checks, including two devices a
 
 The three things left alone that day (weekly tasks only copied by Next week, no way to change an event's date, sign-out ending every session) were done on 2026-12-18.
 
-To check signed-in pages without a real account, run `npm run build` and `npx vite preview`, and in Playwright intercept `https://awpkrppcpdgrvnmnanjp.supabase.co/**` with an in-memory mock, plus a made-up `sb-awpkrppcpdgrvnmnanjp-auth-token` in localStorage (`access_token`, `refresh_token`, a future `expires_at`, `user`).
+To check signed-in pages without a real account, use the harness in `tests/browser/` (see Tests).
 
 **New laptop check (2026-12-11)**: the project is at `D:\My Projects\Website\JourneySet` (it was `C:\CSIE\My Projects\...`). `.env` is present and points at the right project; its key is the newer `sb_publishable_...` format, which works with supabase-js and in the keep-alive `apikey`/`Authorization` headers (200 `[]` from here with both). `node_modules` is installed for Windows (Node 26.14, npm 11.21, Rollup's `win32-x64` binaries), and `sharp` + `png-to-ico` load, so `npm run icons` should work. `npm run typecheck`, `npm run lint` (0 problems) and `npm run build` pass, and before the audit fix below the build's main chunk (`index-CNHKSr_J.js`, 434 kB) was the same file the live site serves, so production matched the code. The dev server starts from `.claude/launch.json` (`journeyset-dev`, port 5173) with no console errors and reads Supabase. This laptop has no WSL, so the WSL note above only matters on another machine. Vercel deploys from GitHub on push, so the Vercel CLI isn't needed here. **Audit fix (2026-12-11, owner's OK)**: the check found 3 new production advisories (2 high) in `react-router` 7.18.3 (server-rendering and turbo-stream issues this client-only SPA doesn't use) and `ws` 8.21.3 (a Node-only dependency of `@supabase/realtime-js`). `npm audit fix` without `--force` moved them to `react-router`/`react-router-dom` 7.18.7 and `ws` 8.23.2, along with patch/minor bumps to dev tools (`typescript-eslint` 8.69 → 8.75, Tailwind's own dependencies, which dropped an old `glob` chain). Only `package-lock.json` changed; `package.json` ranges already allowed these versions. Afterwards `npm audit --omit=dev` is **clean**, and the full audit dropped from 16 to 2 (esbuild's dev-server issue via Vite 5, which needs the Vite major upgrade; see Known gaps). Typecheck, lint (0 problems) and build pass (main chunk `index-DGOOyENx.js`, 434.7 kB), and in the dev server `/terms`, `/privacy`, `/reset-password` (no session: "This reset link isn't valid"), `/app/planner` (signed out: redirects to `/`), the 404 page and the Sign in dialog all work with no console errors. The live site picks this up after the owner commits and pushes.
 
@@ -82,7 +111,7 @@ To check signed-in pages without a real account, run `npm run build` and `npx vi
 Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fullymeds-projects`). **Pushing to `main` auto-deploys to production.** Verified on 2026-09-30: commit `e5fe82d` went to production READY within minutes, and the deep-link fix was then live. The owner commits and pushes himself. `vercel.json` has two parts:
 - **`rewrites`**: every path except `/assets/*` → `/index.html`, so deep links and refreshes (`/app/planner`, `/terms`, …) reach the SPA router. Vercel serves real static files (`/assets/*`, favicons, `robots.txt`) before applying rewrites. **Don't remove this.** Without it Vercel returns its own plain-text 404 for every route except `/`. That was the live behaviour until 2026-09-30. `/assets/` is left out (2026-12-17) so a missing file is a real 404 instead of the home page with a 200.
 - **Stale page files**: every deploy renames the page chunks, so a tab opened before it asks for files that are gone. `utils/staleChunk.ts` reloads once on Vite's `vite:preloadError` (at most once a minute, never when the browser is offline), and `ErrorBoundary` (around the routes, and again inside `AppLayout`) shows "We couldn't open this page" if that doesn't help. Before 2026-12-17 the page went blank.
-- **`headers`**: CSP + security headers. The CSP is **duplicated** as a `<meta http-equiv>` tag in `index.html` (the meta copy can't carry `frame-ancestors`). Allowing a new external host means editing **both**.
+- **`headers`**: CSP + security headers. The CSP is **duplicated** as a `<meta http-equiv>` tag in `index.html` (the meta copy can't carry `frame-ancestors`). Allowing a new external host means editing **both** (`npm test` fails when they differ). `/assets/*` is cached for one day, not for ever: Vercel sends these headers with a 404 too, so a file missing for a moment could stay missing in a browser for a year.
 
 ## Stack
 
@@ -96,7 +125,7 @@ Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fully
 | Backend / auth | Supabase (`@supabase/supabase-js`) |
 | Date utilities | date-fns |
 | 3D (landing page only) | Three.js 0.187, lazy-loaded; keep `three` and `@types/three` on the same version |
-| Font | Plus Jakarta Sans; Funnel Display 800 for headlines, page titles and the big day numbers (`font-display`). Both load from Google Fonts in `index.html` |
+| Font | Plus Jakarta Sans; Funnel Display 800 for headlines, page titles and the big day numbers (`font-display`). Both are our own files: `src/fonts.css`, `src/assets/fonts/` (with their licences), and two preloads in `index.html` |
 
 ## Routing
 
@@ -122,7 +151,7 @@ Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fully
 
 | Context | Exports | Persisted to |
 |---|---|---|
-| `AuthContext` | `user`, `login`, `register` (returns `needsConfirmation`), `logout`, `requestPasswordReset`, `updatePassword`, `passwordRecovery`, `deleteAccount`, `isLoading` | Supabase session |
+| `AuthContext` | `user`, `login`, `register` (returns `needsConfirmation`), `logout`, `signingOut`, `logoutEverywhere`, `updateName`, `requestPasswordReset`, `updatePassword`, `passwordRecovery`, `deleteAccount`, `isLoading` | Supabase session |
 | `ThemeContext` | `theme`, `setTheme`, `toggleTheme`, `isDark`, `themes` | `localStorage` (`journeyset:v1:theme`) |
 | `CompactModeContext` | `isCompact`, `toggleCompact` | `localStorage` (`journeyset_compact_mode`) |
 
@@ -130,12 +159,18 @@ Live at https://journeyset.vercel.app/ (Vercel project `journeyset`, team `fully
 
 Each API file (`plannerApi`, `goalsApi`, `eventsApi`) follows the same pattern:
 1. Reads from / writes to Supabase (primary source of truth). Each file has one row type (`PlannerTaskRow` / `GoalRow` / `EventRow`) and one mapper (`toTask` / `toGoal` / `toEvent`). All `snake_case` → `camelCase` conversion happens there, and DB `null`s become `undefined`.
-2. On a successful fetch it writes a user-scoped localStorage cache. Successful create/update/delete calls also patch that cache, so the offline copy doesn't go stale after edits.
+2. On a successful fetch it writes a user-scoped localStorage cache. Successful create/update/delete calls also patch that cache, so the offline copy doesn't go stale after edits. All of this goes through `offlineCopy(feature)`, which refuses to write once that user has signed out.
 3. On failure, reads fall back to the cache so the UI still renders. Every `get*` function returns `{ items, fromCache }` (`Loaded<T>` in `fetchRows.ts`); when `fromCache` is true the page shows `OfflineNotice` with a "Try again" button, so an old or empty list isn't taken for the real one. Writes return `null`/`false`, and the component shows an `ErrorBanner`.
 
 **`fetchAllRows` (`src/api/fetchRows.ts`)** does every read. It pages with `.range()`, because Supabase cuts a response off at 1000 rows with no error (so the query needs an order that ends in `id`), and it gives up after 10 seconds. It calls `requireSession()` first, and so do the deletes: when the sign-in can't be renewed, supabase-js quietly uses the anon key, RLS answers with no rows, and that would empty the cache or make a delete look like it worked.
 
-**`useReload`** gives the pages a key that refetches, on "Try again" and when the browser comes back online.
+**`write` (`fetchRows.ts`)** sends every change: it checks the session first and gives up after 10 seconds, so a paused project shows an error instead of a spinner. A read waits for open writes and starts again if one was sent meanwhile; otherwise it could miss the new row and take it off the screen.
+
+**New rows get their id in the browser** (`utils/newId.ts`) and are upserted, so trying again after a lost answer can't make a second one. Keep the id until the save works.
+
+**`useItems(key, load)`** loads a list for a page: loading, offline copy, warning, reload, and ignoring slow answers for an old key. `useReload` inside it loads again on "Try again", when the browser is back online, and when the user comes back to the tab after a minute (quietly, without "Loading…"). **`useToday`** is today's date and moves on at midnight; don't use `new Date()` for "today" in a component.
+
+**`accountApi.ts`**: `getAllMyData` (Settings → Download my data; reads the server, never the offline copy) and `saveProfileName`. A new column the user fills in belongs in that download too, because the legal pages promise "everything you've entered".
 
 **Planner cache holds every fetched week**, not just the last one. `getPlannerTasks(userId, weekKey)` replaces only that week's slice of `journeyset:v1:planner:{userId}`, and the fallback filters by `weekKey`. Before 2026-09-30 the cache was overwritten per fetch, so offline you'd see the last-loaded week's tasks under whatever week you navigated to.
 
@@ -145,26 +180,29 @@ Each API file (`plannerApi`, `goalsApi`, `eventsApi`) follows the same pattern:
 
 ### Write failures & in-flight guards
 
-- **`ErrorBanner`** (`src/components/ErrorBanner.tsx`) is a dismissible alert. `WeeklyPlanner`, `GoalTracker` and `EventCalendar` each hold an `error` string and render `<ErrorBanner>` above their content when a write fails (message: `SAVE_ERROR` in `src/constants/messages.ts`). `EditTaskModal` and the event modal show their own inline error and **stay open** on failure, so the user's edits aren't lost.
+- **`ErrorBanner`** (`src/components/ErrorBanner.tsx`) is a dismissible alert. `WeeklyPlanner`, `GoalTracker` and `EventCalendar` each hold an `error` string and render `<ErrorBanner>` above their content when a write fails (message: `SAVE_ERROR` in `src/constants/messages.ts`). The dialogs (`FormSheet`, `ConfirmDialog`) show their own error and **stay open** on failure, so the user's edits aren't lost. The banner goes away when the next save works.
 - **Functional state updates**: after an `await`, always `setX(prev => ...)`, never `setX([...x, item])`. The captured array is stale if another write finished in the meantime.
-- **Stale-response guard**: each feature's load effect keys on `user?.id` (not the `user` object) and sets a `cancelled` flag in its cleanup. A slow response for week A can't overwrite week B.
-- **Double-submit guards**: `adding` (planner/goal forms), `saving` (event modal, `EditTaskModal`), and `pendingIds` (GoalTracker, per goal). Goal +1/-1 computes the new value from the current one, so two quick clicks used to send the same value twice. The goal's controls are now disabled until its write settles. **Next week** is also disabled while the current week is loading, because weekly tasks move on from week to week and a skipped week would stay without them.
+- **Stale-response guard**: `useItems` ignores an answer for a key (user, or user and week) that isn't shown any more, so a slow week A can't overwrite week B.
+- **Quick changes** (a tick, +1, "Stops at target") show at once and are saved through `createLatestSave` (`utils/latestSave.ts`): one request at a time per item, only the last value is sent, and a failure goes back to what the server has. Don't disable the control while it saves.
+- **Double-submit guards**: `adding` on the add forms, `saving` in `FormSheet`, `busy` in `ConfirmDialog`, and one on Duplicate. **Next week** is disabled while the current week is loading, because weekly tasks move on from week to week and a skipped week would stay without them.
 
 ### Loading states
 
 - **`LoadingScreen`** (`src/components/LoadingScreen.tsx`): the single full-viewport loading UI (logo + `Loader2` spinner) shown while auth is resolving. Used by both `App.tsx` (top-level `isLoading` from `useAuth`) and `ProtectedRoute`. Don't reintroduce a bespoke spinner in either place. Route any new "waiting on auth" case through this component so the loading UI stays visually consistent and on-theme.
-- **Per-feature data fetches**: `WeeklyPlanner`, `GoalTracker`, and `EventCalendar` each track their own `[tasks|goals|events]Loading` boolean around their initial Supabase fetch (and, for `WeeklyPlanner`, each week change) and render a centered `Loader2` block (`h-8 w-8 animate-spin` + a caption) in place of the content while `true`. The planner keeps its seven panes on screen instead and shows "Loading…" next to the week. This matters because these lists start empty: without a loading flag, the "no data yet" empty state flashes before the real data arrives. `PrintView` already had this pattern (`isLoading` + `Loader2`); the other three follow the same convention. When adding a new data-fetching feature component, follow this pattern rather than leaving the empty state to double as a loading state.
+- **Per-feature data fetches**: `WeeklyPlanner`, `GoalTracker`, and `EventCalendar` get `loading` from `useItems` and render a centered `Loader2` block (`h-8 w-8 animate-spin` + a caption) in place of the content while `true`. The planner keeps its seven panes on screen instead and shows "Loading…" next to the week. This matters because these lists start empty: without a loading flag, the "no data yet" empty state flashes before the real data arrives. `PrintView` already had this pattern (`isLoading` + `Loader2`); the other three follow the same convention. When adding a new data-fetching feature component, follow this pattern rather than leaving the empty state to double as a loading state.
 - **`AuthModal`** shows a `Loader2` spin icon next to "Please wait…" on its submit button while `loading` is true, matching the same icon+text convention. The event modal, `EditTaskModal` and the add buttons follow the same icon convention while saving.
 
 ### Modals (`src/hooks/useModalFocus.ts`)
 
-Every modal (`AuthModal`, `EditTaskModal`, the `EventCalendar` event modal, the `SettingsPage` reset dialog, `ConfirmDialog`, `DeleteAccountDialog`) uses `useModalFocus(isOpen, onClose)`: Escape closes it, Tab is trapped, and focus is restored on close. The dialog element gets `ref={modalRef}`, `role="dialog"`, `aria-modal` and `aria-labelledby`. Initial focus goes to an element marked **`data-autofocus`** if there is one (the event modal's Title input), else the first focusable element. Don't use React's `autoFocus` inside these, because the hook's focus call would override it. `onClose` is stored in a ref, so passing an inline arrow is fine. (Previously it was an effect dependency, so any parent re-render re-ran the effect and yanked focus back to the first field.)
+Every modal uses `useModalFocus(isOpen, onClose)`, and so do the phone menu and `PrintView`: Escape closes it, Tab is trapped, the page behind can't scroll (`dialog-open` on `<html>`), and focus is restored on close. One listener on the document serves a stack of open dialogs and only the top one gets the keys, so they work wherever the focus is, and also with a dialog on top of another. The dialog element gets `ref={modalRef}`, `role="dialog"`, `aria-modal` and `aria-labelledby`.
+
+**Add and edit dialogs are `FormSheet`** (`EditTaskModal`, `EditGoalModal`, `EventModal`, `ChangeNameModal`): a real `<form>`, portalled, a bottom sheet on phones. `onSubmit` resolves to an error message or `null`; it can't be closed while it saves, and a click outside doesn't throw away changes. Use a real form everywhere, never a keydown listener for Enter: that also fires while someone is choosing Chinese or Japanese characters. Initial focus goes to an element marked **`data-autofocus`** if there is one (the event modal's Title input), else the first focusable element. Don't use React's `autoFocus` inside these, because the hook's focus call would override it. `onClose` is stored in a ref, so passing an inline arrow is fine. (Previously it was an effect dependency, so any parent re-render re-ran the effect and yanked focus back to the first field.)
 
 **Backdrop clicks** go through `useBackdropClose(onClose)` (`{...backdrop}` on the backdrop element). It closes only when the press also started on the backdrop. Don't use a plain `onClick` with `e.target === e.currentTarget`: that also fires when text is selected inside the dialog and the mouse is let go outside it.
 
 ### Delete confirmations (`src/components/ConfirmDialog.tsx`)
 
-Deleting a task, goal or event always goes through `ConfirmDialog`. It is a small destructive-action `alertdialog`, **portalled to `<body>`** at `z-[60]`, so it can open on top of the event modal without either modal's native Escape/Tab listeners seeing the other's keys. Initial focus is on **Cancel** (`data-autofocus`). `onConfirm` may be async; the dialog shows a spinner until it settles and the caller then closes it. Each feature holds a `deleting{Task,Goal,Event}` state, and the trash buttons set it instead of deleting directly. Inside the event modal, Delete also goes through `ConfirmDialog` → `deleteEventHandler` (see Key behaviours).
+Deleting a task, goal or event, resetting a goal and clearing the offline copy always go through `ConfirmDialog`. It is a small `alertdialog`, **portalled to `<body>`** at `z-[60]`, so it can open on top of the event dialog. Initial focus is on **Cancel** (`data-autofocus`). `onConfirm` resolves to an error message (shown in the dialog, which stays open) or `null` (it closes itself).
 
 ### Print / export (`src/components/PrintView.tsx`, `ExportButton.tsx`)
 
@@ -175,11 +213,11 @@ Each page has one **Export** menu (`ExportButton`): "Print or save as PDF" opens
 
 ### Favicon set (`public/`)
 
-`favicon.svg` is the source of truth: a 32×32 vector redraw of the in-app logo badge (indigo-500→violet-600 gradient, `rounded-lg`-equivalent corners, white lucide `Compass` glyph at the exact same geometry used in `AppLayout`/`LandingPage`/etc.). `favicon.ico` (16/32/48 multi-res), `apple-touch-icon.png` (180×180), `icon-192.png`, and `icon-512.png` are all rasterized from it. Don't hand-edit the PNGs/ICO directly; regenerate them from `favicon.svg` if the mark ever changes. `site.webmanifest` references the two PNG icons plus `theme_color` (`#4f46e5`, indigo-600) and `background_color` (`#f8fafc`, slate-50), matching the design system tokens above. The app itself moved off those colours on 2026-12-21, but the logo badge stays indigo, so they were left alone. All five files plus the manifest are linked from `index.html`'s `<head>`. Regenerate them with **`npm run icons -- favicons`** (`scripts/generate-icons.mjs`; `sharp` + `png-to-ico` are devDependencies since 2026-10-06). Run against the current `favicon.svg`, it reproduces the committed files visually; only the PNG compression differs, so the originals were kept to avoid binary churn.
+`favicon.svg` is the source of truth: a 32×32 vector redraw of the in-app logo badge (indigo-500→violet-600 gradient, `rounded-lg`-equivalent corners, white lucide `Compass` glyph at the exact same geometry used in `AppLayout`/`LandingPage`/etc.). `favicon.ico` (16/32/48 multi-res), `apple-touch-icon.png` (180×180), `icon-192.png`, and `icon-512.png` are all rasterized from it. Don't hand-edit the PNGs/ICO directly; regenerate them from `favicon.svg` if the mark ever changes. `site.webmanifest` references the two PNG icons, and its `theme_color` and `background_color` are the Light page colour (`#e6e8fc`). The logo badge stays indigo. All five files plus the manifest are linked from `index.html`'s `<head>`. Regenerate them with **`npm run icons -- favicons`** (`scripts/generate-icons.mjs`; `sharp` + `png-to-ico` are devDependencies since 2026-10-06). Run against the current `favicon.svg`, it reproduces the committed files visually; only the PNG compression differs, so the originals were kept to avoid binary churn.
 
 ### Link previews / Open Graph (`index.html`, `public/og-image.png`)
 
-`index.html` has static `og:*` and `twitter:*` tags with **absolute** `https://journeyset.vercel.app/...` URLs. They're the same for every route: link-preview crawlers don't run JS, so `usePageMeta` can't change them. `og-image.png` (1200×630: the landing page's hero in Gold, as a flat drawing) is drawn from an inline SVG in `scripts/generate-icons.mjs` (`npm run icons -- og`). Its text uses system sans-serif fonts because librsvg can't load Google Fonts, so check it visually after regenerating. If the production domain changes, update the URLs in `index.html` and the URL text in the script.
+`index.html` has static `og:*` and `twitter:*` tags with **absolute** `https://journeyset.vercel.app/...` URLs. They're the same for every route: link-preview crawlers don't run JS, so `usePageMeta` can't change them. `og-image.png` (1200×630: the landing page's hero in Gold, as a flat drawing) is drawn from an inline SVG in `scripts/generate-icons.mjs` (`npm run icons -- og`). Its text uses system sans-serif fonts because librsvg can't load web fonts, so check it visually after regenerating. If the production domain changes, update the URLs in `index.html` and the URL text in the script.
 
 ### Legal pages (`src/pages/TermsPage.tsx`, `src/pages/PrivacyPage.tsx`)
 
@@ -238,6 +276,8 @@ All four tables have **Row Level Security** enabled. Every policy enforces `auth
 
 `20261218090000_add_carry_weekly_tasks.sql` adds `planner_tasks.copied_to_week` and `public.carry_weekly_tasks(target_week)`, a `SECURITY INVOKER` function (RLS applies) that only `authenticated` can execute. See "Recurring tasks" under Key behaviours. **Applied to the live project on 2026-12-18** (listed there as version `20261218124908`), then verified: `SECURITY INVOKER`, `search_path=""`, anon gets 401/42501, a signed-in call works and changed no existing rows, and the security advisor shows nothing new.
 
+`20261223090000_rls_speed_and_limits.sql` rewrites all 15 policies with `(SELECT auth.uid())` (same rules, worked out once per query instead of per row) and adds CHECK constraints for lengths, days, weeks, dates, times, categories and goal values, because a signed-in person can call the API without our forms. The limits match `src/constants/limits.ts`; `npm test` fails when they differ. The constraints are `NOT VALID`, so rows that are already there aren't checked. **Not applied to the live project yet**: it needs the owner's OK. It passed 28 checks on a throwaway Postgres, and on 2026-12-23 no live row broke a limit (counts only).
+
 | Table | Key fields |
 |---|---|
 | `profiles` | `user_id` (FK → `auth.users`), `email`, `name` |
@@ -293,7 +333,7 @@ Five **fixed** themes: `light`, `dark`, `sky`, `gold`, `forest` (defined in `src
 | `xl:`+ | Desktop |
 
 **Key responsive patterns**:
-- Modals (`AuthModal`, `EventCalendar` event modal, `EditTaskModal`; the Settings reset dialog, `ConfirmDialog` and `DeleteAccountDialog` are centred cards at every size) render as **bottom sheets** on mobile (`items-end`, `rounded-t-2xl`, `sheet-enter`) and centred cards on `xs:+`. See Design rules for the motion.
+- `AuthModal` and every `FormSheet` dialog (`ConfirmDialog` and `DeleteAccountDialog` are centred cards at every size) render as **bottom sheets** on mobile (`items-end`, `rounded-t-2xl`, `sheet-enter`) and centred cards on `xs:+`. See Design rules for the motion.
 - Below `lg` the sidebar is a drawer: the header shows the menu button (`aria-expanded`, Escape closes the drawer and refocuses the button) and the JourneySet name. The daily quote sits in the sidebar; it hides in compact mode and in windows up to 760px tall.
 - Buttons have `min-h-[44px]` (Apple HIG minimum touch target); icon buttons follow the touch-target rule under Design rules.
 - `min-h-dvh` replaces `min-h-screen` everywhere, because `100vh` on iOS Safari includes the retractable URL bar.
@@ -335,8 +375,10 @@ Testing note: the error text only appears on a real page load. Changing just the
 ## Key behaviours to preserve
 
 - **Recurring tasks**: `WeeklyPlanner`'s load effect calls `carryWeeklyTasks` (`carry_weekly_tasks` in Postgres) before it reads the week, for the current week and later ones, never for past weeks. The function copies every weekly task from an earlier week that hasn't been copied yet, and marks the original with `copied_to_week` in the same statement. Each task is copied once, ever; the copy carries the repeat on. So a copy that was deleted or renamed stays that way on every device, two devices can't double a task, and after a few weeks away the tasks land in the week you open. Keep the order (copy, then read), or the copies won't show. Until 2026-12-18 only Next week copied, and each browser kept its own list.
-- **Event date**: the event dialog edits `newEvent.dateISO`; `selectedDate` stays on the clicked day until the save works, then the calendar moves to the new date. Save is disabled for an empty date or one outside 1900 to 2100 (a half-typed year reads as "0002").
-- **Event delete in modal**: the Delete button inside the event edit modal opens `ConfirmDialog`, whose confirm must call `deleteEventHandler` (closes modal + updates state), not the raw `deleteEvent` API import.
+- **Calendar days**: a click on a day with events shows them in the side panel; an empty day opens New event.
+- **Event date**: `EventModal` edits the date; the selected day stays put until the save works, then the calendar moves to the new date. Save is disabled for an empty date or one outside 1900 to 2100 (a half-typed year reads as "0002").
+- **Event delete in the dialog**: Delete inside `EventModal` opens `ConfirmDialog` on top. Escape closes only the confirmation; a delete that works closes both.
+- **Weekly tasks can't be moved to another week** in the edit dialog, because they copy themselves. Other tasks can.
 - **No one-click deletes**: tasks, goals and events are deleted only through `ConfirmDialog`; the account only through `DeleteAccountDialog` (type-your-email). Keep new destructive actions behind a confirmation too.
 - **Parsing `YYYY-MM-DD`**: use date-fns `parseISO(dateISO)` (local midnight), never `new Date(dateISO)` (UTC midnight, which is the previous day for anyone west of UTC). Or compare the strings directly, as `PrintView` does.
 - **localStorage fallback**: API functions catch Supabase errors and return the cached value. Don't remove the catch blocks.
@@ -379,11 +421,12 @@ On 2026-10-16 the owner had all user-facing text, the legal pages and both docs 
 
 Not broken, not asked for yet. Flagged here so a future session (or a fresh chat) has the context without re-deriving it:
 
-**Start here: the owner's open to-do list (as of 2026-12-19).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-18 was green). Offer these steps, don't do them unasked, most important first.
+**Start here: the owner's open to-do list (as of 2026-12-23).** If sign-in ever fails everywhere, first look at the latest keep-alive run and `get_project` (see Environment → Paused again in December 2026; every daily run from 2026-12-11 to 2026-12-22 was green). Offer these steps, don't do them unasked, most important first.
 
 1. **One password reset on the live site.** The reset flow is proven on `localhost:5173`, but the production redirect (`https://journeyset.vercel.app/reset-password`) hasn't been used yet. Needs the owner's inbox and a throwaway account (about 2 minutes).
 2. **A real-phone check.** (Now also for the redesigned planner, goals and calendar.) All phone testing so far was in emulated phone windows. Scroll the new landing page (does the 3D week stay smooth?), then tap through bottom sheets, the drawer, icon buttons and the calendar dots on an actual phone.
-3. **Longer term:** a human legal review of Terms/Privacy before real or paying users; move email off Gmail SMTP (to Resend or similar) if sign-ups grow; RLS `(select auth.uid())` rewrite if tables grow.
+3. **Longer term:** a human legal review of Terms/Privacy before real or paying users; move email off Gmail SMTP (to Resend or similar) if sign-ups grow.
+4. **Apply migration `20261223090000`** (see Database schema), when the owner says yes.
 
 The bullets below have the detail and history for each.
 
@@ -405,5 +448,5 @@ The bullets below have the detail and history for each.
 - **Per-route link previews**: the OG tags are site-wide (see Link previews above). Per-route cards would need prerendering/SSR; not worth it for this app.
 - **Legal pages content review**: `TermsPage`/`PrivacyPage` (see above) were drafted by Claude, grounded in what the app actually does (Supabase, RLS, localStorage caching, Google Analytics after consent), but are not a substitute for actual legal review. Worth a human pass before treating them as binding, especially if the app ever gets real paying users or handles data from EU/UK users (GDPR) or California users (CCPA); neither is addressed explicitly.
 - **Advisories**: `npm audit` finds 0 problems since the Vite 8 upgrade (2026-12-18). New ones can appear at any time, so run `npm audit --omit=dev` now and then; a plain `npm audit fix` (no `--force`) is the safe first step.
-- **Supabase advisors (as of 2026-09-30)**: Security: *Leaked password protection disabled* (Auth → Password settings; may need a paid plan). Performance: all 15 RLS policies call `auth.uid()` directly instead of `(select auth.uid())`, so it's re-evaluated per row. Harmless at this data size; fix by recreating the policies with the `select` wrapper if tables grow. The remaining "unused index" infos just mean there's barely any traffic yet.
+- **Supabase advisors (as of 2026-09-30)**: Security: *Leaked password protection disabled* (Auth → Password settings; may need a paid plan). Performance: all 15 RLS policies call `auth.uid()` directly instead of `(select auth.uid())`; migration `20261223090000` fixes that once it's applied. The remaining "unused index" infos just mean there's barely any traffic yet.
 - **Auth URL configuration**: the owner set it on 2026-10-06 (Site URL `https://journeyset.vercel.app`; Redirect URLs `https://journeyset.vercel.app/**` and `http://localhost:5173/**`). The localhost redirect is proven, since the reset test landed on `localhost:5173/reset-password`. The production redirect will be proven by the first real reset after deploy. The Supabase MCP can't read these settings, so changes there must be checked by hand.

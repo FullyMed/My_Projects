@@ -1,79 +1,102 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, Check, Trash2, Pencil, Copy, ChevronLeft, ChevronRight, Repeat, Loader2 } from 'lucide-react';
 import { PlannerTask } from '../types';
 import { useAuth } from '../hooks/useAuth';
-import { format, startOfWeek, addDays, isToday, isSameMonth, subWeeks, addWeeks } from 'date-fns';
+import { format, startOfWeek, addDays, isSameDay, subWeeks, addWeeks } from 'date-fns';
 import EditTaskModal from './EditTaskModal';
 import ErrorBanner from './ErrorBanner';
 import ConfirmDialog from './ConfirmDialog';
 import OfflineNotice from './OfflineNotice';
-import { useReload } from '../hooks/useReload';
-import { dateToWeekKey } from '../utils/weekKey';
-import { SAVE_ERROR } from '../constants/messages';
+import { useItems } from '../hooks/useItems';
+import { useToday } from '../hooks/useToday';
+import { dateToWeekKey, weekLabel } from '../utils/weekKey';
+import { DAYS, byTime } from '../utils/sorting';
+import { createLatestSave } from '../utils/latestSave';
+import { newId } from '../utils/newId';
+import { MAX_TITLE, NOT_BLANK } from '../constants/limits';
+import { DELETE_ERROR, SAVE_ERROR } from '../constants/messages';
 import { getPlannerTasks, carryWeeklyTasks, createPlannerTask, updatePlannerTask, deletePlannerTask } from '../api/plannerApi';
 
 const CARRY_ERROR = "We couldn't copy your weekly tasks into this week. Check your connection, then reload the page.";
+
+/** How long "Added to Friday" stays next to the week. */
+const NOTE_MS = 4000;
 
 interface WeeklyPlannerProps {
   onWeekChange?: (weekKey: string) => void;
 }
 
 const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
-  const [tasks, setTasks] = useState<PlannerTask[]>([]);
+  const { user } = useAuth();
+  const userId = user?.id;
+  const today = useToday();
+  const [currentWeek, setCurrentWeek] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const currentWeekKey = dateToWeekKey(currentWeek);
+
+  const {
+    items: tasks,
+    setItems: setTasks,
+    loading: tasksLoading,
+    fromCache,
+    warning,
+    setWarning,
+    reload,
+  } = useItems<PlannerTask>(userId ? `${userId}/${currentWeekKey}` : null, async () => {
+    // Weekly tasks are copied into this week and later ones, never into the
+    // past. The copying has to finish first, or the copies wouldn't show.
+    const isPastWeek = currentWeekKey < dateToWeekKey(new Date());
+    const carried = isPastWeek || (await carryWeeklyTasks(userId!, currentWeekKey));
+    const loaded = await getPlannerTasks(userId!, currentWeekKey);
+    // When the week itself didn't load, OfflineNotice already says so.
+    return carried || loaded.fromCache ? loaded : { ...loaded, warning: CARRY_ERROR };
+  });
+
   const [newTask, setNewTask] = useState('');
   const [selectedDay, setSelectedDay] = useState('');
   const [selectedTime, setSelectedTime] = useState('');
-  const [selectedRecurring, setSelectedRecurring] = useState<'none' | 'weekly'>('none');
-  const [editingTaskData, setEditingTaskData] = useState<PlannerTask | null>(null);
-  const [currentWeek, setCurrentWeek] = useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const [selectedRecurring, setSelectedRecurring] = useState<PlannerTask['recurring']>('none');
+  const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
+  const [deletingTask, setDeletingTask] = useState<PlannerTask | null>(null);
   const [filter, setFilter] = useState<'all' | 'completed' | 'incomplete'>('all');
-  const [tasksLoading, setTasksLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deletingTask, setDeletingTask] = useState<PlannerTask | null>(null);
-  const [fromCache, setFromCache] = useState(false);
-  const { reloadKey, reload } = useReload();
-  const { user } = useAuth();
-  const userId = user?.id;
+  /** The last change, in words, next to the week. On a phone the day itself can be far down the page. */
+  const [note, setNote] = useState<string | null>(null);
+  /** The task that was just added, so only that one moves in. */
+  const [newestId, setNewestId] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
-
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-  const currentWeekKey = dateToWeekKey(currentWeek);
+  // Trying again after a failed save sends the same id, so it can't make a second task.
+  const draftId = useRef(newId());
+  const copyIds = useRef(new Map<string, string>());
 
   useEffect(() => {
-    if (!userId) return;
-    // Ignore a response that arrives after the user has already moved to
-    // another week, so a slow request can't overwrite the visible week.
-    let cancelled = false;
-    setTasksLoading(true);
-    const load = async () => {
-      // Weekly tasks are copied into this week and later ones, never into the
-      // past. The copying has to finish first, or the copies wouldn't show.
-      const isPastWeek = currentWeekKey < dateToWeekKey(new Date());
-      const carried = isPastWeek || (await carryWeeklyTasks(userId, currentWeekKey));
-      const loaded = await getPlannerTasks(userId, currentWeekKey);
-      if (cancelled) return;
-      setTasks(loaded.items);
-      setFromCache(loaded.fromCache);
-      setTasksLoading(false);
-      // When the week itself didn't load, OfflineNotice already says so.
-      if (!carried && !loaded.fromCache) setError(CARRY_ERROR);
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, currentWeekKey, reloadKey]);
+    if (!note) return;
+    const timer = setTimeout(() => setNote(null), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
 
-  const addTask = async () => {
+  const thisWeek = startOfWeek(today, { weekStartsOn: 1 });
+  const isThisWeek = currentWeekKey === dateToWeekKey(thisWeek);
+  // Most tasks are for today, so that's where a new one goes until another day is picked.
+  const day = selectedDay || (isThisWeek ? format(today, 'EEEE') : '');
+
+  /** Puts a new task on screen, unless its week is no longer the one that's open. */
+  const showNewTask = (task: PlannerTask) => {
+    setTasks(prev => [...prev.filter(t => t.id !== task.id), task]);
+    setNewestId(task.id);
+    setError(null);
+  };
+
+  const addTask = async (e: React.FormEvent) => {
+    e.preventDefault();
     const title = newTask.trim();
-    if (!title || !selectedDay || !userId || adding) return;
+    if (!title || !day || !userId || adding) return;
 
     setAdding(true);
     const task = await createPlannerTask(userId, {
+      id: draftId.current,
       title,
-      dayKey: selectedDay,
+      dayKey: day,
       weekKey: currentWeekKey,
       time: selectedTime || undefined,
       completed: false,
@@ -81,41 +104,54 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
     });
     setAdding(false);
 
-    if (task) {
-      setTasks(prev => [...prev, task]);
-      setNewTask('');
-      setSelectedDay('');
-      setSelectedTime('');
-      setSelectedRecurring('none');
-      setError(null);
-    } else {
+    if (!task) {
       setError(SAVE_ERROR);
+      return;
     }
+    showNewTask(task);
+    setNote(`Added to ${task.dayKey}`);
+    draftId.current = newId();
+    // The day stays, so several tasks for the same day are quick to add.
+    setNewTask('');
+    setSelectedTime('');
+    setSelectedRecurring('none');
   };
 
+  const setCompleted = useMemo(
+    () => (id: string, completed: boolean) =>
+      setTasks(prev => prev.map(t => (t.id === id ? { ...t, completed } : t))),
+    [setTasks]
+  );
+  const saveCompleted = useMemo(
+    () =>
+      createLatestSave<boolean>(
+        async (id, completed) => userId !== undefined && (await updatePlannerTask(userId, id, { completed })) !== null,
+        setCompleted
+      ),
+    [userId, setCompleted]
+  );
+
+  /** The tick shows at once. If it can't be saved, it goes back and the page says so. */
   const toggleTask = async (task: PlannerTask) => {
-    if (!userId) return;
-    const updated = await updatePlannerTask(userId, task.id, { completed: !task.completed });
-    if (updated) {
-      setTasks(prev => prev.map(t => (t.id === task.id ? updated : t)));
-    } else {
-      setError(SAVE_ERROR);
-    }
+    setCompleted(task.id, !task.completed);
+    const saved = await saveCompleted(task.id, task.completed, !task.completed);
+    setError(saved ? null : SAVE_ERROR);
   };
 
-  const deleteTask = async (taskId: string) => {
-    if (!userId) return;
-    const success = await deletePlannerTask(userId, taskId);
-    if (success) {
-      setTasks(prev => prev.filter(task => task.id !== taskId));
-    } else {
-      setError(SAVE_ERROR);
-    }
+  const deleteTask = async (taskId: string): Promise<string | null> => {
+    if (!userId || !(await deletePlannerTask(userId, taskId))) return DELETE_ERROR;
+    setTasks(prev => prev.filter(task => task.id !== taskId));
+    setError(null);
+    return null;
   };
 
   const duplicateTask = async (task: PlannerTask) => {
-    if (!userId) return;
-    const dup = await createPlannerTask(userId, {
+    // One copy at a time: a double click means one copy, not two.
+    if (!userId || copyIds.current.get(task.id) === 'saving') return;
+    const id = copyIds.current.get(task.id) ?? newId();
+    copyIds.current.set(task.id, 'saving');
+    const copy = await createPlannerTask(userId, {
+      id,
       title: task.title,
       dayKey: task.dayKey,
       weekKey: task.weekKey,
@@ -123,56 +159,39 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
       completed: false,
       recurring: 'none',
     });
-    if (dup) {
-      setTasks(prev => [...prev, dup]);
+    if (copy) {
+      copyIds.current.delete(task.id);
+      showNewTask(copy);
     } else {
+      copyIds.current.set(task.id, id);
       setError(SAVE_ERROR);
     }
   };
 
-  /** Resolves to true on success so the edit modal knows whether to close. */
-  const updateTask = async (taskId: string, updates: Partial<PlannerTask>): Promise<boolean> => {
-    if (!userId) return false;
-    const updated = await updatePlannerTask(userId, taskId, updates);
-    if (!updated) return false;
-    setTasks(prev => prev.map(t => (t.id === taskId ? updated : t)));
-    setEditingTaskData(null);
-    return true;
+  const updateTask = async (task: PlannerTask, updates: Partial<PlannerTask>): Promise<string | null> => {
+    const updated = userId ? await updatePlannerTask(userId, task.id, updates) : null;
+    if (!updated) return "We couldn't save your changes. Check your connection and try again.";
+    setTasks(prev => prev.map(t => (t.id === task.id ? updated : t)));
+    if (updated.weekKey !== task.weekKey) setNote('Moved to next week');
+    setError(null);
+    return null;
   };
 
-  const getTasksForDay = (day: string) =>
-    tasks
-      .filter(task => {
-        if (task.dayKey !== day || task.weekKey !== currentWeekKey) return false;
-        if (filter === 'completed') return task.completed;
-        if (filter === 'incomplete') return !task.completed;
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.time && b.time) return a.time.localeCompare(b.time);
-        if (a.time) return -1;
-        if (b.time) return 1;
-        return 0;
-      });
+  const weekTasks = tasks.filter(task => task.weekKey === currentWeekKey);
+  const matchesFilter = (task: PlannerTask) => filter === 'all' || task.completed === (filter === 'completed');
 
-  // Opening a week loads it and copies weekly tasks into it (see the effect above).
+  // Opening a week loads it and copies weekly tasks into it (see useItems above).
   const goToWeek = (week: Date) => {
     setError(null);
+    setNote(null);
+    setSelectedDay('');
     setCurrentWeek(week);
     onWeekChange?.(dateToWeekKey(week));
   };
 
-  const getDayDate = (dayIndex: number) => addDays(currentWeek, dayIndex);
-  const weekTaskCount = tasks.filter(task => task.weekKey === currentWeekKey).length;
-
-  const thisWeek = startOfWeek(new Date(), { weekStartsOn: 1 });
-  const isThisWeek = currentWeekKey === dateToWeekKey(thisWeek);
-  const lastDay = getDayDate(6);
-  const weekLabel = `${format(currentWeek, 'MMM d')} to ${format(lastDay, isSameMonth(currentWeek, lastDay) ? 'd, yyyy' : 'MMM d, yyyy')}`;
-
   /** The + in a day's pane: fills in the day and goes to the title. */
-  const startTaskOn = (day: string) => {
-    setSelectedDay(day);
+  const startTaskOn = (dayName: string) => {
+    setSelectedDay(dayName);
     titleInputRef.current?.focus();
   };
 
@@ -194,9 +213,11 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
             <ChevronRight className="h-6 w-6" aria-hidden="true" />
           </button>
           <div className="min-w-0 pl-1.5">
-            <h2 className="text-lg font-bold leading-tight">{weekLabel}</h2>
+            <h2 className="text-lg font-bold leading-tight">{weekLabel(currentWeekKey)}</h2>
             <p className="text-sm text-fg/80 tabular-nums" role="status">
-              {tasksLoading ? 'Loading…' : `${currentWeekKey} · ${weekTaskCount} task${weekTaskCount !== 1 ? 's' : ''}`}
+              {tasksLoading
+                ? 'Loading…'
+                : `${note ?? currentWeekKey} · ${weekTasks.length} task${weekTasks.length !== 1 ? 's' : ''}`}
             </p>
           </div>
           {!isThisWeek && (
@@ -222,11 +243,17 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
         </div>
       </div>
 
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
-      {fromCache && <OfflineNotice what="tasks" empty={weekTaskCount === 0} onRetry={reload} />}
+      <ErrorBanner
+        message={error ?? warning}
+        onDismiss={() => {
+          setError(null);
+          setWarning(null);
+        }}
+      />
+      {fromCache && <OfflineNotice what="tasks" empty={weekTasks.length === 0} onRetry={reload} />}
 
       {/* Add a task */}
-      <section aria-label="Add a task" className="pane p-3 grid grid-cols-2 md:grid-cols-[1fr_1fr_1fr_auto] xl:grid-cols-[minmax(0,1fr)_9rem_8rem_8.5rem_auto] gap-2">
+      <form onSubmit={addTask} aria-label="Add a task" className="pane p-3 grid grid-cols-2 md:grid-cols-[1fr_1fr_1fr_auto] xl:grid-cols-[minmax(0,1fr)_9rem_8rem_8.5rem_auto] gap-2">
         <input
           ref={titleInputRef}
           type="text"
@@ -234,13 +261,16 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
           onChange={e => setNewTask(e.target.value)}
           placeholder="Add a task…"
           aria-label="Task title"
+          maxLength={MAX_TITLE}
+          pattern={NOT_BLANK}
+          required
+          enterKeyHint="done"
           className="field col-span-2 md:col-span-4 xl:col-span-1 scroll-mt-24"
-          onKeyDown={e => e.key === 'Enter' && addTask()}
         />
-        <select value={selectedDay} onChange={e => setSelectedDay(e.target.value)} aria-label="Day" className="field">
-          <option value="">Pick a day</option>
-          {days.map(day => (
-            <option key={day} value={day}>{day}</option>
+        <select value={day} onChange={e => setSelectedDay(e.target.value)} aria-label="Day" required className="field">
+          {!day && <option value="">Pick a day</option>}
+          {DAYS.map(name => (
+            <option key={name} value={name}>{name}</option>
           ))}
         </select>
         <input
@@ -252,14 +282,14 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
         />
         <select
           value={selectedRecurring}
-          onChange={e => setSelectedRecurring(e.target.value as 'none' | 'weekly')}
+          onChange={e => setSelectedRecurring(e.target.value as PlannerTask['recurring'])}
           aria-label="Repeat"
           className="field"
         >
           <option value="none">No repeat</option>
           <option value="weekly">Weekly</option>
         </select>
-        <button onClick={addTask} disabled={!newTask.trim() || !selectedDay || adding} className="btn btn-solid">
+        <button type="submit" aria-disabled={adding} className="btn btn-solid">
           {adding ? (
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           ) : (
@@ -267,17 +297,17 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
           )}
           Add task
         </button>
-      </section>
+      </form>
 
       {/* The week */}
       <div className="week-room" aria-busy={tasksLoading}>
         <div className="week">
-          {days.map((day, index) => {
-            const dayTasks = tasksLoading ? [] : getTasksForDay(day);
-            const all = tasksLoading ? [] : tasks.filter(t => t.dayKey === day && t.weekKey === currentWeekKey);
+          {DAYS.map((day, index) => {
+            const all = tasksLoading ? [] : weekTasks.filter(t => t.dayKey === day);
+            const dayTasks = all.filter(matchesFilter).sort(byTime);
             const done = all.filter(t => t.completed).length;
-            const dayDate = getDayDate(index);
-            const isCurrentDay = isToday(dayDate);
+            const dayDate = addDays(currentWeek, index);
+            const isCurrentDay = isSameDay(dayDate, today);
 
             return (
               <section
@@ -311,11 +341,11 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
                 {dayTasks.length > 0 && (
                   <ul className="day-tasks">
                     {dayTasks.map(task => (
-                      <li key={task.id} className="task">
+                      <li key={task.id} className={`task ${task.id === newestId ? 'item-enter' : ''}`}>
                         {/* 36px to press around a 20px bead */}
                         <button
                           onClick={() => toggleTask(task)}
-                          aria-label={task.completed ? 'Mark as not completed' : 'Mark as completed'}
+                          aria-label={`Mark "${task.title}" as ${task.completed ? 'not completed' : 'completed'}`}
                           className="task-bead h-9 w-9 flex items-center justify-center rounded-full cursor-pointer"
                         >
                           <span className={`bead h-5 w-5 ${task.completed ? 'is-full' : ''}`}>
@@ -337,13 +367,13 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
                           </p>
                         )}
                         <div className="task-actions">
-                          <button onClick={() => setEditingTaskData(task)} className="icon-btn icon-btn-sm" title="Edit" aria-label="Edit task">
+                          <button onClick={() => setEditingTask(task)} className="icon-btn icon-btn-sm" title="Edit" aria-label={`Edit "${task.title}"`}>
                             <Pencil className="h-4 w-4" aria-hidden="true" />
                           </button>
-                          <button onClick={() => duplicateTask(task)} className="icon-btn icon-btn-sm" title="Duplicate" aria-label="Duplicate task">
+                          <button onClick={() => duplicateTask(task)} className="icon-btn icon-btn-sm" title="Duplicate" aria-label={`Duplicate "${task.title}"`}>
                             <Copy className="h-4 w-4" aria-hidden="true" />
                           </button>
-                          <button onClick={() => setDeletingTask(task)} className="icon-btn icon-btn-sm" title="Delete" aria-label="Delete task">
+                          <button onClick={() => setDeletingTask(task)} className="icon-btn icon-btn-sm" title="Delete" aria-label={`Delete "${task.title}"`}>
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
@@ -361,20 +391,16 @@ const WeeklyPlanner: React.FC<WeeklyPlannerProps> = ({ onWeekChange }) => {
         <ConfirmDialog
           title="Delete task?"
           message={<>&quot;{deletingTask.title}&quot; will be deleted. You can't undo this.</>}
-          onConfirm={async () => {
-            await deleteTask(deletingTask.id);
-            setDeletingTask(null);
-          }}
-          onCancel={() => setDeletingTask(null)}
+          onConfirm={() => deleteTask(deletingTask.id)}
+          onClose={() => setDeletingTask(null)}
         />
       )}
 
-      {editingTaskData && (
+      {editingTask && (
         <EditTaskModal
-          task={editingTaskData}
-          days={days}
-          onSave={updates => updateTask(editingTaskData.id, updates)}
-          onClose={() => setEditingTaskData(null)}
+          task={editingTask}
+          onSave={updates => updateTask(editingTask, updates)}
+          onClose={() => setEditingTask(null)}
         />
       )}
     </div>

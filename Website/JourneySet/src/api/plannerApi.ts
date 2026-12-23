@@ -1,7 +1,16 @@
 import { supabase } from '../utils/supabaseClient';
-import { PlannerTask } from '../types';
+import type { New, PlannerTask } from '../types';
 import { storage } from '../utils/storage';
-import { fetchAllRows, requireSession, withTimeout, type Loaded } from './fetchRows';
+import { withTimeout } from '../utils/withTimeout';
+import { fetchAllRows, requireSession, write, type Loaded } from './fetchRows';
+import { offlineCopy } from './offlineCopy';
+
+/*
+ * The planner's copy holds tasks from every week that has been fetched, so the
+ * offline fallback can return the right week instead of whichever week was
+ * loaded last. Each successful fetch replaces only that week's slice.
+ */
+const copy = offlineCopy<PlannerTask>('planner');
 
 const SYNC_KEY = 'journeyset:v1:last_sync';
 
@@ -46,11 +55,11 @@ export const getPlannerTasks = async (userId: string, weekKey: string): Promise<
     );
 
     const tasks = rows.map(toTask);
-    replaceCachedWeek(userId, weekKey, tasks);
+    copy.replace(userId, [...copy.read(userId).filter(t => t.weekKey !== weekKey), ...tasks]);
     return { items: tasks, fromCache: false };
   } catch (err) {
     console.error('Error fetching planner tasks:', err);
-    return { items: getLocalCache(userId).filter(t => t.weekKey === weekKey), fromCache: true };
+    return { items: copy.read(userId).filter(t => t.weekKey === weekKey), fromCache: true };
   }
 };
 
@@ -78,26 +87,29 @@ export const carryWeeklyTasks = async (userId: string, weekKey: string): Promise
   }
 };
 
-export const createPlannerTask = async (userId: string, task: Omit<PlannerTask, 'id' | 'createdAt' | 'updatedAt'>): Promise<PlannerTask | null> => {
+/** Safe to repeat with the same id: a second try updates the row that the first one may have made. */
+export const createPlannerTask = async (userId: string, task: New<PlannerTask>): Promise<PlannerTask | null> => {
   try {
-    const { data, error } = await supabase
-      .from('planner_tasks')
-      .insert({
-        user_id: userId,
-        title: task.title,
-        day_key: task.dayKey,
-        week_key: task.weekKey,
-        time: task.time || null,
-        completed: task.completed,
-        recurring: task.recurring
-      })
-      .select()
-      .single();
+    const row = await write<PlannerTaskRow>(signal =>
+      supabase
+        .from('planner_tasks')
+        .upsert({
+          id: task.id,
+          user_id: userId,
+          title: task.title,
+          day_key: task.dayKey,
+          week_key: task.weekKey,
+          time: task.time || null,
+          completed: task.completed,
+          recurring: task.recurring
+        })
+        .select()
+        .abortSignal(signal)
+        .single()
+    );
 
-    if (error) throw error;
-
-    const newTask = toTask(data);
-    upsertCachedTask(userId, newTask);
+    const newTask = toTask(row);
+    copy.put(userId, newTask);
     recordSync();
     return newTask;
   } catch (err) {
@@ -112,25 +124,27 @@ export const createPlannerTask = async (userId: string, task: Omit<PlannerTask, 
  */
 export const updatePlannerTask = async (userId: string, taskId: string, updates: Partial<PlannerTask>): Promise<PlannerTask | null> => {
   try {
-    const updateData: { title?: string; day_key?: string; time?: string | null; completed?: boolean; recurring?: string } = {};
+    const updateData: { title?: string; day_key?: string; week_key?: string; time?: string | null; completed?: boolean; recurring?: string } = {};
     if (updates.title !== undefined) updateData.title = updates.title;
     if (updates.dayKey !== undefined) updateData.day_key = updates.dayKey;
+    if (updates.weekKey !== undefined) updateData.week_key = updates.weekKey;
     if ('time' in updates) updateData.time = updates.time || null;
     if (updates.completed !== undefined) updateData.completed = updates.completed;
     if (updates.recurring !== undefined) updateData.recurring = updates.recurring;
 
-    const { data, error } = await supabase
-      .from('planner_tasks')
-      .update(updateData)
-      .eq('id', taskId)
-      .eq('user_id', userId)
-      .select()
-      .single();
+    const row = await write<PlannerTaskRow>(signal =>
+      supabase
+        .from('planner_tasks')
+        .update(updateData)
+        .eq('id', taskId)
+        .eq('user_id', userId)
+        .select()
+        .abortSignal(signal)
+        .single()
+    );
 
-    if (error) throw error;
-
-    const updated = toTask(data);
-    upsertCachedTask(userId, updated);
+    const updated = toTask(row);
+    copy.put(userId, updated);
     recordSync();
     return updated;
   } catch (err) {
@@ -141,46 +155,22 @@ export const updatePlannerTask = async (userId: string, taskId: string, updates:
 
 export const deletePlannerTask = async (userId: string, taskId: string): Promise<boolean> => {
   try {
-    await requireSession();
-    const { error } = await supabase
-      .from('planner_tasks')
-      .delete()
-      .eq('id', taskId)
-      .eq('user_id', userId);
+    await write(signal =>
+      supabase
+        .from('planner_tasks')
+        .delete()
+        .eq('id', taskId)
+        .eq('user_id', userId)
+        .abortSignal(signal)
+    );
 
-    if (error) throw error;
-
-    saveLocalCache(userId, getLocalCache(userId).filter(t => t.id !== taskId));
+    copy.remove(userId, taskId);
     recordSync();
     return true;
   } catch (err) {
     console.error('Error deleting planner task:', err);
     return false;
   }
-};
-
-/*
- * The planner cache holds tasks from every week that has been fetched, so the
- * offline fallback can return the right week instead of whichever week was
- * loaded last. Each successful fetch replaces only that week's slice.
- */
-const getLocalCache = (userId: string): PlannerTask[] => {
-  const cached = storage.load<PlannerTask[]>(storage.getUserKey('planner', userId), []);
-  return Array.isArray(cached) ? cached : [];
-};
-
-const saveLocalCache = (userId: string, tasks: PlannerTask[]) => {
-  storage.save(storage.getUserKey('planner', userId), tasks);
-};
-
-const replaceCachedWeek = (userId: string, weekKey: string, tasks: PlannerTask[]) => {
-  saveLocalCache(userId, [...getLocalCache(userId).filter(t => t.weekKey !== weekKey), ...tasks]);
-};
-
-const upsertCachedTask = (userId: string, task: PlannerTask) => {
-  const cached = getLocalCache(userId);
-  const exists = cached.some(t => t.id === task.id);
-  saveLocalCache(userId, exists ? cached.map(t => (t.id === task.id ? task : t)) : [...cached, task]);
 };
 
 export const recordSync = () => {

@@ -1,12 +1,16 @@
 import { Quote } from '../types';
 
+/**
+ * Four of these are often credited to Gandhi, Churchill, Theodore Roosevelt and
+ * Walt Disney, but nobody has found them in anything they said or wrote.
+ */
 export const quotes: Quote[] = [
-  { text: "The future depends on what you do today.", author: "Mahatma Gandhi" },
-  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" },
+  { text: "The future depends on what you do today.", author: "Unknown" },
+  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Unknown" },
   { text: "The only impossible journey is the one you never begin.", author: "Tony Robbins" },
   { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson" },
-  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
-  { text: "The way to get started is to quit talking and begin doing.", author: "Walt Disney" },
+  { text: "Believe you can and you're halfway there.", author: "Unknown" },
+  { text: "The way to get started is to quit talking and begin doing.", author: "Unknown" },
   { text: "Your limitation is only your imagination.", author: "Unknown" },
   { text: "Push yourself, because no one else is going to do it for you.", author: "Unknown" },
   { text: "Great things never come from comfort zones.", author: "Unknown" },
@@ -18,6 +22,12 @@ export const quotes: Quote[] = [
   { text: "Wake up with determination. Go to bed with satisfaction.", author: "Unknown" }
 ];
 
-export const getRandomQuote = (): Quote => {
-  return quotes[Math.floor(Math.random() * quotes.length)];
+/** One quote a day, the same one on every device. */
+export const quoteOfTheDay = (date: Date): Quote =>
+  quotes[(date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate()) % quotes.length];
+
+/** A random quote, but never the one that's already on screen. */
+export const anotherQuote = (current: Quote): Quote => {
+  const others = quotes.filter(quote => quote !== current);
+  return others[Math.floor(Math.random() * others.length)];
 };

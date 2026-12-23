@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Calendar,
@@ -12,10 +12,13 @@ import {
   Settings,
   Maximize2,
   Minimize2,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useCompactMode } from '../hooks/useCompactMode';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useModalFocus } from '../hooks/useModalFocus';
 import QuoteDisplay from './QuoteDisplay';
 
 interface AppLayoutProps {
@@ -23,25 +26,24 @@ interface AppLayoutProps {
 }
 
 const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout, signingOut } = useAuth();
   const { theme, setTheme, themes } = useTheme();
   const { isCompact, toggleCompact } = useCompactMode();
+  // Below this the sidebar is a drawer (`lg` in tailwind.config.js, `.drawer` in index.css).
+  const isWide = useMediaQuery('(min-width: 1024px)');
+  const drawerOpen = menuOpen && !isWide;
+  // The narrow sidebar makes room beside the page. A drawer lies on top of it, so it keeps its words.
+  const isNarrow = isCompact && isWide;
   const location = useLocation();
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => setMenuOpen(false);
+  const { modalRef: drawerRef } = useModalFocus<HTMLElement>(drawerOpen, closeMenu);
 
-  // Phone sidebar: Escape closes it and puts focus back on the menu button.
+  // Turning a tablet sideways puts the sidebar back in the page. The drawer
+  // shouldn't pop up again when it's turned back.
   useEffect(() => {
-    if (!sidebarOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSidebarOpen(false);
-        menuButtonRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [sidebarOpen]);
+    if (isWide) setMenuOpen(false);
+  }, [isWide]);
 
   const currentTheme = themes.find((t) => t.id === theme);
   const cycleTheme = () => {
@@ -58,10 +60,10 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   const isActive = (path: string) => location.pathname === path;
 
-  const sidebarWidth = isCompact ? 'w-[76px]' : 'w-[272px]';
+  const sidebarWidth = isNarrow ? 'w-[76px]' : 'w-[272px]';
   const mainOffset = isCompact ? 'lg:ml-[76px]' : 'lg:ml-[272px]';
   const rowClass = `w-full flex items-center rounded-full text-[0.9375rem] font-semibold min-h-[44px] transition duration-150 cursor-pointer ${
-    isCompact ? 'justify-center' : 'px-4 gap-3'
+    isNarrow ? 'justify-center' : 'px-4 gap-3'
   }`;
 
   return (
@@ -73,34 +75,33 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         Skip to content
       </a>
 
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div
-          className="backdrop-enter fixed inset-0 bg-black/50 lg:hidden z-40"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+      {/* Behind the open drawer */}
+      <div
+        className={`drawer-shade fixed inset-0 bg-black/50 lg:hidden z-[45] ${drawerOpen ? 'is-open' : ''}`}
+        onClick={closeMenu}
+        aria-hidden="true"
+      />
 
       {/* ── Sidebar: part of the page on wide screens, a drawer below lg ── */}
       <aside
+        ref={drawerRef}
         id="app-sidebar"
         aria-label="Main"
-        className={`fixed inset-y-0 left-0 bg-land-bg shadow-2xl lg:shadow-none transform transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:translate-x-0 lg:visible z-50 pt-safe ${sidebarWidth} ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full invisible'
+        className={`drawer fixed inset-y-0 left-0 max-w-[calc(100vw-3.5rem)] bg-land-bg shadow-2xl lg:shadow-none z-50 pt-safe ${sidebarWidth} ${
+          drawerOpen ? 'is-open' : ''
         }`}
       >
-        <div className={`h-full flex flex-col ${isCompact ? 'px-3 py-5' : 'px-4 py-5'}`}>
+        <div className={`h-full flex flex-col ${isNarrow ? 'px-3 py-5' : 'px-4 py-5'}`}>
           {/* Logo */}
-          <div className={`flex items-center ${isCompact ? 'justify-center' : 'justify-between pl-4'}`}>
-            <Link to="/" className={`flex items-center min-h-[44px] hover:opacity-80 transition-opacity ${isCompact ? '' : 'gap-2.5'}`}>
+          <div className={`flex items-center ${isNarrow ? 'justify-center' : 'justify-between pl-4'}`}>
+            <Link to="/app/planner" onClick={closeMenu} className={`flex items-center min-h-[44px] hover:opacity-80 transition-opacity ${isNarrow ? '' : 'gap-2.5'}`}>
               <Compass className="h-6 w-6 flex-shrink-0" aria-hidden="true" />
-              <span className={isCompact ? 'sr-only' : 'font-display text-[1.375rem] font-extrabold tracking-tight'}>
+              <span className={isNarrow ? 'sr-only' : 'font-display text-[1.375rem] font-extrabold tracking-tight'}>
                 JourneySet
               </span>
             </Link>
-            {!isCompact && (
-              <button onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="icon-btn lg:hidden">
+            {!isNarrow && (
+              <button onClick={closeMenu} aria-label="Close menu" className="icon-btn lg:hidden">
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             )}
@@ -112,28 +113,30 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 {navigation.map((item) => {
                   const active = isActive(item.path);
                   return (
-                    <li key={item.path} title={isCompact ? item.name : undefined}>
+                    <li key={item.path} title={isNarrow ? item.name : undefined}>
                       <Link
                         to={item.path}
-                        onClick={() => setSidebarOpen(false)}
+                        onClick={closeMenu}
+                        data-autofocus={active || undefined}
                         aria-current={active ? 'page' : undefined}
-                        aria-label={isCompact ? item.name : undefined}
+                        aria-label={isNarrow ? item.name : undefined}
                         className={`${rowClass} ${active ? 'bg-fg text-on-fg' : 'hover:bg-fg/10'}`}
                       >
                         <item.icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
-                        {!isCompact && item.name}
+                        {!isNarrow && item.name}
                       </Link>
                     </li>
                   );
                 })}
               </ul>
             </nav>
-            <QuoteDisplay compact={isCompact} />
+            {/* The narrow sidebar has no room for it. */}
+            {!isNarrow && <QuoteDisplay />}
           </div>
 
           {/* Theme, compact mode and the account */}
           <div className="pt-3 space-y-1 pb-safe">
-            {isCompact ? (
+            {isNarrow ? (
               <button
                 onClick={cycleTheme}
                 title={`Theme: ${currentTheme?.label ?? ''}`}
@@ -167,29 +170,34 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             <button
               onClick={toggleCompact}
               title={`Toggle ${isCompact ? 'normal' : 'compact'} mode`}
-              aria-label={isCompact ? 'Turn off compact mode' : undefined}
+              aria-label={isNarrow ? 'Turn off compact mode' : undefined}
               aria-pressed={isCompact}
               className={`${rowClass} hover:bg-fg/10`}
             >
-              {isCompact ? (
+              {isNarrow ? (
                 <Maximize2 className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
               ) : (
                 <Minimize2 className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
               )}
-              {!isCompact && 'Compact mode'}
+              {!isNarrow && 'Compact mode'}
             </button>
 
             <button
               onClick={logout}
-              aria-label={isCompact ? 'Sign out' : undefined}
-              title={isCompact ? 'Sign out' : undefined}
+              aria-disabled={signingOut}
+              aria-label={isNarrow ? 'Sign out' : undefined}
+              title={isNarrow ? 'Sign out' : undefined}
               className={`${rowClass} hover:bg-fg/10`}
             >
-              <LogOut className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
-              {!isCompact && 'Sign out'}
+              {signingOut ? (
+                <Loader2 className="h-5 w-5 flex-shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <LogOut className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+              )}
+              {!isNarrow && (signingOut ? 'Signing out…' : 'Sign out')}
             </button>
 
-            {!isCompact && (
+            {!isNarrow && (
               <div className="px-4 pt-2 leading-snug">
                 <p className="text-sm font-bold truncate">{user?.name}</p>
                 <p className="text-[0.8125rem] text-fg/80 truncate">{user?.email}</p>
@@ -200,16 +208,15 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       </aside>
 
       {/* ── Main content ── */}
-      <div className={`${mainOffset} flex flex-col min-h-dvh`}>
+      <div className={`${mainOffset} flex flex-col min-h-dvh`} {...(drawerOpen ? { inert: '' } : {})}>
         {/* Phones and tablets: the sidebar is hidden, so the menu and the name go here */}
         <header className="land-nav lg:hidden sticky top-0 z-40 pt-safe">
           <div className="flex items-center gap-1 px-3 xs:px-4 h-14">
             <button
-              ref={menuButtonRef}
-              onClick={() => setSidebarOpen(true)}
+              onClick={() => setMenuOpen(true)}
               className="icon-btn"
               aria-label="Open menu"
-              aria-expanded={sidebarOpen}
+              aria-expanded={drawerOpen}
               aria-controls="app-sidebar"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />

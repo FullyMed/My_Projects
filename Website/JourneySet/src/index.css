@@ -1,3 +1,5 @@
+@import './fonts.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -622,6 +624,10 @@
     cursor: pointer;
     transition: transform 0.16s var(--ease-out), background-color 0.15s ease;
   }
+  .btn[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: default;
+  }
   .icon-btn:disabled {
     opacity: 0.4;
   }
@@ -676,6 +682,35 @@
     margin-bottom: 0.375rem;
     font-size: 0.875rem;
     font-weight: 600;
+  }
+
+  /* ── The menu: part of the page from lg, a drawer below it ──
+     It stays visible until it has slid out, and leaves faster than it came. */
+  .drawer {
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.2s var(--ease-drawer), visibility 0s 0.2s;
+  }
+  .drawer.is-open {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.28s var(--ease-drawer);
+  }
+  .drawer-shade {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .drawer-shade.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  @media (min-width: 1024px) {
+    .drawer {
+      visibility: visible;
+      transform: none;
+      transition: none;
+    }
   }
 
   .check {
@@ -741,6 +776,11 @@
   .goal-beads:not(:has(> :nth-child(6))) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0.5rem;
+  }
+
+  /* The goal is reached: one small wave runs through its beads. */
+  .goal-beads.is-reached > .bead {
+    animation: bead-wave 0.28s var(--ease-out) calc(var(--i) * 20ms);
   }
 
   /* ── The week: seven panes ──
@@ -1076,6 +1116,13 @@
   .backdrop-enter {
     animation: fade-in 0.15s ease-out both;
   }
+  /* A task or goal that was just added, and another quote. */
+  .item-enter {
+    animation: item-in 0.2s var(--ease-out) both;
+  }
+  .quote-enter {
+    animation: fade-in 0.2s ease-out both;
+  }
   /* Dropdown menus grow out of their button (top right). */
   .menu-enter {
     transform-origin: top right;
@@ -1088,6 +1135,13 @@
   @keyframes modal-pop {
     from { opacity: 0; transform: scale(0.96); }
     to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes item-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes bead-wave {
+    40% { transform: translateY(-4px); }
   }
   @keyframes menu-pop {
     from { opacity: 0; transform: scale(0.95) translateY(-4px); }
@@ -1111,13 +1165,31 @@
   .bead::before {
     transform: none;
   }
+  .goal-beads.is-reached > .bead {
+    animation: none;
+  }
   .sheet-enter,
   .modal-pop,
-  .menu-enter {
+  .menu-enter,
+  .item-enter {
     animation: fade-in 0.15s ease-out both !important;
   }
   button:not(:disabled):active {
     transform: none;
+  }
+}
+
+/* While a dialog or the menu is open, the page behind it can't scroll. The padding
+   is as wide as the scrollbar that goes away, so nothing jumps. Only on screen:
+   the print preview is a dialog too, and paper needs every page. */
+@media screen {
+  .dialog-open {
+    overflow: hidden;
+  }
+  /* Otherwise the body becomes a scroll box and the sticky header jumps to its top. */
+  .dialog-open body {
+    overflow: visible;
+    padding-right: var(--scrollbar, 0px);
   }
 }
 

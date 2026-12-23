@@ -8,16 +8,17 @@ A free weekly planner built with React, TypeScript and Supabase. You plan your w
 
 - A landing page with a 3D week: seven glass panes, one per day. As you scroll, they turn into a day's tasks, three goals and this month's calendar, and you can try an example of each. It gets simpler on weak devices, holds still for reduced motion, and has a flat version for browsers without 3D.
 - Weekly planner: seven glass panes, one per day. Today is lit, and the other days get lighter as you finish their tasks. Add tasks to any day, with an optional time. Tasks marked "weekly" are copied into the new week when you open it, even if you were away for a few weeks. If you delete or rename a copy, it stays that way on all your devices.
-- Goal tracker: set a target in any unit and press +1 as you go. Each goal is a set of beads that fills up. A goal can stop at its target or be allowed to go past it.
-- Event calendar: a monthly view with colour-coded categories. You can move an event by changing its date. It warns you when two events share a time.
+- Goal tracker: set a target in any unit and press +1 as you go. Each goal is a set of beads that fills up. A goal can stop at its target or be allowed to go past it, and you can edit it later.
+- Event calendar: a monthly view with colour-coded categories. You can move an event by changing its date. It warns you when two events share a time. Pick a day to see its events.
 - Export menu: print the week you're looking at, your goals or the month you're looking at, or save them as a PDF. Only the report prints, not the app around it. On the planner the same menu also downloads the week as a text file.
 - Accessible on phones and keyboards: readable contrast in every theme, 16px text fields (so iPhones don't zoom), touch-sized buttons, visible keyboard focus, a skip link, and short animations that switch off when your system asks for reduced motion.
 - Five themes (Light, Dark, Sky, Gold, Forest). The browser remembers the one you pick. Until then the public pages are Gold and the planner follows your system's light or dark mode.
 - A compact mode that shrinks the sidebar to icons.
-- Offline copy: if Supabase can't be reached, the app shows your last-loaded data from the browser (the planner keeps each week separately), says that it's the saved copy, and offers to try again. Failed saves show an error you can dismiss.
+- Offline copy: if Supabase can't be reached, the app shows your last-loaded data from the browser (the planner keeps each week separately), says that it's the saved copy, and offers to try again. Failed saves show an error you can dismiss, and trying again never saves the same thing twice. Changes made on another device show up when you come back to the tab.
 - Signing out removes your offline copy and your saved sign-in, even without a connection, so the next person on a shared computer can't see your data. It signs you out of that browser only; Settings also has "Sign out on all devices".
 - If a page can't be opened (after an update, for example), the app reloads itself once, then shows a message instead of a blank screen.
 - Password reset by email ("Forgot password?" in the sign-in window leads to `/reset-password`).
+- Settings: change your name, get a link to change your password, or download everything you've entered as one JSON file.
 - Self-serve account deletion in Settings. You confirm by typing your email, and every task, goal and event goes with the account.
 - Deleting a task, goal or event asks you to confirm first.
 - A 404 page for unknown addresses, both on the public site and inside the app.
@@ -78,6 +79,7 @@ supabase/migrations/
   20260930063000_add_updated_at_triggers.sql   # keeps updated_at current on every UPDATE
   20261006090000_add_delete_my_account.sql     # lets a user delete their own account (Settings → Delete account)
   20261218090000_add_carry_weekly_tasks.sql    # copies weekly tasks into a new week when it's opened
+  20261223090000_rls_speed_and_limits.sql      # faster access rules, and limits on lengths and values
 ```
 
 > **Free-tier note**: Supabase pauses free projects after about a week without activity. While paused, nobody can sign in. Restore it from the Supabase dashboard.
@@ -94,17 +96,36 @@ npm run typecheck  # TypeScript check (tsc --noEmit)
 npm run build      # typecheck + production build (fails on type errors)
 npm run preview    # preview production build
 npm run lint       # ESLint
+npm test           # unit tests
+npm run test:browser  # browser checks (see Tests)
 npm run icons      # regenerate favicons + og-image.png from SVG
 ```
 
 > **WSL users**: if Vite can't find its Linux files (`@rolldown/binding-linux-x64-gnu`), `node_modules` was installed on Windows. Run `npm ci` inside WSL.
+
+## Tests
+
+`npm test` runs the unit tests: weeks and time zones, goal progress, sorting, saving, the text export, and whether the two copies of the security policy and the form limits still match.
+
+`npm run test:browser` builds the app and drives it in Google Chrome against a made-up server, so it never touches a real database. It checks what every screen does (also when saving fails), the bugs fixed so far, and the contrast, tap targets and layout of 137 screens. It takes about two minutes and needs `playwright-core`, which isn't a dependency:
+
+```bash
+npm install --no-save playwright-core
+npm run test:browser                  # everything
+npm run test:browser -- features      # one part: regressions, features or looks
+npm run test:browser -- goals         # only checks with "goals" in their name
+```
+
+GitHub Actions (`.github/workflows/journeyset.yml` at the root of the monorepo) runs lint, the unit tests and the build on every push that touches this project.
 
 ## Project structure
 
 ```
 src/
 ├── api/              # Supabase CRUD + localStorage cache fallback
-│   ├── fetchRows.ts          # Reads every row in pages, with a time limit
+│   ├── fetchRows.ts          # Reads every row in pages, and sends changes, with a time limit
+│   ├── offlineCopy.ts        # The copy kept in the browser
+│   ├── accountApi.ts         # Download my data, change name
 │   ├── plannerApi.ts
 │   ├── goalsApi.ts
 │   └── eventsApi.ts
@@ -114,6 +135,7 @@ src/
 │   ├── GoalTracker.tsx       # Goals feature
 │   ├── GoalBeads.tsx         # A goal's progress, as beads
 │   ├── EventCalendar.tsx     # Calendar feature
+│   ├── FormSheet.tsx         # The add/edit dialog that EditTaskModal, EditGoalModal, EventModal and ChangeNameModal use
 │   ├── AuthModal.tsx         # Login / register (shows "check your email" when confirmation is required)
 │   ├── ErrorBanner.tsx       # Dismissible error shown when a save fails
 │   ├── ErrorBoundary.tsx     # Message shown when a page can't be opened
@@ -132,11 +154,13 @@ src/
 ├── three/            # The 3D week (plain Three.js, no React)
 ├── contexts/         # React contexts (Auth, Theme, CompactMode)
 ├── pages/            # Route-level wrappers (thin, delegate to components), incl. ResetPasswordPage
-├── hooks/            # useModalFocus (trap + Escape), useBackdropClose, useReload, usePageMeta (title, description, canonical)
+├── hooks/            # useItems (loads a list), useToday, useModalFocus (trap + Escape), useBackdropClose, useReload, usePageMeta (title, description, canonical)
 ├── constants/        # EVENT_CATEGORIES, THEMES (the 5 theme definitions), shared messages
 ├── data/             # Static quotes array
 ├── types/            # Shared TypeScript interfaces
-└── utils/            # storage.ts (localStorage), analytics.ts (consent + Google Analytics), supabaseClient.ts, weekKey.ts, staleChunk.ts, exportWeekText.ts
+└── utils/            # storage.ts (localStorage), analytics.ts (consent + Google Analytics), supabaseClient.ts, weekKey.ts, staleChunk.ts, exportWeekText.ts, latestSave.ts (quick changes), goalProgress.ts, sorting.ts
+├── assets/fonts/     # The two fonts and their licences (loaded by fonts.css)
+tests/                # Unit tests, and the browser checks in browser/
 scripts/
 └── generate-icons.mjs  # favicons + Open Graph image (sharp + png-to-ico)
 supabase/
@@ -201,7 +225,7 @@ Nothing here is broken. These are known gaps, written down so they don't get los
 - Check the app on a real phone (all phone testing so far was in an emulated screen).
 
 - Email provider: emails have gone out through custom SMTP (Gmail) since 2026-10-06. That's fine at this scale. Switch to a dedicated provider (e.g. Resend) if sign-ups grow past Gmail's daily sending limit.
-- Supabase hardening: leaked-password protection is off (it needs a paid plan). If the tables grow, rewrite the RLS policies to use `(select auth.uid())`, which is faster at scale.
+- Supabase hardening: leaked-password protection is off (it needs a paid plan).
 - Legal review: the Terms of Use and Privacy Policy (`/terms`, `/privacy`) were drafted, not written by a lawyer. Have someone check them before the app has paying users, and add GDPR or CCPA wording if those laws start to apply.
 - Tooling upgrades: Vite 8 is in since 2026-12-18 and `npm audit` finds nothing. React 19 and Tailwind 4 are out, but nothing here needs them yet.
 

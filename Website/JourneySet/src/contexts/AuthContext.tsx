@@ -1,9 +1,11 @@
 import React, { createContext, useState, useEffect, useRef, ReactNode } from 'react';
 import type { User as AuthUser } from '@supabase/supabase-js';
 import { User } from '../types';
-import { supabase, getStoredAuthUser, removeStoredSession } from '../utils/supabaseClient';
+import { supabase, AUTH_STORAGE_KEY, getStoredAuthUser, removeStoredSession } from '../utils/supabaseClient';
 import { storage } from '../utils/storage';
+import { withTimeout } from '../utils/withTimeout';
 import { clearLastSync } from '../api/plannerApi';
+import { saveProfileName } from '../api/accountApi';
 import { trackSignUp } from '../utils/analytics';
 
 interface AuthContextType {
@@ -16,12 +18,16 @@ interface AuthContextType {
   ) => Promise<{ success: boolean; error?: string; needsConfirmation?: boolean }>;
   /** Signs out of this browser only. */
   logout: () => Promise<void>;
+  /** True while logout() waits for the server, which can take a few seconds. */
+  signingOut: boolean;
   /** Signs out of every browser and device. Fails, and keeps you signed in, when the server can't be reached. */
   logoutEverywhere: () => Promise<{ success: boolean; error?: string }>;
   /** Sends a password-reset email whose link lands on /reset-password. */
   requestPasswordReset: (email: string) => Promise<{ success: boolean; error?: string }>;
   /** Sets a new password for the signed-in (or recovery-session) user. */
   updatePassword: (password: string) => Promise<{ success: boolean; error?: string }>;
+  /** Changes the name shown in the app. */
+  updateName: (name: string) => Promise<boolean>;
   /** True after the user arrived via a password-reset email link, until they set a new password. */
   passwordRecovery: boolean;
   /** Permanently deletes the signed-in user's account and all their data. */
@@ -29,6 +35,11 @@ interface AuthContextType {
   loading: boolean;
   isLoading: boolean;
 }
+
+const NO_ANSWER = "We couldn't reach the server. Check your connection and try again.";
+
+/** How long sign-in, sign-up and the other account requests wait for an answer. */
+const AUTH_TIMEOUT_MS = 15000;
 
 /**
  * Supabase Auth returns short technical messages ("Invalid login credentials").
@@ -44,8 +55,24 @@ const friendlyAuthError = (message: string): string => {
   if (m.includes('weak') || m.includes('easy to guess')) return 'That password is too easy to guess. Try a longer one.';
   if (m.includes('invalid format')) return "That email address doesn't look right.";
   if (m.includes('session missing') || m.includes('jwt expired')) return 'Your sign-in has ended. Sign in again and retry.';
-  if (m.includes('failed to fetch') || m.includes('network')) return "We couldn't reach the server. Check your connection and try again.";
+  if (m.includes('failed to fetch') || m.includes('network')) return NO_ANSWER;
   return message;
+};
+
+/**
+ * Sends one request to Supabase Auth and turns whatever goes wrong into a
+ * sentence. It gives up after a while: a paused project never answers, and the
+ * button would spin for ever.
+ */
+const ask = async <T extends { error: { message: string } | null }>(
+  request: PromiseLike<T>
+): Promise<{ answer: T; error?: undefined } | { answer?: undefined; error: string }> => {
+  try {
+    const answer = await withTimeout(Promise.resolve(request), AUTH_TIMEOUT_MS);
+    return answer.error ? { error: friendlyAuthError(answer.error.message) } : { answer };
+  } catch {
+    return { error: NO_ANSWER };
+  }
 };
 
 /** How long signing out waits for the server before it ends the session on this device anyway. */
@@ -63,6 +90,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const currentUserId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -155,68 +183,65 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     );
 
+    // Signing out without a connection only removes the saved session, so the
+    // other open tabs find out from the storage change.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== AUTH_STORAGE_KEY) return;
+      if (currentUserId.current && !getStoredAuthUser()) {
+        currentUserId.current = null;
+        setUser(null);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
     return () => {
       settled = true;
       clearTimeout(timer);
+      window.removeEventListener('storage', onStorage);
       subscription.unsubscribe();
     };
   }, []);
 
-  const login = async (
-    email: string,
-    password: string,
-  ): Promise<{ success: boolean; error?: string }> => {
-    try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) return { success: false, error: friendlyAuthError(error.message) };
-      return { success: true };
-    } catch {
-      return { success: false, error: 'Something went wrong. Try again in a moment.' };
-    }
+  const login = async (email: string, password: string) => {
+    const { error } = await ask(supabase.auth.signInWithPassword({ email, password }));
+    return { success: !error, error };
   };
 
-  const register = async (
-    email: string,
-    password: string,
-    name: string,
-  ): Promise<{ success: boolean; error?: string; needsConfirmation?: boolean }> => {
-    try {
-      const { data, error } = await supabase.auth.signUp({
+  const register = async (email: string, password: string, name: string) => {
+    const { answer, error } = await ask(
+      supabase.auth.signUp({
         email,
         password,
         options: { data: { name }, emailRedirectTo: window.location.origin },
-      });
-      if (error) return { success: false, error: friendlyAuthError(error.message) };
-      // For an email that already has an account, Supabase answers the same way but with no identities.
-      if (data.user?.identities?.length) trackSignUp();
-      // With email confirmation enabled, signUp succeeds without a session.
-      return { success: true, needsConfirmation: !data.session };
-    } catch {
-      return { success: false, error: 'Something went wrong. Try again in a moment.' };
-    }
+      })
+    );
+    if (!answer) return { success: false, error };
+    // For an email that already has an account, Supabase answers the same way but with no identities.
+    if (answer.data.user?.identities?.length) trackSignUp();
+    // With email confirmation enabled, signUp succeeds without a session.
+    return { success: true, needsConfirmation: !answer.data.session };
   };
 
-  const requestPasswordReset = async (email: string): Promise<{ success: boolean; error?: string }> => {
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) return { success: false, error: friendlyAuthError(error.message) };
-      return { success: true };
-    } catch {
-      return { success: false, error: 'Something went wrong. Try again in a moment.' };
-    }
+  const requestPasswordReset = async (email: string) => {
+    const { error } = await ask(
+      supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
+    );
+    return { success: !error, error };
   };
 
-  const updatePassword = async (password: string): Promise<{ success: boolean; error?: string }> => {
-    try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) return { success: false, error: friendlyAuthError(error.message) };
-      setPasswordRecovery(false);
-      return { success: true };
-    } catch {
-      return { success: false, error: 'Something went wrong. Try again in a moment.' };
-    }
+  const updatePassword = async (password: string) => {
+    const { error } = await ask(supabase.auth.updateUser({ password }));
+    if (!error) setPasswordRecovery(false);
+    return { success: !error, error };
+  };
+
+  const updateName = async (name: string): Promise<boolean> => {
+    if (!user || !(await saveProfileName(user.id, user.email, name))) return false;
+    setUser(prev => (prev && prev.id === user.id ? { ...prev, name } : prev));
+    // The profile is what counts. The sign-in keeps a copy, which shows first on
+    // the next visit, so the old name would flash if this one stayed behind.
+    void ask(supabase.auth.updateUser({ data: { name } }));
+    return true;
   };
 
   /** Ends the session on this device. Works offline, because it never asks the server. */
@@ -230,28 +255,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const logout = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
     // 'local' ends this browser's session and leaves other devices signed in
     // (the default is every session). When the server can't be reached, signOut()
     // returns an error and keeps the saved session, so it's always removed by
     // hand as well.
     try {
-      await Promise.race([
-        supabase.auth.signOut({ scope: 'local' }),
-        new Promise(done => setTimeout(done, SIGN_OUT_WAIT_MS)),
-      ]);
+      await withTimeout(supabase.auth.signOut({ scope: 'local' }), SIGN_OUT_WAIT_MS);
     } catch (err) {
       console.error('Logout error:', err);
     }
     endLocalSession(user?.id);
+    setSigningOut(false);
   };
 
   const logoutEverywhere = async (): Promise<{ success: boolean; error?: string }> => {
     const userId = user?.id;
     try {
       // Without a session signOut() says it worked but never asks the server.
-      const { data, error: sessionError } = await supabase.auth.getSession();
+      const { data, error: sessionError } = await withTimeout(supabase.auth.getSession(), AUTH_TIMEOUT_MS);
       if (sessionError || !data.session) return { success: false, error: SIGN_OUT_EVERYWHERE_ERROR };
-      const { error } = await supabase.auth.signOut({ scope: 'global' });
+      const { error } = await withTimeout(supabase.auth.signOut({ scope: 'global' }), AUTH_TIMEOUT_MS);
       if (error) return { success: false, error: SIGN_OUT_EVERYWHERE_ERROR };
     } catch {
       return { success: false, error: SIGN_OUT_EVERYWHERE_ERROR };
@@ -262,16 +287,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const deleteAccount = async (): Promise<{ success: boolean; error?: string }> => {
     const userId = user?.id;
-    try {
-      // SECURITY DEFINER function (migration 20261006...): deletes auth.users
-      // row for auth.uid(); every table cascades from it.
-      const { error } = await supabase.rpc('delete_my_account');
-      if (error) return { success: false, error: friendlyAuthError(error.message) };
-    } catch {
-      return { success: false, error: 'Something went wrong. Try again in a moment.' };
-    }
+    // SECURITY DEFINER function (migration 20261006...): deletes the auth.users
+    // row for auth.uid(); every table cascades from it. Safe to try again.
+    const { error } = await ask(supabase.rpc('delete_my_account'));
+    if (error) return { success: false, error };
     // The account (and so its server-side sessions) is gone; end it locally.
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    await withTimeout(supabase.auth.signOut({ scope: 'local' }), SIGN_OUT_WAIT_MS).catch(() => undefined);
     endLocalSession(userId);
     return { success: true };
   };
@@ -283,9 +304,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         login,
         register,
         logout,
+        signingOut,
         logoutEverywhere,
         requestPasswordReset,
         updatePassword,
+        updateName,
         passwordRecovery,
         deleteAccount,
         loading,

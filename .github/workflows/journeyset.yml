@@ -1,0 +1,53 @@
+# Checks JourneySet on every push that touches it: lint, types, unit tests and the production build.
+#
+# Needs no secrets and deploys nothing: Vercel builds the website on its own after a push.
+# The browser checks (npm run test:browser) are run by hand; see the project's README.
+
+name: JourneySet
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Website/JourneySet/**'
+      - '.github/workflows/journeyset.yml'
+  pull_request:
+    paths:
+      - 'Website/JourneySet/**'
+      - '.github/workflows/journeyset.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: journeyset-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to a commit, because a tag can be moved to other code.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Website/JourneySet
+    env:
+      # Made-up values: the build only needs them to exist
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: not-a-real-key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Website/JourneySet
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # the same as Vercel
+          cache: npm
+          cache-dependency-path: Website/JourneySet/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

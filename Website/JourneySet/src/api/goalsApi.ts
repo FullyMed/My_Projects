@@ -1,8 +1,10 @@
 import { supabase } from '../utils/supabaseClient';
-import { Goal } from '../types';
-import { storage } from '../utils/storage';
-import { fetchAllRows, requireSession, type Loaded } from './fetchRows';
+import type { Goal, New } from '../types';
+import { fetchAllRows, write, type Loaded } from './fetchRows';
+import { offlineCopy } from './offlineCopy';
 import { recordSync } from './plannerApi';
+
+const copy = offlineCopy<Goal>('goals');
 
 interface GoalRow {
   id: string;
@@ -43,34 +45,37 @@ export const getGoals = async (userId: string): Promise<Loaded<Goal>> => {
     );
 
     const goals = rows.map(toGoal);
-    saveLocalCache(userId, goals);
+    copy.replace(userId, goals);
     return { items: goals, fromCache: false };
   } catch (err) {
     console.error('Error fetching goals:', err);
-    return { items: getLocalCache(userId), fromCache: true };
+    return { items: copy.read(userId), fromCache: true };
   }
 };
 
-export const createGoal = async (userId: string, goal: Omit<Goal, 'id' | 'createdAt' | 'updatedAt'>): Promise<Goal | null> => {
+/** Safe to repeat with the same id: a second try updates the row that the first one may have made. */
+export const createGoal = async (userId: string, goal: New<Goal>): Promise<Goal | null> => {
   try {
-    const { data, error } = await supabase
-      .from('goals')
-      .insert({
-        user_id: userId,
-        title: goal.title,
-        description: goal.description || null,
-        target_value: goal.targetValue,
-        current_value: goal.currentValue,
-        unit: goal.unit,
-        allow_exceed_target: goal.allowExceedTarget
-      })
-      .select()
-      .single();
+    const row = await write<GoalRow>(signal =>
+      supabase
+        .from('goals')
+        .upsert({
+          id: goal.id,
+          user_id: userId,
+          title: goal.title,
+          description: goal.description || null,
+          target_value: goal.targetValue,
+          current_value: goal.currentValue,
+          unit: goal.unit,
+          allow_exceed_target: goal.allowExceedTarget
+        })
+        .select()
+        .abortSignal(signal)
+        .single()
+    );
 
-    if (error) throw error;
-
-    const newGoal = toGoal(data);
-    saveLocalCache(userId, [...getLocalCache(userId), newGoal]);
+    const newGoal = toGoal(row);
+    copy.put(userId, newGoal);
     recordSync();
     return newGoal;
   } catch (err) {
@@ -90,18 +95,19 @@ export const updateGoal = async (userId: string, goalId: string, updates: Partia
     if (updates.unit !== undefined) updateData.unit = updates.unit;
     if (updates.allowExceedTarget !== undefined) updateData.allow_exceed_target = updates.allowExceedTarget;
 
-    const { data, error } = await supabase
-      .from('goals')
-      .update(updateData)
-      .eq('id', goalId)
-      .eq('user_id', userId)
-      .select()
-      .single();
+    const row = await write<GoalRow>(signal =>
+      supabase
+        .from('goals')
+        .update(updateData)
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .select()
+        .abortSignal(signal)
+        .single()
+    );
 
-    if (error) throw error;
-
-    const updated = toGoal(data);
-    saveLocalCache(userId, getLocalCache(userId).map(g => (g.id === goalId ? updated : g)));
+    const updated = toGoal(row);
+    copy.put(userId, updated);
     recordSync();
     return updated;
   } catch (err) {
@@ -112,29 +118,20 @@ export const updateGoal = async (userId: string, goalId: string, updates: Partia
 
 export const deleteGoal = async (userId: string, goalId: string): Promise<boolean> => {
   try {
-    await requireSession();
-    const { error } = await supabase
-      .from('goals')
-      .delete()
-      .eq('id', goalId)
-      .eq('user_id', userId);
+    await write(signal =>
+      supabase
+        .from('goals')
+        .delete()
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .abortSignal(signal)
+    );
 
-    if (error) throw error;
-
-    saveLocalCache(userId, getLocalCache(userId).filter(g => g.id !== goalId));
+    copy.remove(userId, goalId);
     recordSync();
     return true;
   } catch (err) {
     console.error('Error deleting goal:', err);
     return false;
   }
-};
-
-const saveLocalCache = (userId: string, goals: Goal[]) => {
-  storage.save(storage.getUserKey('goals', userId), goals);
-};
-
-const getLocalCache = (userId: string): Goal[] => {
-  const cached = storage.load<Goal[]>(storage.getUserKey('goals', userId), []);
-  return Array.isArray(cached) ? cached : [];
 };

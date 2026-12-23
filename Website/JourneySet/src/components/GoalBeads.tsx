@@ -9,10 +9,12 @@ interface GoalBeadsProps {
   current: number;
   target: number;
   unit: string;
+  /** Sends one small wave through the beads, for the moment the goal is reached. */
+  celebrate?: boolean;
 }
 
 /** A goal's progress as beads that fill up. */
-const GoalBeads: React.FC<GoalBeadsProps> = ({ title, current, target, unit }) => {
+const GoalBeads: React.FC<GoalBeadsProps> = ({ title, current, target, unit, celebrate = false }) => {
   const onePerStep = Number.isInteger(target) && target <= MAX_BEADS;
   const count = onePerStep ? target : SHARED_BEADS;
   const share = target > 0 ? Math.min(current / target, 1) : 0;
@@ -22,7 +24,7 @@ const GoalBeads: React.FC<GoalBeadsProps> = ({ title, current, target, unit }) =
 
   return (
     <div
-      className="goal-beads"
+      className={`goal-beads ${celebrate ? 'is-reached' : ''}`}
       role="progressbar"
       aria-label={`${title} progress`}
       aria-valuemin={0}
@@ -31,7 +33,7 @@ const GoalBeads: React.FC<GoalBeadsProps> = ({ title, current, target, unit }) =
       aria-valuetext={`${current} of ${target} ${unit}`}
     >
       {Array.from({ length: count }, (_, i) => (
-        <span key={i} className={`bead ${i < filled ? 'is-full' : ''}`} />
+        <span key={i} className={`bead ${i < filled ? 'is-full' : ''}`} style={{ '--i': i } as React.CSSProperties} />
       ))}
     </div>
   );

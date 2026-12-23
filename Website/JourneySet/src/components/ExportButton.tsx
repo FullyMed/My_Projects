@@ -69,7 +69,8 @@ const ExportButton: React.FC<ExportButtonProps> = ({ onPrint, onDownloadText, la
         className="btn btn-soft"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
-        {label}
+        {/* On phones the page title needs the room. */}
+        <span className="max-xs:sr-only">{label}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
           aria-hidden="true"

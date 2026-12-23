@@ -7,8 +7,10 @@ import { PlannerTask, Goal, Event } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { getCategoryLabel } from '../constants/categories';
 import { useModalFocus } from '../hooks/useModalFocus';
-import { useReload } from '../hooks/useReload';
+import { useItems } from '../hooks/useItems';
 import OfflineNotice from './OfflineNotice';
+import { DAYS, byDateThenTime, byTime } from '../utils/sorting';
+import { goalPercent, goalStatus, isGoalDone, percent } from '../utils/goalProgress';
 import { getPlannerTasks } from '../api/plannerApi';
 import { getGoals } from '../api/goalsApi';
 import { getEvents } from '../api/eventsApi';
@@ -24,18 +26,19 @@ interface PrintViewProps {
 
 const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) => {
   const { user } = useAuth();
-  const [tasks, setTasks] = useState<PlannerTask[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [events, setEvents] = useState<Event[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [fromCache, setFromCache] = useState(false);
-  const { reloadKey, reload } = useReload();
   const [today] = useState(new Date());
-  // Keeps Tab inside the preview. Escape is handled on the document below, so it also works after a click on the report.
-  const { modalRef } = useModalFocus(true, () => undefined);
+  const { modalRef } = useModalFocus(true, onClose);
   const currentDate = month ?? today;
-
   const activeWeekKey = weekKey ?? dateToWeekKey(today);
+
+  // From Supabase when it can be reached, not from the offline copy, which may be old.
+  const { items, loading: isLoading, fromCache, reload } = useItems<PlannerTask | Goal | Event>(
+    user ? `${user.id}/${view}/${activeWeekKey}` : null,
+    () => (view === 'planner' ? getPlannerTasks(user!.id, activeWeekKey) : view === 'goals' ? getGoals(user!.id) : getEvents(user!.id))
+  );
+  const tasks = view === 'planner' ? (items as PlannerTask[]) : [];
+  const goals = view === 'goals' ? (items as Goal[]) : [];
+  const events = view === 'calendar' ? (items as Event[]) : [];
 
   // The preview is portalled to <body>; this class lets the print stylesheet
   // hide the app (#root) so only the report is printed.
@@ -44,49 +47,9 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
     return () => document.body.classList.remove('print-view-open');
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!user) return;
-
-    setIsLoading(true);
-
-    (async () => {
-      try {
-        if (view === 'planner') {
-          // Fetch from Supabase rather than the localStorage cache, which may be stale
-          const fetched = await getPlannerTasks(user.id, activeWeekKey);
-          setTasks(fetched.items);
-          setFromCache(fetched.fromCache);
-        } else if (view === 'goals') {
-          const fetched = await getGoals(user.id);
-          setGoals(fetched.items);
-          setFromCache(fetched.fromCache);
-        } else {
-          // 'calendar'
-          const fetched = await getEvents(user.id);
-          setEvents(fetched.items);
-          setFromCache(fetched.fromCache);
-        }
-      } catch (err) {
-        console.error('PrintView: failed to load data', err);
-      } finally {
-        setIsLoading(false);
-      }
-    })();
-  }, [user, view, activeWeekKey, reloadKey]);
-
   /* ── Planner ──────────────────────────────────────────── */
   const renderPlannerView = () => {
     const weekStart = weekKeyToMonday(activeWeekKey);
-    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-
     const completedCount = tasks.filter(t => t.completed).length;
 
     return (
@@ -107,16 +70,9 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
               </tr>
             </thead>
             <tbody>
-              {days.map(day => {
-                const dayKey = format(day, 'EEEE');
-                const dayTasks = tasks
-                  .filter(t => t.dayKey === dayKey)
-                  .sort((a, b) => {
-                    if (a.time && b.time) return a.time.localeCompare(b.time);
-                    if (a.time) return -1;
-                    if (b.time) return 1;
-                    return 0;
-                  });
+              {DAYS.map((dayKey, i) => {
+                const day = addDays(weekStart, i);
+                const dayTasks = tasks.filter(t => t.dayKey === dayKey).sort(byTime);
                 return (
                   <tr key={dayKey}>
                     <td className="day-cell">
@@ -157,10 +113,7 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
 
   /* ── Goals ────────────────────────────────────────────── */
   const renderGoalsView = () => {
-    const completedCount = goals.filter(g => g.currentValue >= g.targetValue).length;
-    const completionPct = goals.length > 0
-      ? Math.round((completedCount / goals.length) * 100)
-      : 0;
+    const completedCount = goals.filter(isGoalDone).length;
 
     return (
       <div className="print-content">
@@ -174,26 +127,16 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
         ) : (
           <>
             <p className="print-summary" style={{ marginBottom: '20px' }}>
-              {completedCount} of {goals.length} goal{goals.length !== 1 ? 's' : ''} completed ({completionPct}%)
+              {completedCount} of {goals.length} goal{goals.length !== 1 ? 's' : ''} completed ({percent(completedCount, goals.length)}%)
             </p>
             <div className="goals-list">
               {goals.map(goal => {
-                const progress = goal.targetValue > 0
-                  ? (goal.currentValue / goal.targetValue) * 100
-                  : 0;
-                const isComplete = goal.currentValue >= goal.targetValue;
-                const status = isComplete
-                  ? 'Completed'
-                  : goal.currentValue === 0
-                  ? 'Not started'
-                  : 'In progress';
-
                 return (
                   <div key={goal.id} className="goal-item">
                     <div className="goal-header">
                       <h3>{goal.title}</h3>
-                      <span className={`goal-status ${isComplete ? 'status-complete' : ''}`}>
-                        {status}
+                      <span className={`goal-status ${isGoalDone(goal) ? 'status-complete' : ''}`}>
+                        {goalStatus(goal)}
                       </span>
                     </div>
                     {goal.description && (
@@ -205,13 +148,13 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
                           {goal.currentValue} / {goal.targetValue} {goal.unit}
                         </span>
                         <span className="progress-percent">
-                          {Math.round(goal.allowExceedTarget ? progress : Math.min(progress, 100))}%
+                          {goalPercent(goal)}%
                         </span>
                       </div>
                       <div className="progress-bar-container">
                         <div
                           className="progress-bar"
-                          style={{ width: `${Math.min(progress, 100)}%` }}
+                          style={{ width: `${Math.min(goalPercent(goal), 100)}%` }}
                         />
                       </div>
                     </div>
@@ -233,13 +176,7 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
 
     const monthEvents = events
       .filter(e => e.dateISO >= startStr && e.dateISO <= endStr)
-      .sort((a, b) => {
-        if (a.dateISO !== b.dateISO) return a.dateISO.localeCompare(b.dateISO);
-        if (!a.time && !b.time) return 0;
-        if (!a.time) return 1;
-        if (!b.time) return -1;
-        return a.time.localeCompare(b.time);
-      });
+      .sort(byDateThenTime);
 
     return (
       <div className="print-content">
@@ -329,7 +266,7 @@ const PrintView: React.FC<PrintViewProps> = ({ view, onClose, weekKey, month }) 
           <div className="print:hidden mb-4">
             <OfflineNotice
               what={view === 'planner' ? 'tasks' : view === 'goals' ? 'goals' : 'events'}
-              empty={(view === 'planner' ? tasks : view === 'goals' ? goals : events).length === 0}
+              empty={items.length === 0}
               onRetry={reload}
             />
           </div>

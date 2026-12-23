@@ -6,10 +6,12 @@ import { useTheme } from '../hooks/useTheme';
 import { useCompactMode } from '../hooks/useCompactMode';
 import { storage } from '../utils/storage';
 import { getLastSync } from '../api/plannerApi';
-import { formatDistanceToNow } from 'date-fns';
+import { getAllMyData } from '../api/accountApi';
+import { downloadFile } from '../utils/downloadFile';
+import { format, formatDistanceToNow } from 'date-fns';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { useModalFocus } from '../hooks/useModalFocus';
-import { useBackdropClose } from '../hooks/useBackdropClose';
+import ConfirmDialog from '../components/ConfirmDialog';
+import ChangeNameModal from '../components/ChangeNameModal';
 import DeleteAccountDialog from '../components/DeleteAccountDialog';
 
 /** Heading on the left, settings on the right; stacked on small screens. */
@@ -22,55 +24,92 @@ const SettingsSection: React.FC<{ title: string; children: React.ReactNode }> = 
 
 interface SettingsRowProps {
   label: string;
-  hint: string;
-  hintId?: string;
-  /** The button. */
-  children: React.ReactNode;
+  hint?: string;
+  /** The button, if there is one. */
+  children?: React.ReactNode;
 }
 
-const SettingsRow: React.FC<SettingsRowProps> = ({ label, hint, hintId, children }) => (
+const SettingsRow: React.FC<SettingsRowProps> = ({ label, hint, children }) => (
   <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-    <div className="flex-1 min-w-[15rem] max-w-prose">
+    <div className="flex-1 min-w-[min(15rem,100%)] max-w-prose">
       <p className="text-base font-bold">{label}</p>
-      <p id={hintId} className="text-[0.9375rem] text-fg/80 leading-snug">{hint}</p>
+      <p className="text-[0.9375rem] text-fg/80 leading-snug break-words">{hint}</p>
     </div>
     {children}
   </div>
 );
 
+interface Note {
+  text: string;
+  isError?: boolean;
+}
+
+/** What happened after a button was pressed. The empty box is always there, so screen readers announce what goes in. */
+const NoteLine: React.FC<{ note: Note | null }> = ({ note }) => (
+  <div role="status" className="!mt-3 empty:!mt-0">
+    {note && <p className={`max-w-prose text-[0.9375rem] font-semibold ${note.isError ? 'text-danger' : ''}`}>{note.text}</p>}
+  </div>
+);
+
+const Spinner = () => <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />;
+
 const SettingsPage: React.FC = () => {
   usePageMeta(
     'Settings | JourneySet',
-    'Change your theme, see when your changes were last saved, or delete your account.'
+    'Change your theme, name or password, download your data, or delete your account.'
   );
-  const { user, logout, logoutEverywhere } = useAuth();
+  const { user, logout, signingOut, logoutEverywhere, requestPasswordReset } = useAuth();
   const { theme, setTheme, themes } = useTheme();
   const { isCompact, toggleCompact } = useCompactMode();
-  const [showResetModal, setShowResetModal] = useState(false);
-  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState('');
+  const [dialog, setDialog] = useState<'name' | 'offline-copy' | 'account' | null>(null);
+  /** The button that's waiting for the server. */
+  const [busy, setBusy] = useState<'password' | 'everywhere' | 'download' | null>(null);
+  const [passwordNote, setPasswordNote] = useState<Note | null>(null);
+  const [signOutNote, setSignOutNote] = useState<Note | null>(null);
+  const [dataNote, setDataNote] = useState<Note | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
-  const { modalRef: resetModalRef } = useModalFocus(showResetModal, () => setShowResetModal(false));
-  const resetBackdrop = useBackdropClose(() => setShowResetModal(false));
+  const closeDialog = () => setDialog(null);
 
-  const handleResetData = () => {
-    if (user) {
-      storage.clearUserCache(user.id);
-      setShowResetModal(false);
-    }
+  const emailPasswordLink = async () => {
+    if (!user || busy) return;
+    setBusy('password');
+    setPasswordNote(null);
+    const { success, error } = await requestPasswordReset(user.email);
+    setPasswordNote(
+      success
+        ? { text: `We sent a link to ${user.email}. It can take a few minutes, so check your spam folder too.` }
+        : { text: error ?? '', isError: true }
+    );
+    setBusy(null);
   };
 
-  const handleSignOutEverywhere = async () => {
-    if (signingOut) return;
-    setSigningOut(true);
-    setSignOutError('');
+  const signOutEverywhere = async () => {
+    if (busy) return;
+    setBusy('everywhere');
+    setSignOutNote(null);
     const { success, error } = await logoutEverywhere();
     // On success the app has already gone back to the landing page.
     if (!success) {
-      setSignOutError(error ?? '');
-      setSigningOut(false);
+      setSignOutNote({ text: error ?? '', isError: true });
+      setBusy(null);
     }
+  };
+
+  const downloadMyData = async () => {
+    if (!user || busy) return;
+    setBusy('download');
+    setDataNote(null);
+    try {
+      const data = await getAllMyData(user.id);
+      const now = new Date();
+      const file = { name: user.name, email: user.email, downloaded_at: now.toISOString(), ...data };
+      downloadFile(`journeyset-${format(now, 'yyyy-MM-dd')}.json`, JSON.stringify(file, null, 2), 'application/json');
+      setDataNote({ text: 'Your download has started.' });
+    } catch (err) {
+      console.error('Error downloading the data:', err);
+      setDataNote({ text: "We couldn't get your data. Check your connection and try again.", isError: true });
+    }
+    setBusy(null);
   };
 
   useEffect(() => {
@@ -114,55 +153,59 @@ const SettingsPage: React.FC = () => {
         </SettingsSection>
 
         <SettingsSection title="Account">
-          <dl className="grid sm:grid-cols-3 gap-x-6 gap-y-4">
-            {[
-              { label: 'Name', value: user?.name },
-              { label: 'Email', value: user?.email },
-              {
-                label: lastSync ? 'Last saved' : 'Nothing saved yet',
-                value: lastSync
-                  ? formatDistanceToNow(new Date(lastSync), { addSuffix: true })
-                  : 'Your changes save as you make them.',
-              },
-            ].map(({ label, value }) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-sm text-fg/80">{label}</dt>
-                <dd className="text-base font-bold break-words">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <SettingsRow label="Name" hint={user?.name}>
+            <button onClick={() => setDialog('name')} className="btn btn-soft">Change name</button>
+          </SettingsRow>
+          <SettingsRow label="Email" hint={user?.email} />
+          <SettingsRow label="Password" hint="We'll email you a link to set a new one.">
+            <button onClick={emailPasswordLink} aria-disabled={busy !== null} className="btn btn-soft">
+              {busy === 'password' && <Spinner />}
+              Email me a link
+            </button>
+          </SettingsRow>
+          <NoteLine note={passwordNote} />
         </SettingsSection>
 
         <SettingsSection title="Signing out">
           <SettingsRow label="This browser" hint="Your other devices stay signed in.">
-            <button onClick={logout} className="btn btn-soft">Sign out</button>
+            <button onClick={logout} aria-disabled={signingOut} className="btn btn-soft">
+              {signingOut && <Spinner />}
+              {signingOut ? 'Signing out…' : 'Sign out'}
+            </button>
           </SettingsRow>
           <SettingsRow
             label="Every device"
-            hintId="sign-out-everywhere-hint"
             hint="Use this if you lost a device or left yourself signed in somewhere. Your other devices can take up to an hour to sign out."
           >
-            <button
-              onClick={handleSignOutEverywhere}
-              disabled={signingOut}
-              aria-describedby="sign-out-everywhere-hint"
-              className="btn btn-soft"
-            >
-              {signingOut && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            <button onClick={signOutEverywhere} aria-disabled={busy !== null} className="btn btn-soft">
+              {busy === 'everywhere' && <Spinner />}
               Sign out on all devices
             </button>
           </SettingsRow>
-          {signOutError && (
-            <p role="alert" className="text-[0.9375rem] font-semibold text-danger">{signOutError}</p>
-          )}
+          <NoteLine note={signOutNote} />
         </SettingsSection>
 
         <SettingsSection title="Your data">
+          <SettingsRow
+            label="Last saved"
+            hint={
+              lastSync
+                ? `${formatDistanceToNow(new Date(lastSync), { addSuffix: true })}, from this browser`
+                : 'Nothing yet in this browser. Your changes save as you make them.'
+            }
+          />
+          <SettingsRow label="A copy to keep" hint="All your tasks, goals and events in one file (JSON).">
+            <button onClick={downloadMyData} aria-disabled={busy !== null} className="btn btn-soft">
+              {busy === 'download' && <Spinner />}
+              Download my data
+            </button>
+          </SettingsRow>
+          <NoteLine note={dataNote} />
           <SettingsRow label="Offline copy" hint="The copy of your tasks, goals and events kept in this browser.">
-            <button onClick={() => setShowResetModal(true)} className="btn btn-soft">Clear offline copy</button>
+            <button onClick={() => setDialog('offline-copy')} className="btn btn-soft">Clear offline copy</button>
           </SettingsRow>
           <SettingsRow label="Your account" hint="Deletes your account and all your tasks, goals and events for good.">
-            <button onClick={() => setShowDeleteAccount(true)} className="btn btn-danger">Delete account</button>
+            <button onClick={() => setDialog('account')} className="btn btn-danger">Delete account</button>
           </SettingsRow>
         </SettingsSection>
 
@@ -172,44 +215,19 @@ const SettingsPage: React.FC = () => {
         </p>
       </div>
 
-      {showDeleteAccount && <DeleteAccountDialog onClose={() => setShowDeleteAccount(false)} />}
-
-      {/* Reset Confirmation Modal */}
-      {showResetModal && (
-        <div
-          className="backdrop-enter fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
-          role="presentation"
-          {...resetBackdrop}
-        >
-          <div
-            ref={resetModalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reset-modal-title"
-            className="modal-pop sheet rounded-[1.75rem] p-6 w-full max-w-sm shadow-2xl"
-          >
-            <h3 id="reset-modal-title" className="font-display text-2xl leading-tight font-extrabold tracking-tight mb-2">
-              Clear the offline copy?
-            </h3>
-            <p className="text-[0.9375rem] leading-relaxed mb-6">
-              This removes the copy of your tasks, goals and events kept in this browser. Everything in your account stays as it is.
-            </p>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowResetModal(false)}
-                className="btn btn-soft flex-1"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleResetData}
-                className="btn btn-danger flex-1"
-              >
-                Clear
-              </button>
-            </div>
-          </div>
-        </div>
+      {dialog === 'name' && <ChangeNameModal onClose={closeDialog} />}
+      {dialog === 'account' && <DeleteAccountDialog onClose={closeDialog} />}
+      {dialog === 'offline-copy' && (
+        <ConfirmDialog
+          title="Clear the offline copy?"
+          message="This removes the copy of your tasks, goals and events kept in this browser. Everything in your account stays as it is."
+          confirmLabel="Clear"
+          onConfirm={async () => {
+            if (user) storage.clearUserCache(user.id);
+            return null;
+          }}
+          onClose={closeDialog}
+        />
       )}
     </>
   );
