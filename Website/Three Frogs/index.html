@@ -4,23 +4,22 @@
   <head>
 
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-    <title>Three Frogs Boardgame</title>
+    <title>Three Frogs Boardgame | Board game café in Surabaya</title>
     <meta name="description" content="A boardgame café in Surabaya with over 200 games. Browse the collection and book a table online." />
     <meta name="author" content="Maximilliano Felix" />
-    <meta name="keywords" content="Boardgame, boardgame, Website, website, Surabaya, surabaya, Three Frogs, three frogs, PTC, ptc, 
-    PM, pm, Homepro, homepro, Website Three Frogs, website three frogs, Three Frogs Website, three frogs website, Three Frogs Boardgame, 
-    three frogs boardgame, Booking, booking, Threefrogs, threefrogs, 3Frogs, 3frogs, 3 Frogs, 3 frogs, 3 Frogs Boardgame, 
-    3 frogs boardgame, Three Frogs Place, three frogs place" />
+    <meta name="theme-color" content="#0c2418" />
 
     <!-- Open Graph Meta Tags for Site Name -->
     <meta property="og:site_name" content="Three Frogs" />
-    <meta property="og:title" content="Three Frogs Boardgame" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Three Frogs Boardgame | Board game café in Surabaya" />
     <meta property="og:description" content="A boardgame café in Surabaya with over 200 games. Browse the collection and book a table online." />
     <meta property="og:url" content="https://threefrogsboardgame.com/" />
     <meta property="og:image" content="https://threefrogsboardgame.com/Assets/Images/Three%20Frogs%20Boardgame.jpg" />
+    <meta property="og:image:alt" content="The entrance of Three Frogs Boardgame, with the green, yellow and orange frog statue by the door" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://threefrogsboardgame.com/" />
 
     <!-- Structured data: same facts as About.html. Keep them in sync. -->
@@ -56,12 +55,12 @@
     <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
     <!-- Stylesheet -->
-    <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+    <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-23" />
     <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="Assets/CSS/home.css?v=2026-12-22" />
+    <link rel="stylesheet" href="Assets/CSS/home.css?v=2026-12-23" />
 
     <!-- Adds the "js" class before the first paint; the rest waits for the page -->
-    <script src="Assets/JS/Home.js?v=2026-12-22"></script>
+    <script src="Assets/JS/Home.js?v=2026-12-23"></script>
 
   </head>
 
@@ -70,48 +69,52 @@
     <header>
       <nav class="navbar">
         <a href="index.html" class="logo"><img src="Assets/Images/logo-mark.png" alt="" width="36" height="36" />Three Frogs</a>
-        <button class="nav-toggle" id="navToggle" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
-                <ul class="nav-links" id="navLinks"></ul>
+        <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="index.html" aria-current="page">Home</a></li>
+            <li><a href="Booking.html">Booking</a></li>
+            <li><a href="About.html">About</a></li>
+        </ul>
       </nav>
     </header>
 
-    <!-- The pinned story: "Three" and "Frogs" stay in two corners while the
-         table sets itself up between them (Home.js + Hero3D.js). -->
-    <section class="story" id="story" aria-labelledby="storyTitle">
-      <div class="story-stage">
-        <div class="story-still">
-          <img src="Assets/Images/hero-table.webp" width="1000" height="737" alt="" fetchpriority="high" />
-        </div>
-        <canvas class="story-canvas" aria-hidden="true"></canvas>
+    <main id="main">
 
-        <h1 class="split-name" id="storyTitle">
-          <span class="visually-hidden">Three Frogs</span>
-          <span class="split-word split-word--first" aria-hidden="true">Three</span>
-          <span class="split-word split-word--second" aria-hidden="true">Frogs</span>
-        </h1>
+      <!-- The pinned story: "Three" and "Frogs" stay in two corners while the
+           table sets itself up between them (Home.js + Hero3D.js). -->
+      <section class="story" id="story" aria-labelledby="storyTitle">
+        <div class="story-stage">
+          <div class="story-still">
+            <img src="Assets/Images/hero-table.webp" width="1000" height="737" alt="" fetchpriority="high" />
+          </div>
+          <canvas class="story-canvas" aria-hidden="true"></canvas>
 
-        <div class="story-panels">
-          <div class="story-panel is-active">
-            <p class="story-lead">A boardgame café in Pakuwon Trade Center, Surabaya. <span data-game-count>218</span> games on the shelves, and we're open every day from 12:00 to 22:00.</p>
-            <div class="story-actions">
-              <a href="Booking.html" class="btn btn-primary magnetic"><span class="btn-label">Book a table</span></a>
-              <a href="#picker" class="text-link">Find a game<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <h1 class="split-name" id="storyTitle">
+            <span class="visually-hidden">Three Frogs</span>
+            <span class="split-word split-word--first" aria-hidden="true">Three</span>
+            <span class="split-word split-word--second" aria-hidden="true">Frogs</span>
+          </h1>
+
+          <div class="story-panels">
+            <div class="story-panel is-active">
+              <p class="story-lead">A boardgame café in Pakuwon Trade Center, Surabaya. <span data-game-count>218</span> games on the shelves, and we're open every day from 12:00 to 22:00.</p>
+              <div class="story-actions">
+                <a href="Booking.html" class="btn btn-primary magnetic"><span class="btn-label">Book a table</span></a>
+                <a href="#picker" class="text-link">Find a game<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              </div>
+            </div>
+            <div class="story-panel">
+              <h2>Four tables, up to eight at each</h2>
+              <p>Book up to 30 days ahead for any time between 12:00 and 22:00. You can hold three bookings at a time.</p>
+            </div>
+            <div class="story-panel">
+              <h2>Then pick a game</h2>
+              <p>Tell us how many of you are playing and how long you've got, and we'll put three games from our shelves on the table.</p>
+              <a href="#picker" class="text-link">Pick a game<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
             </div>
           </div>
-          <div class="story-panel">
-            <h2>Four tables, up to eight at each</h2>
-            <p>Book up to 30 days ahead for any time between 12:00 and 22:00. You can hold three bookings at a time.</p>
-          </div>
-          <div class="story-panel">
-            <h2>Then pick a game</h2>
-            <p>Tell us how many of you are playing and how long you've got, and we'll put three games from our shelves on the table.</p>
-            <a href="#picker" class="text-link">Pick a game<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-          </div>
         </div>
-      </div>
-    </section>
-
-    <main id="main">
+      </section>
 
       <!-- The game picker: pick players and time, three real games come to the
            table and the section takes the colour of the time you picked. -->
@@ -196,7 +199,7 @@
           <ul class="find-links">
             <li><a href="https://maps.app.goo.gl/FS3MyCts9wBbjB7P8" target="_blank" rel="noopener noreferrer" class="text-link">Open in Google Maps<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
             <li><a href="https://www.instagram.com/threefrogs.boardgame/" target="_blank" rel="noopener noreferrer" class="text-link">@threefrogs.boardgame on Instagram<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
-            <li><a href="mailto:threefrogs@threefrogsboardgame.com" class="text-link find-email">threefrogs@threefrogsboardgame.com</a></li>
+            <li><a href="mailto:threefrogs@threefrogsboardgame.com" class="text-link find-email">threefrogs@<wbr>threefrogsboardgame.com</a></li>
           </ul>
         </div>
         <figure class="find-photo">
@@ -216,9 +219,9 @@
 
     <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
     
-    <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
-    <script src="Assets/JS/Games.js?v=2026-12-22"></script>
-    <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
+    <script src="Assets/JS/Notify.js?v=2026-12-23"></script>
+    <script src="Assets/JS/Games.js?v=2026-12-23"></script>
+    <script src="Assets/JS/Navbar.js?v=2026-12-23"></script>
 
   </body>
 

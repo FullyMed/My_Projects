@@ -4,19 +4,22 @@
     <head>
 
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
         <title>Privacy Policy | Three Frogs Boardgame</title>
         <meta name="description" content="How Three Frogs Boardgame collects, uses and protects your personal data." />
         <meta name="author" content="Maximilliano Felix" />
+        <meta name="theme-color" content="#0c2418" />
 
         <!-- Open Graph Meta Tags -->
         <meta property="og:site_name" content="Three Frogs" />
+        <meta property="og:type" content="website" />
         <meta property="og:title" content="Privacy Policy | Three Frogs Boardgame" />
         <meta property="og:description" content="How Three Frogs Boardgame collects, uses and protects your personal data." />
         <meta property="og:url" content="https://threefrogsboardgame.com/Privacy-Policy.html" />
         <meta property="og:image" content="https://threefrogsboardgame.com/Assets/Images/Three%20Frogs%20Boardgame.jpg" />
+        <meta property="og:image:alt" content="The entrance of Three Frogs Boardgame, with the green, yellow and orange frog statue by the door" />
+        <meta name="twitter:card" content="summary_large_image" />
         <link rel="canonical" href="https://threefrogsboardgame.com/Privacy-Policy.html" />
 
         <!-- Favicon Support -->
@@ -27,7 +30,7 @@
         <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
         <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-23" />
         <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     </head>
@@ -37,8 +40,12 @@
         <header>
             <nav class="navbar">
                 <a href="index.html" class="logo"><img src="Assets/Images/logo-mark.png" alt="" width="36" height="36" />Three Frogs</a>
-                <button class="nav-toggle" id="navToggle" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
-                <ul class="nav-links" id="navLinks"></ul>
+                <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
+                <ul class="nav-links" id="navLinks">
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="Booking.html">Booking</a></li>
+                    <li><a href="About.html">About</a></li>
+                </ul>
             </nav>
         </header>
 
@@ -65,7 +72,7 @@
                     <li>run your account, including emailing you a link to verify your address;</li>
                     <li>handle your bookings and cancellations, including a confirmation email when you book and an email if we have to cancel;</li>
                     <li>show our café staff upcoming bookings (booking name, email, date, time and number of people) so they can get your table ready;</li>
-                    <li>send you a password reset link when you ask for one;</li>
+                    <li>send you a password reset link when you ask for one, and an email when your password is changed from your Dashboard;</li>
                     <li>keep the Site secure, for example by spotting repeated login attempts;</li>
                     <li>reply when you contact us.</li>
                 </ul>
@@ -82,9 +89,9 @@
                 <ul>
                     <li>We store passwords as bcrypt hashes, never as plain text.</li>
                     <li>The whole Site runs over HTTPS.</li>
-                    <li>Every action that changes your data (logging in, booking, cancelling, changing your avatar) has protection against cross-site request forgery (CSRF).</li>
+                    <li>Every action that changes your data (logging in, booking, cancelling, changing your name, avatar or password) has protection against cross-site request forgery (CSRF).</li>
                     <li>We limit how often anyone can try to log in, sign up, reset a password or verify an email, to slow down automated attacks.</li>
-                    <li>When you reset your password, we log your account out on every device, so anyone who was logged in with the old password has to log in again.</li>
+                    <li>When your password changes, we log your account out on every other device, so anyone who was logged in with the old password has to log in again.</li>
                     <li>Our database queries use parameterized statements, which protects against SQL injection.</li>
                 </ul>
                 <p>No system is completely secure, but we take reasonable, standard steps to keep your data safe from unauthorized access, changes or disclosure.</p>
@@ -109,11 +116,11 @@
                 <p>Under Indonesia's Personal Data Protection Law, you can:</p>
                 <ul>
                     <li>ask to see the personal data we hold about you;</li>
-                    <li>ask us to correct anything that's wrong (you can change your avatar yourself on your Dashboard);</li>
+                    <li>ask us to correct anything that's wrong (you can change your name and avatar yourself on your Dashboard);</li>
                     <li>ask us to delete your account and its data;</li>
                     <li>withdraw your consent at any time by closing your account.</li>
                 </ul>
-                <p>Email <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@threefrogsboardgame.com</a> for any of these.</p>
+                <p>Email <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@<wbr>threefrogsboardgame.com</a> for any of these.</p>
             </section>
 
             <section>
@@ -128,7 +135,7 @@
 
             <section>
                 <h2>11. Contact us</h2>
-                <p>Questions about this policy or your data? Email <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@threefrogsboardgame.com</a>. Our address is on the <a href="About.html">About page</a>.</p>
+                <p>Questions about this policy or your data? Email <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@<wbr>threefrogsboardgame.com</a>. Our address is on the <a href="About.html">About page</a>.</p>
             </section>
         </main>
 
@@ -139,8 +146,8 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 
-        <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-23"></script>
 
     </body>
 

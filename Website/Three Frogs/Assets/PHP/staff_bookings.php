@@ -58,15 +58,7 @@ $bookings = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
 $conn->close();
 
-// Tables in use per opening hour, e.g. "15:00" => 3: the most at any one moment
-// between 15:00 and 16:00, counted the same way booking.php does.
 $active = array_values(array_filter($bookings, fn($b) => $b['status'] === 'active'));
-$hourly = [];
-for ($h = (int) substr(OPEN_TIME, 0, 2); $h < (int) substr(CLOSE_TIME, 0, 2); $h++) {
-    $slotStart = sprintf("%02d:00", $h);
-    $slotEnd   = sprintf("%02d:00", $h + 1);
-    $hourly[$slotStart] = peak_tables_in_use($active, $slotStart, $slotEnd);
-}
 
 foreach ($bookings as &$b) {
     $b['not_ended'] = (bool) $b['not_ended'];
@@ -79,7 +71,7 @@ respond(200, [
     "date" => $date,
     "tableCount" => TABLE_COUNT,
     "bookings" => $bookings,
-    "hourly" => $hourly,
+    "hourly" => tables_in_use_by_hour($active),
     "totals" => [
         "bookings" => count($active),
         "people" => array_sum(array_column($active, 'people'))

@@ -28,3 +28,14 @@ function peak_tables_in_use(array $bookings, string $start, string $end): int {
     }
     return $peak;
 }
+
+// Tables in use per opening hour, e.g. "15:00" => 3: the most at any one moment
+// between 15:00 and 16:00.
+function tables_in_use_by_hour(array $bookings): array {
+    $hourly = [];
+    for ($h = (int) substr(OPEN_TIME, 0, 2); $h < (int) substr(CLOSE_TIME, 0, 2); $h++) {
+        $hour = sprintf("%02d:00", $h);
+        $hourly[$hour] = peak_tables_in_use($bookings, $hour, sprintf("%02d:00", $h + 1));
+    }
+    return $hourly;
+}

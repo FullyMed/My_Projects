@@ -4,19 +4,22 @@
     <head>
         
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-        <title>Sign Up | Three Frogs Boardgame</title>
+        <title>Sign up | Three Frogs Boardgame</title>
         <meta name="description" content="Create a free Three Frogs Boardgame account to book tables and see the full game collection." />
         <meta name="author" content="Maximilliano Felix" />
+        <meta name="theme-color" content="#0c2418" />
 
         <!-- Open Graph Meta Tags -->
         <meta property="og:site_name" content="Three Frogs" />
-        <meta property="og:title" content="Sign Up | Three Frogs Boardgame" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Sign up | Three Frogs Boardgame" />
         <meta property="og:description" content="Create a free Three Frogs Boardgame account to book tables and see the full game collection." />
         <meta property="og:url" content="https://threefrogsboardgame.com/Signup.html" />
         <meta property="og:image" content="https://threefrogsboardgame.com/Assets/Images/Three%20Frogs%20Boardgame.jpg" />
+        <meta property="og:image:alt" content="The entrance of Three Frogs Boardgame, with the green, yellow and orange frog statue by the door" />
+        <meta name="twitter:card" content="summary_large_image" />
         <link rel="canonical" href="https://threefrogsboardgame.com/Signup.html" />
 
         <!-- Favicon Support -->
@@ -26,8 +29,8 @@
         <link rel="apple-touch-icon" href="Assets/Images/favicon_io/apple-touch-icon.png" />
         <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
-    <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+        <!-- Stylesheet -->
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-23" />
         <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     </head>
@@ -37,87 +40,98 @@
         <header>
             <nav class="navbar">
                 <a href="index.html" class="logo"><img src="Assets/Images/logo-mark.png" alt="" width="36" height="36" />Three Frogs</a>
-                <button class="nav-toggle" id="navToggle" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
-                <ul class="nav-links" id="navLinks"></ul>
+                <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
+                <ul class="nav-links" id="navLinks">
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="Booking.html">Booking</a></li>
+                    <li><a href="About.html">About</a></li>
+                </ul>
             </nav>
         </header>
 
-        <section class="booking-form">
-            <h1>Create an account</h1>
-            <form id="signupForm" action="Assets/PHP/signup.php" method="POST">
-                <label for="signupName">Your name</label>
-                <input type="text" id="signupName" name="name" maxlength="100" autocomplete="name" required />
+        <main>
+            <noscript><p class="no-js">Signing up needs JavaScript. Please turn it on in your browser and reload the page. You can also email us at <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@<wbr>threefrogsboardgame.com</a>.</p></noscript>
 
-                <label for="signupEmail">Email</label>
-                <input type="email" id="signupEmail" name="email" required />
+            <section class="booking-form">
+                <h1>Create an account</h1>
+                <form id="signupForm" action="Assets/PHP/signup.php" method="POST" novalidate>
+                    <label for="signupName">Your name</label>
+                    <input type="text" id="signupName" name="name" maxlength="100" autocomplete="name" required />
 
-                <label for="signupPassword">Password</label>
-                <div class="password-wrapper">
-                    <input type="password" id="signupPassword" name="password" placeholder="At least 8 characters" required />
-                    <button type="button" id="toggleSignupPassword" class="toggle-password" aria-label="Show password" aria-pressed="false"></button>
-                </div>
+                    <label for="signupEmail">Email</label>
+                    <input type="email" id="signupEmail" name="email" autocomplete="username" required />
 
-                <h2 class="avatar-heading">Pick an avatar</h2>
-                <div class="avatar-scroll-wrapper">
-                    <div class="avatar-selection">
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Clam.jpg" checked>
-                            <img src="Assets/Images/Avatars/Clam.jpg" alt="Avatar 1" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Cow.jpg">
-                            <img src="Assets/Images/Avatars/Cow.jpg" alt="Avatar 2" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Crab.jpg">
-                            <img src="Assets/Images/Avatars/Crab.jpg" alt="Avatar 3" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Dolphin.jpg">
-                            <img src="Assets/Images/Avatars/Dolphin.jpg" alt="Avatar 4" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Nemo.jpg">
-                            <img src="Assets/Images/Avatars/Nemo.jpg" alt="Avatar 5" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Puffer.jpg">
-                            <img src="Assets/Images/Avatars/Puffer.jpg" alt="Avatar 6" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Seahorse.jpg">
-                            <img src="Assets/Images/Avatars/Seahorse.jpg" alt="Avatar 7" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Sealion.jpg">
-                            <img src="Assets/Images/Avatars/Sealion.jpg" alt="Avatar 8" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Shark.jpg">
-                            <img src="Assets/Images/Avatars/Shark.jpg" alt="Avatar 9" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Squid.jpg">
-                            <img src="Assets/Images/Avatars/Squid.jpg" alt="Avatar 10" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Stingray.jpg">
-                            <img src="Assets/Images/Avatars/Stingray.jpg" alt="Avatar 11" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Turtle.jpg">
-                            <img src="Assets/Images/Avatars/Turtle.jpg" alt="Avatar 12" class="avatar-option">
-                        </label>
-                        <label>
-                            <input type="radio" name="avatar" value="Assets/Images/Avatars/Whale.jpg">
-                            <img src="Assets/Images/Avatars/Whale.jpg" alt="Avatar 13" class="avatar-option">
-                        </label>
+                    <label for="signupPassword">Password</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="signupPassword" name="password" autocomplete="new-password" placeholder="At least 8 characters" required />
+                        <button type="button" id="toggleSignupPassword" class="toggle-password" aria-label="Show password" aria-pressed="false"></button>
                     </div>
+
+                    <h2 class="avatar-heading">Pick an avatar</h2>
+                    <div class="avatar-scroll-wrapper">
+                        <div class="avatar-selection">
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Clam.jpg" checked />
+                                <img src="Assets/Images/Avatars/Clam.jpg" class="avatar-option" alt="Clam" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Cow.jpg" />
+                                <img src="Assets/Images/Avatars/Cow.jpg" class="avatar-option" alt="Cow" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Crab.jpg" />
+                                <img src="Assets/Images/Avatars/Crab.jpg" class="avatar-option" alt="Crab" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Dolphin.jpg" />
+                                <img src="Assets/Images/Avatars/Dolphin.jpg" class="avatar-option" alt="Dolphin" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Nemo.jpg" />
+                                <img src="Assets/Images/Avatars/Nemo.jpg" class="avatar-option" alt="Nemo" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Puffer.jpg" />
+                                <img src="Assets/Images/Avatars/Puffer.jpg" class="avatar-option" alt="Puffer" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Seahorse.jpg" />
+                                <img src="Assets/Images/Avatars/Seahorse.jpg" class="avatar-option" alt="Seahorse" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Sealion.jpg" />
+                                <img src="Assets/Images/Avatars/Sealion.jpg" class="avatar-option" alt="Sealion" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Shark.jpg" />
+                                <img src="Assets/Images/Avatars/Shark.jpg" class="avatar-option" alt="Shark" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Squid.jpg" />
+                                <img src="Assets/Images/Avatars/Squid.jpg" class="avatar-option" alt="Squid" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Stingray.jpg" />
+                                <img src="Assets/Images/Avatars/Stingray.jpg" class="avatar-option" alt="Stingray" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Turtle.jpg" />
+                                <img src="Assets/Images/Avatars/Turtle.jpg" class="avatar-option" alt="Turtle" width="60" height="60" />
+                            </label>
+                            <label>
+                                <input type="radio" name="avatar" value="Assets/Images/Avatars/Whale.jpg" />
+                                <img src="Assets/Images/Avatars/Whale.jpg" class="avatar-option" alt="Whale" width="60" height="60" />
+                            </label>
+                        </div>
+                    </div>
+                    <button type="submit">Sign up</button>
+                </form>
+                <div class="register">
+                    <p>Already have an account? <a href="Login.html">Log in</a></p>
                 </div>
-                <button type="submit">Sign up</button>
-            </form>
-            <div id="signupResult"></div>
-        </section>
+                <div id="signupResult" role="alert"></div>
+            </section>
+        </main>
 
         <footer>
             <p>&copy; <span class="copyright-years">2025–2026</span> Three Frogs Boardgame Surabaya</p>
@@ -126,10 +140,10 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
         
-        <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Loading.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Signup.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Loading.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Signup.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-23"></script>
 
     </body>
 

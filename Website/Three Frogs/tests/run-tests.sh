@@ -1,52 +1,67 @@
 #!/bin/bash
-# One-command end-to-end test run (Git Bash, from anywhere):
+# One-command test run (Git Bash, from anywhere):
 #
-#   bash tests/run-tests.sh
+#   bash tests/run-tests.sh                    everything
+#   bash tests/run-tests.sh bookings staff     only these suites
+#   VERBOSE=1 bash tests/run-tests.sh          print every check, not only failures
 #
-# Needs: XAMPP (Apache + PHP + MariaDB on port 3307, MariaDB started) and Python.
-# It never touches your dev data: it (re)creates a throwaway `threefrogs_test`
-# database from Data/schema.sql, starts its own Apache on port 8081 pointed at
-# that DB plus a mail catcher on 2526, runs tests/api_test.sh, fails if PHP
-# logged any warning/notice, then shuts everything down.
+# Suites: code pages accounts profile bookings staff. They run at the same time, each
+# with a database, a port and a mail folder of its own.
+#
+# Needs MariaDB started (XAMPP Control Panel) and Python; Node adds the
+# JavaScript checks. It never touches your dev data: the databases are called
+# threefrogs_<suite>_test and are recreated from Data/schema.sql every time.
+# The browser checks are separate: see tests/browser-tests.sh.
 source "$(dirname "$0")/lib.sh"
 
-PORT=8081
-SMTP_PORT=2526
-DB_NAME=threefrogs_test
-MAIL_DIR="$TMP_DIR/mail-test"
-
-require_mariadb
-use_pid_file run-tests
-trap stop_all EXIT
-
-echo "Preparing $DB_NAME…"
-$MYSQL -e "DROP DATABASE IF EXISTS $DB_NAME; CREATE DATABASE $DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;" || exit 1
-$MYSQL "$DB_NAME" < "$PROJECT_DIR/Data/schema.sql" || exit 1
-# The app connects as the dev user from db_config.php; give it the test DB too.
-DEV_USER=$(grep -o 'DB_USER", *"[^"]*"' "$PROJECT_DIR/Assets/PHP/db_config.php" | sed 's/.*"\([^"]*\)"$/\1/')
-for host in localhost 127.0.0.1; do
-  $MYSQL -e "GRANT ALL PRIVILEGES ON $DB_NAME.* TO '$DEV_USER'@'$host';" 2>/dev/null
+declare -A PORTS=([pages]=8081 [accounts]=8082 [bookings]=8083 [staff]=8084 [profile]=8086)
+SUITES=("$@")
+[ ${#SUITES[@]} -eq 0 ] && SUITES=(code pages accounts profile bookings staff)
+for s in "${SUITES[@]}"; do
+  [ -f "$TESTS_DIR/checks/$s.sh" ] && [ "$s" != helpers ] || { echo "No suite called '$s'. Pick from: code pages accounts profile bookings staff"; exit 1; }
 done
+STARTED=$SECONDS
 
-rm -rf "$MAIL_DIR"
-rm -f "$TMP_DIR/php_errors-$PORT.log"
+SITES=()
+for s in "${SUITES[@]}"; do [ -n "${PORTS[$s]}" ] && SITES+=("${PORTS[$s]}:threefrogs_${s}_test:$((PORTS[$s] - 5500)):mail-$s"); done
 
-start_mail_sink "$SMTP_PORT" "$MAIL_DIR"
-start_apache "$PORT" "$SMTP_PORT" "$DB_NAME"
-
-BASE="http://127.0.0.1:$PORT" DB_NAME="$DB_NAME" MAIL_DIR="$MAIL_DIR" MYSQL="$MYSQL" \
-  bash "$TESTS_DIR/api_test.sh"
-STATUS=$?
-
-# Anything PHP logged as a warning/notice/error is a bug even if the API answered.
-PHP_LOG="$TMP_DIR/php_errors-$PORT.log"
-if [ -s "$PHP_LOG" ] && grep -qE "PHP (Warning|Notice|Deprecated|Fatal|Parse)" "$PHP_LOG"; then
-  echo
-  echo "FAIL  PHP logged problems during the run:"
-  grep -E "PHP (Warning|Notice|Deprecated|Fatal|Parse)" "$PHP_LOG" | sort | uniq -c | head -20
-  STATUS=1
+if [ ${#SITES[@]} -gt 0 ]; then
+  require_database
+  use_pid_file run-tests
+  trap stop_all EXIT
+  for site in "${SITES[@]}"; do
+    IFS=: read -r port db smtp mail <<< "$site"
+    rm -rf "${TMP_DIR:?}/$mail" "$TMP_DIR/php_errors-$port.log"
+    fresh_database "$db"
+    start_mail_sink "$smtp" "$TMP_DIR/$mail"
+  done
+  start_apache tests "${SITES[@]}"
 fi
 
+declare -A RUNNING
+for s in "${SUITES[@]}"; do
+  port="${PORTS[$s]}"
+  BASE="http://127.0.0.1:$port" DB_NAME="threefrogs_${s}_test" MAIL_DIR="$TMP_DIR/mail-$s" MYSQL="$MYSQL" \
+    bash "$TESTS_DIR/checks/$s.sh" > "$TMP_DIR/result-$s.txt" 2>&1 &
+  RUNNING[$s]=$!
+done
+
+STATUS=0
+for s in "${SUITES[@]}"; do
+  wait "${RUNNING[$s]}" || STATUS=1
+  cat "$TMP_DIR/result-$s.txt"
+done
+
+# Anything PHP logged as a warning, notice or error is a bug, even if the page answered.
+for s in "${SUITES[@]}"; do
+  log="$TMP_DIR/php_errors-${PORTS[$s]}.log"
+  if [ -n "${PORTS[$s]}" ] && grep -qE "PHP (Warning|Notice|Deprecated|Fatal|Parse)" "$log" 2>/dev/null; then
+    echo "FAIL  PHP logged problems during '$s':"
+    grep -hE "PHP (Warning|Notice|Deprecated|Fatal|Parse)" "$log" | sed 's/^\[[^]]*\] //' | sort | uniq -c | head -20
+    STATUS=1
+  fi
+done
+
 echo
-[ $STATUS -eq 0 ] && echo "ALL TESTS PASSED" || echo "TESTS FAILED"
+[ $STATUS -eq 0 ] && echo "ALL TESTS PASSED in $((SECONDS - STARTED)) s" || echo "TESTS FAILED"
 exit $STATUS

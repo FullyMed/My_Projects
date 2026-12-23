@@ -1,6 +1,24 @@
 // ================================
 // Dynamic Navbar + Hamburger Toggle
 // ================================
+
+// "Log out" in the navbar and on the Dashboard
+async function logOut(button) {
+  button.disabled = true;
+  try {
+    const result = await callServer("logout");
+    if (result.success) {
+      redirectWithMessage("Login.html", "logged_out");
+      return;
+    }
+    showToast(result.error || "We couldn't log you out. Please try again.", "error");
+  } catch (err) {
+    console.error("Logout error:", err);
+    showToast("We couldn't reach the server. Please try again in a moment.", "error");
+  }
+  button.disabled = false;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const navLinks = document.getElementById("navLinks");
   const navToggle = document.getElementById("navToggle");
@@ -11,22 +29,18 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // "Skip to content": the first Tab stop on every page. It jumps to the
-  // first visible block after the header (pages reveal different content
-  // depending on login state, so the target is found when it's used).
+  // "Skip to content": the first Tab stop on every page. It jumps to <main>.
   const skipLink = document.createElement("a");
-  skipLink.href = "#";
+  const main = document.querySelector("main");
+  if (main) main.id ||= "main";
+  skipLink.href = "#main";
   skipLink.className = "skip-link";
   skipLink.textContent = "Skip to content";
   skipLink.addEventListener("click", e => {
     e.preventDefault();
-    let target = document.querySelector("header")?.nextElementSibling;
-    while (target && (target.classList.contains("hidden") || target.offsetParent === null)) {
-      target = target.nextElementSibling;
-    }
-    if (!target) return;
-    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-    target.focus();
+    if (!main) return;
+    main.setAttribute("tabindex", "-1");
+    main.focus();
   });
   document.body.prepend(skipLink);
 
@@ -36,75 +50,44 @@ document.addEventListener("DOMContentLoaded", () => {
     el.textContent = thisYear > 2025 ? `2025–${thisYear}` : "2025";
   });
 
-  navLinks.innerHTML = `<li class="nav-loading" aria-hidden="true"><span class="spinner spinner-sm"></span></li>`;
+  // The page itself has the links everyone gets (Home, Booking, About). What
+  // comes after them depends on who's here.
+  const pending = document.createElement("li");
+  pending.className = "nav-loading";
+  pending.setAttribute("aria-hidden", "true");
+  pending.innerHTML = `<span class="spinner spinner-sm"></span>`;
+  navLinks.append(pending);
 
-  fetch("Assets/PHP/check_session.php")
-    .then(res => {
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-      return res.json();
-    })
-    .then(data => {
-      const userName = escapeHtml(data.loggedIn && data.user?.name ? data.user.name : "User");
+  const LOGGED_OUT = `
+    <li><a href="Login.html">Log in</a></li>
+    <li><a href="Signup.html">Sign up</a></li>`;
 
-      navLinks.innerHTML = `
-        <li><a href="index.html">Home</a></li>
-        <li><a href="Booking.html">Booking</a></li>
-        <li><a href="About.html">About</a></li>
-        ${data.loggedIn && data.user?.isStaff ? `<li><a href="Staff.html">Staff</a></li>` : ""}
-        ${
-          data.loggedIn
-            ? `<li><a href="Dashboard.html" class="nav-account"><img class="nav-avatar" src="${escapeHtml(data.user.avatar || "Assets/Images/Avatars/Clam.jpg")}" alt="" width="26" height="26" />${userName}</a></li>
-               <li><a href="#" class="logout-link">Log out</a></li>`
-            : `<li><a href="Login.html">Log in</a></li>
-               <li><a href="Signup.html">Sign up</a></li>`
-        }
-      `;
+  function showAccount(html) {
+    pending.remove();
+    navLinks.insertAdjacentHTML("beforeend", html);
+    // Mark the link for the page you're on
+    const here = window.location.pathname.split("/").pop() || "index.html";
+    navLinks.querySelector(`a[href="${CSS.escape(here)}"]`)?.setAttribute("aria-current", "page");
+  }
 
-      // Mark the link for the page you're on
-      const here = currentPageName() || "index.html";
-      navLinks.querySelectorAll("a[href]").forEach(a => {
-        const href = a.getAttribute("href");
-        if (href === here) {
-          a.setAttribute("aria-current", "page");
-        }
-      });
-
-      // Logout handler
-      const logoutLink = document.querySelector(".logout-link");
-      if (logoutLink) {
-        logoutLink.addEventListener("click", e => {
-          e.preventDefault();
-          fetch("Assets/PHP/logout.php", { method: "POST" })
-            .then(res => res.json())
-            .then(result => {
-              if (result.success) {
-                redirectWithMessage("Login.html", "logged_out");
-              } else {
-                showToast("We couldn't log you out. Please try again.", "error");
-              }
-            })
-            .catch(err => {
-              console.error("Logout error:", err);
-              showToast("We couldn't reach the server. Please try again in a moment.", "error");
-            });
-        });
-      }
-
-      // Close mobile nav when a link is tapped
-      navLinks.addEventListener("click", e => {
-        if (e.target.closest("a")) closeMobileNav();
-      });
+  fetchSession()
+    .then(({ loggedIn, user }) => {
+      if (!loggedIn) return showAccount(LOGGED_OUT);
+      showAccount(`
+        ${user.isStaff ? `<li><a href="Staff.html">Staff</a></li>` : ""}
+        <li><a href="Dashboard.html" class="nav-account"><img class="nav-avatar" src="${escapeHtml(user.avatar)}" alt="" width="26" height="26" /><span class="nav-name">${escapeHtml(user.name)}</span></a></li>
+        <li><button type="button" class="logout-link">Log out</button></li>`);
+      navLinks.querySelector(".logout-link").addEventListener("click", e => logOut(e.currentTarget));
     })
     .catch(err => {
       console.error("Error checking session:", err);
-      navLinks.innerHTML = `
-        <li><a href="index.html">Home</a></li>
-        <li><a href="Booking.html">Booking</a></li>
-        <li><a href="About.html">About</a></li>
-        <li><a href="Login.html">Log in</a></li>
-        <li><a href="Signup.html">Sign up</a></li>
-      `;
+      showAccount(LOGGED_OUT);
     });
+
+  // Close mobile nav when a link is tapped
+  navLinks.addEventListener("click", e => {
+    if (e.target.closest("a, button")) closeMobileNav();
+  });
 
   // ── Hamburger toggle ──
   function openMobileNav() {
@@ -148,14 +131,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // ── Scroll-to-top button ──
   if (scrollBtn) {
     window.addEventListener("scroll", () => {
-      scrollBtn.style.display =
-        (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300)
-          ? "flex"
-          : "none";
+      scrollBtn.classList.toggle("is-shown", window.scrollY > 300);
     }, { passive: true });
 
     scrollBtn.addEventListener("click", () => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
     });
   }
 });

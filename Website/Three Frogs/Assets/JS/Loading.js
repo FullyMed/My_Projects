@@ -4,7 +4,7 @@
 // ================================
 
 // Back/forward can bring a page back exactly as it was left: a button still
-// saying "Logging in...", or a Dashboard after logging out. Start those fresh.
+// saying "Logging in...", or yesterday's dates. Start these pages fresh.
 window.addEventListener("pageshow", e => {
   if (e.persisted) window.location.reload();
 });

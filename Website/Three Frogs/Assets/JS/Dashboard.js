@@ -1,122 +1,190 @@
 document.addEventListener("DOMContentLoaded", async () => {
+  const loadingState = document.getElementById("dashboardLoadingState");
+  const dashboard = document.querySelector(".dashboard-container");
   const userInfo = document.getElementById("userInfo");
-  const logoutBtn = document.getElementById("logoutBtn");
+  const currentAvatar = document.getElementById("currentAvatar");
+  const editAvatarBtn = document.getElementById("editAvatarBtn");
+  const avatarPicker = document.getElementById("avatarChangeContainer");
+  const avatarForm = document.getElementById("changeAvatarForm");
+  const avatarMsg = document.getElementById("avatarUpdateMessage");
+  const nameForm = document.getElementById("changeNameForm");
+  const nameField = document.getElementById("newName");
+  const nameMsg = document.getElementById("nameUpdateMessage");
+  const passwordForm = document.getElementById("changePasswordForm");
+  const currentPassword = document.getElementById("currentPassword");
+  const newPassword = document.getElementById("newPassword");
+  const passwordMsg = document.getElementById("passwordUpdateMessage");
+  const upcomingHeading = document.getElementById("upcomingHeading");
   const upcomingContainer = document.getElementById("upcomingBookings");
   const historyContainer = document.getElementById("bookingHistory");
+  const verifyNotice = document.getElementById("verifyNotice");
   const popup = document.getElementById("cancelPopup");
   const cancelText = document.getElementById("cancelText");
   const confirmCancel = document.getElementById("confirmCancel");
   const closePopup = document.getElementById("closePopup");
-  const changeAvatarForm = document.getElementById("changeAvatarForm");
-  const avatarMsg = document.getElementById("avatarUpdateMessage");
+  const logoutBtn = document.getElementById("logoutBtn");
 
-  const editAvatarBtn = document.getElementById("editAvatarBtn");
-  const avatarChangeContainer = document.getElementById("avatarChangeContainer");
+  const NO_SERVER = "We couldn't reach the server. Please try again in a moment.";
+  const goToLogin = () => redirectWithMessage("Login.html", "login_required", "Dashboard.html");
 
-  if (editAvatarBtn && avatarChangeContainer) {
-    const toggleAvatarPicker = () => {
-      const isHidden = avatarChangeContainer.classList.toggle("hidden");
-      editAvatarBtn.setAttribute("aria-expanded", String(!isHidden));
-    };
-    editAvatarBtn.addEventListener("click", toggleAvatarPicker);
-    editAvatarBtn.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        toggleAvatarPicker();
-      }
-    });
-  }
-
-  const currentAvatar = document.getElementById("currentAvatar");
-  const dashboardLoadingState = document.getElementById("dashboardLoadingState");
-  const dashboardContainer = document.querySelector(".dashboard-container");
-
-  let loggedInUser = null;
+  let user = null;
   let upcomingBookings = [];
   let selectedBooking = null;
   let remainingCancels = 2;
   let cancelLimit = 2;
-  let csrfToken = null;
-
-  async function checkSession() {
-    const result = await fetchSession();
-    csrfToken = result.csrfToken || null;
-    return result.loggedIn ? result.user : null;
-  }
 
   try {
-    loggedInUser = await checkSession();
+    const session = await fetchSession();
+    user = session.loggedIn ? session.user : null;
   } catch (error) {
     console.error("Session check failed:", error);
-    dashboardLoadingState.textContent = "We couldn't reach the server. Please refresh the page in a moment.";
+    loadingState.textContent = "We couldn't reach the server. Please refresh the page in a moment.";
     return;
   }
-  if (!loggedInUser) {
-    redirectWithMessage("Login.html", "login_required", "Dashboard.html");
+  if (!user) {
+    goToLogin();
     return;
   }
 
-  dashboardLoadingState?.classList.add("hidden");
-  dashboardContainer?.classList.remove("hidden");
+  loadingState.classList.add("hidden");
+  dashboard.classList.remove("hidden");
 
-  const verifyNotice = document.getElementById("verifyNotice");
-  if (!loggedInUser.emailVerified) verifyNotice?.classList.remove("hidden");
+  // ── Profile ──
+  function showUser() {
+    currentAvatar.src = user.avatar;
+    userInfo.innerHTML = `
+      <p><strong>Name:</strong> ${escapeHtml(user.name)}</p>
+      <p><strong>Email:</strong> ${escapeHtml(user.email)}</p>
+    `;
+    const navAvatar = document.querySelector(".nav-avatar");
+    if (navAvatar) navAvatar.src = user.avatar;
+    const navName = document.querySelector(".nav-name");
+    if (navName) navName.textContent = user.name;
+    // Start the forms on what the account has now
+    const radio = [...avatarForm.elements.newAvatar].find(r => r.value === user.avatar);
+    if (radio) radio.checked = true;
+    nameField.value = user.name;
+  }
+  showUser();
+
+  if (!user.emailVerified) verifyNotice.classList.remove("hidden");
   wireResendVerification(
     document.getElementById("resendVerificationBtn"),
     document.getElementById("resendVerificationResult"),
-    async () => { await checkSession(); return csrfToken; },
+    user.email,
     () => {
-      verifyNotice?.classList.add("hidden");
+      verifyNotice.classList.add("hidden");
       showToast("Your email is already verified, so you're all set to book.", "success");
     }
   );
 
-  function updateUserInfo() {
-    if (currentAvatar) currentAvatar.src = loggedInUser.avatar;
-    const navAvatar = document.querySelector(".nav-avatar");
-    if (navAvatar) navAvatar.src = loggedInUser.avatar;
-    userInfo.innerHTML = `
-      <p><strong>Name:</strong> ${escapeHtml(loggedInUser.name)}</p>
-      <p><strong>Email:</strong> ${escapeHtml(loggedInUser.email)}</p>
-    `;
-    // Pre-select the user's current avatar in the picker
-    const currentRadio = [...document.querySelectorAll('input[name="newAvatar"]')]
-      .find(radio => radio.value === loggedInUser.avatar);
-    if (currentRadio) currentRadio.checked = true;
+  editAvatarBtn.addEventListener("click", () => {
+    const isHidden = avatarPicker.classList.toggle("hidden");
+    editAvatarBtn.setAttribute("aria-expanded", String(!isHidden));
+  });
+
+  wirePasswordToggle("toggleCurrentPassword", "currentPassword");
+  wirePasswordToggle("toggleNewPassword", "newPassword");
+
+  // The three small forms work the same way: send, then say how it went.
+  function wireForm(form, box, endpoint, { busy, fields, check, done }) {
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      box.replaceChildren();
+      const wrong = check?.();
+      if (wrong) {
+        showResult(box, wrong[0], "error", wrong[1]);
+        return;
+      }
+      const button = form.querySelector('button[type="submit"]');
+      setButtonLoading(button, busy);
+      try {
+        const { token, error } = await tokenFor(user.email);
+        if (error) {
+          showResult(box, error);
+        } else {
+          const formData = new FormData();
+          Object.entries(fields()).forEach(([key, value]) => formData.append(key, value));
+          formData.append("csrf_token", token);
+          const result = await callServer(endpoint, formData);
+          if (result.success) showResult(box, done(result), "success");
+          else showResult(box, result.error || "We couldn't save that. Please try again.", "error", result.code === "wrong_password" ? currentPassword : null);
+        }
+      } catch (err) {
+        console.error(`${endpoint} error:`, err);
+        showResult(box, NO_SERVER);
+      }
+      clearButtonLoading(button);
+    });
   }
 
+  wireForm(avatarForm, avatarMsg, "update_avatar", {
+    busy: "Saving...",
+    fields: () => ({ avatar: avatarForm.elements.newAvatar.value }),
+    done: () => {
+      user.avatar = avatarForm.elements.newAvatar.value;
+      showUser();
+      return "Avatar saved.";
+    }
+  });
+
+  wireForm(nameForm, nameMsg, "update_name", {
+    busy: "Saving...",
+    fields: () => ({ name: nameField.value }),
+    check: () => {
+      const name = nameField.value.trim();
+      if (!name) return ["Please enter your name.", nameField];
+      return isGoodName(name) ? null : [NAME_RULE, nameField];
+    },
+    done: result => {
+      user.name = result.name;
+      showUser();
+      return "Name saved. Bookings you've already made keep the old one.";
+    }
+  });
+
+  wireForm(passwordForm, passwordMsg, "change_password", {
+    busy: "Saving...",
+    fields: () => ({ current_password: currentPassword.value, new_password: newPassword.value }),
+    check: () => {
+      if (!currentPassword.value.trim()) return ["Please enter your current password.", currentPassword];
+      return newPassword.value.trim().length < 8 ? ["Your new password needs at least 8 characters.", newPassword] : null;
+    },
+    done: () => {
+      passwordForm.reset();
+      return "Password changed. We've logged out your other devices.";
+    }
+  });
+
+  // ── Bookings ──
   function bookingCard(b, withCancel) {
     const cancelledByCafe = b.status === "cancelled_by_cafe";
     return `
       <div class="booking-card${cancelledByCafe ? " is-cancelled" : ""}">
-        <p><strong>Date:</strong> ${escapeHtml(b.date)}</p>
-        <p><strong>Time:</strong> ${escapeHtml(b.start_time)} - ${escapeHtml(b.end_time)}</p>
-        <p><strong>People:</strong> ${escapeHtml(b.people)}</p>
+        <p><strong>${escapeHtml(prettyDate(b.date))}</strong></p>
+        <p>${escapeHtml(b.start_time)} to ${escapeHtml(b.end_time)}, ${escapeHtml(b.people)} ${Number(b.people) === 1 ? "person" : "people"}</p>
         ${cancelledByCafe ? `<span class="status-badge">Cancelled by the café</span>` : ""}
-        ${withCancel && !cancelledByCafe ? `<button class="cancelBtn" data-id="${escapeHtml(b.id)}">Cancel</button>` : ""}
+        ${withCancel && !cancelledByCafe ? `<button type="button" class="cancelBtn" data-id="${escapeHtml(b.id)}" aria-label="Cancel your booking on ${escapeHtml(prettyDate(b.date))}">Cancel</button>` : ""}
       </div>
     `;
   }
 
-  async function fetchBookingsFromServer() {
+  async function loadBookings() {
     upcomingContainer.innerHTML = `<div class="loading-state"><span class="spinner" aria-hidden="true"></span>Loading your bookings…</div>`;
     historyContainer.innerHTML = "";
-
     try {
-      const response = await fetch("Assets/PHP/get_bookings.php", { method: "POST" });
-      const result = await response.json();
-      if (result.success) {
-        remainingCancels = result.remaining_cancels ?? remainingCancels;
-        cancelLimit = result.cancel_limit ?? cancelLimit;
-        renderBookings(result.bookings);
-      } else {
-        upcomingContainer.innerHTML = "<p>We couldn't load your bookings. Please refresh the page.</p>";
-        historyContainer.innerHTML = "";
+      const result = await callServer("get_bookings");
+      if (result.status === 401) {
+        goToLogin();
+        return;
       }
+      if (!result.success) throw new Error(result.error);
+      remainingCancels = result.remaining_cancels;
+      cancelLimit = result.cancel_limit;
+      renderBookings(result.bookings);
     } catch (err) {
-      console.error("Fetch bookings error:", err);
-      upcomingContainer.innerHTML = "<p>We couldn't reach the server. Please try again in a moment.</p>";
-      historyContainer.innerHTML = "";
+      console.error("Couldn't load the bookings:", err);
+      upcomingContainer.innerHTML = `<p>We couldn't load your bookings.</p><button type="button" class="retryBtn">Try again</button>`;
     }
   }
 
@@ -124,13 +192,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     // "YYYY-MM-DD HH:MM" in café time, like the bookings themselves
     const cafe = cafeNow();
     const now = `${cafe.date} ${cafe.time}`;
-    const history = [];
-    upcomingBookings = [];
-
-    bookings.forEach(b => {
-      if (`${b.date} ${b.end_time}` > now) upcomingBookings.push(b);
-      else history.push(b);
-    });
+    upcomingBookings = bookings.filter(b => `${b.date} ${b.end_time}` > now);
+    const history = bookings.filter(b => `${b.date} ${b.end_time}` <= now);
 
     // Bookings that have already started stay in "Upcoming" until they end,
     // but can no longer be cancelled (cancel_booking.php enforces the same rule).
@@ -146,6 +209,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // One delegated listener survives every re-render of the list
   upcomingContainer.addEventListener("click", e => {
+    if (e.target.closest(".retryBtn")) {
+      loadBookings();
+      focusHeading(upcomingHeading);
+      return;
+    }
     const btn = e.target.closest(".cancelBtn");
     if (!btn) return;
 
@@ -154,7 +222,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (remainingCancels > 0) {
       cancelText.textContent =
-        `Cancel your booking on ${selectedBooking.date}, ${selectedBooking.start_time} - ${selectedBooking.end_time}? ` +
+        `${prettyDate(selectedBooking.date)}, ${selectedBooking.start_time} to ${selectedBooking.end_time}. ` +
         `You have ${remainingCancels} of ${cancelLimit} cancellations left this month.`;
       // Start on the safe choice, so Enter or Space can't cancel by accident
       openDialog(popup, closePopup);
@@ -163,113 +231,45 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Avatar change
-  if (changeAvatarForm) {
-    changeAvatarForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const newAvatar = document.querySelector('input[name="newAvatar"]:checked')?.value;
-      if (newAvatar) {
-        const formData = new FormData();
-        formData.append("avatar", newAvatar);
-        formData.append("csrf_token", csrfToken);
-
-        const submitBtn = changeAvatarForm.querySelector('button[type="submit"]');
-        setButtonLoading(submitBtn, "Updating...");
-
-        try {
-          const response = await fetch("Assets/PHP/update_avatar.php", {
-            method: "POST",
-            body: formData,
-          });
-          const result = await response.json();
-          clearButtonLoading(submitBtn);
-          if (result.success) {
-            loggedInUser.avatar = newAvatar;
-            updateUserInfo();
-            avatarMsg.innerHTML = `<p class="form-success">Avatar saved.</p>`;
-            setTimeout(() => avatarMsg.innerHTML = "", 3000);
-          } else {
-            avatarMsg.innerHTML = `<p class="form-error">${escapeHtml(result.error || "We couldn't save your avatar.")}</p>`;
-          }
-        } catch (err) {
-          console.error("Avatar update error:", err);
-          clearButtonLoading(submitBtn);
-          avatarMsg.innerHTML = `<p class="form-error">We couldn't reach the server. Please try again in a moment.</p>`;
-        }
-      }
-    });
+  // While a cancellation is being sent the dialog stays: closing it would look
+  // like it had been called off.
+  function keepBooking() {
+    if (popup.classList.contains("hidden") || confirmCancel.disabled) return;
+    closeDialog(popup);
+    selectedBooking = null;
   }
+  closePopup.addEventListener("click", keepBooking);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") keepBooking(); });
 
-  // Confirm Cancel
-  if (confirmCancel) {
-    confirmCancel.addEventListener("click", async () => {
-      if (!selectedBooking) return;
-      setButtonLoading(confirmCancel, "Cancelling...");
-      try {
-        const res = await fetch("Assets/PHP/cancel_booking.php", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            id: selectedBooking.id,
-            csrf_token: csrfToken
-          })
-        });
-
-        const result = await res.json();
-        clearButtonLoading(confirmCancel);
-        closeDialog(popup);
-        selectedBooking = null;
-        if (result.success) {
-          remainingCancels = result.remaining_cancels ?? Math.max(0, remainingCancels - 1);
-          showToast("Booking cancelled.", "success");
-        } else {
-          showToast("Couldn't cancel the booking. " + (result.error || "Please try again."), "error");
-        }
-        fetchBookingsFromServer();
-      } catch (err) {
-        console.error("Cancel booking error:", err);
-        clearButtonLoading(confirmCancel);
-        showToast("We couldn't reach the server. Please try again in a moment.", "error");
+  confirmCancel.addEventListener("click", async () => {
+    if (!selectedBooking) return;
+    setButtonLoading(confirmCancel, "Cancelling...");
+    closePopup.disabled = true;
+    let message;
+    let type = "error";
+    try {
+      const { token, error } = await tokenFor(user.email);
+      if (error) {
+        message = error;
+      } else {
+        const result = await callServer("cancel_booking", { id: selectedBooking.id, csrf_token: token });
+        type = result.success ? "success" : "error";
+        message = result.success ? "Booking cancelled." : result.error || "We couldn't cancel that booking. Please try again.";
       }
-    });
-  }
-
-  // Escape closes the confirm dialog
-  document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !popup.classList.contains("hidden")) {
-      closeDialog(popup);
-      selectedBooking = null;
+    } catch (err) {
+      console.error("Cancel booking error:", err);
+      message = NO_SERVER;
     }
+    clearButtonLoading(confirmCancel);
+    closePopup.disabled = false;
+    closeDialog(popup);
+    selectedBooking = null;
+    showToast(message, type);
+    focusHeading(upcomingHeading); // the button that opened the dialog is about to go
+    loadBookings();
   });
 
-  if (closePopup) {
-    closePopup.addEventListener("click", () => {
-      closeDialog(popup);
-      selectedBooking = null;
-    });
-  }
+  logoutBtn.addEventListener("click", () => logOut(logoutBtn));
 
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", async () => {
-      try {
-        const response = await fetch("Assets/PHP/logout.php", {
-          method: "POST",
-        });
-        const result = await response.json();
-        if (result.success) {
-          redirectWithMessage("Login.html", "logged_out");
-        } else {
-          showToast("We couldn't log you out. Please try again.", "error");
-        }
-      } catch (err) {
-        console.error("Logout error:", err);
-        showToast("We couldn't reach the server. Please try again in a moment.", "error");
-      }
-    });
-  }
-
-  updateUserInfo();
-  fetchBookingsFromServer();
+  loadBookings();
 });

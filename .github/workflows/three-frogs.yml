@@ -1,0 +1,77 @@
+# Checks for Three Frogs: the code, every endpoint and page on throwaway
+# databases, and the site in a real browser. It uses no secrets and deploys nothing.
+name: Three Frogs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Website/Three Frogs/**'
+      - '.github/workflows/three-frogs.yml'
+  pull_request:
+    paths:
+      - 'Website/Three Frogs/**'
+      - '.github/workflows/three-frogs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: three-frogs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MYSQL_PWD: root   # the runner image's public default, not a secret
+
+jobs:
+  checks:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: code and endpoints
+            run: bash tests/run-tests.sh
+          - part: browser
+            run: bash tests/browser-tests.sh --setup && bash tests/browser-tests.sh
+    defaults:
+      run:
+        working-directory: Website/Three Frogs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Website/Three Frogs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install Apache and PHP
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq apache2 libapache2-mod-php php-cli php-mysql php-mbstring
+      - name: Start the runner's own MySQL
+        run: sudo systemctl start mysql
+      - name: Point the site at it
+        run: |
+          cat > Assets/PHP/db_config.php <<'PHP'
+          <?php
+          define("DB_HOST", "127.0.0.1");
+          define("DB_PORT", 3306);
+          define("DB_USER", "root");
+          define("DB_PASS", "root");
+          define("DB_NAME", getenv("THREEFROGS_DB_NAME"));
+          define("SITE_URL", "http://localhost:8080");
+          PHP
+      - name: Run the ${{ matrix.part }} checks
+        run: ${{ matrix.run }}
+      - name: Keep the pictures if something looks wrong
+        if: failure() && matrix.part == 'browser'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: looks
+          path: Website/Three Frogs/tests/.tmp/looks
+          include-hidden-files: true   # .tmp starts with a dot
+          retention-days: 7

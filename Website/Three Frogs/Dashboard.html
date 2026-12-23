@@ -4,19 +4,22 @@
     <head>
 
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-        <title>User Dashboard | Three Frogs Boardgame</title>
+        <title>Your dashboard | Three Frogs Boardgame</title>
         <meta name="description" content="Your profile and bookings at Three Frogs Boardgame." />
         <meta name="author" content="Maximilliano Felix" />
+        <meta name="theme-color" content="#0c2418" />
 
         <!-- Open Graph Meta Tags -->
         <meta property="og:site_name" content="Three Frogs" />
-        <meta property="og:title" content="User Dashboard | Three Frogs Boardgame" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Your dashboard | Three Frogs Boardgame" />
         <meta property="og:description" content="Your profile and bookings at Three Frogs Boardgame." />
         <meta property="og:url" content="https://threefrogsboardgame.com/Dashboard.html" />
         <meta property="og:image" content="https://threefrogsboardgame.com/Assets/Images/Three%20Frogs%20Boardgame.jpg" />
+        <meta property="og:image:alt" content="The entrance of Three Frogs Boardgame, with the green, yellow and orange frog statue by the door" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="robots" content="noindex, follow" />
         
         <!-- Favicon Support -->
@@ -26,8 +29,8 @@
         <link rel="apple-touch-icon" href="Assets/Images/favicon_io/apple-touch-icon.png" />
         <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
-    <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+        <!-- Stylesheet -->
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-23" />
         <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     </head>
@@ -37,117 +40,154 @@
         <header>
             <nav class="navbar">
                 <a href="index.html" class="logo"><img src="Assets/Images/logo-mark.png" alt="" width="36" height="36" />Three Frogs</a>
-                <button class="nav-toggle" id="navToggle" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
-                <ul class="nav-links" id="navLinks"></ul>
+                <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
+                <ul class="nav-links" id="navLinks">
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="Booking.html">Booking</a></li>
+                    <li><a href="About.html">About</a></li>
+                </ul>
             </nav>
         </header>
 
-        <div id="dashboardLoadingState" class="loading-state">
-            <span class="spinner" aria-hidden="true"></span>
-            Loading your dashboard…
-        </div>
+        <main>
+            <noscript><p class="no-js">Your dashboard needs JavaScript. Please turn it on in your browser and reload the page. You can also email us at <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@<wbr>threefrogsboardgame.com</a>.</p></noscript>
 
-        <section class="dashboard-container hidden">
-            <h1>Your profile</h1>
-            
-            <div class="profile-head">
-                <div class="avatar-profile">
-                    <img id="currentAvatar" src="Assets/Images/Avatars/Clam.jpg" alt="Avatar" class="user-avatar" />
-                    <span class="edit-avatar" id="editAvatarBtn" title="Change avatar" role="button" tabindex="0" aria-label="Change avatar" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span>
-                </div>
-                <div id="userInfo"></div>
+            <div id="dashboardLoadingState" class="loading-state">
+                <span class="spinner" aria-hidden="true"></span>
+                Loading your dashboard…
             </div>
 
-            <div id="verifyNotice" class="notice-box hidden">
-                <h2>Please verify your email</h2>
-                <p>Check your inbox for the link we sent when you signed up. You can look around already, but you need to verify before you book a table.</p>
-                <button type="button" id="resendVerificationBtn">Resend email</button>
-                <p class="notice-result" id="resendVerificationResult"></p>
-            </div>
+            <section class="dashboard-container hidden">
+                <h1>Your profile</h1>
             
-            <div id="avatarChangeContainer" class="hidden">
-                <h2 class="avatar-heading">Change avatar</h2>
-                
-                <form id="changeAvatarForm" action="Assets/PHP/update_avatar.php" method="POST">
-                    <div class="avatar-scroll-wrapper">
-                        <div class="avatar-selection">
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Clam.jpg" checked />
-                                <img src="Assets/Images/Avatars/Clam.jpg" class="avatar-option" alt="Clam" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Cow.jpg" />
-                                <img src="Assets/Images/Avatars/Cow.jpg" class="avatar-option" alt="Cow" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Crab.jpg" />
-                                <img src="Assets/Images/Avatars/Crab.jpg" class="avatar-option" alt="Crab" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Dolphin.jpg" />
-                                <img src="Assets/Images/Avatars/Dolphin.jpg" class="avatar-option" alt="Dolphin" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Nemo.jpg" />
-                                <img src="Assets/Images/Avatars/Nemo.jpg" class="avatar-option" alt="Nemo" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Puffer.jpg" />
-                                <img src="Assets/Images/Avatars/Puffer.jpg" class="avatar-option" alt="Puffer" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Seahorse.jpg" />
-                                <img src="Assets/Images/Avatars/Seahorse.jpg" class="avatar-option" alt="Seahorse" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Sealion.jpg" />
-                                <img src="Assets/Images/Avatars/Sealion.jpg" class="avatar-option" alt="Sealion" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Shark.jpg" />
-                                <img src="Assets/Images/Avatars/Shark.jpg" class="avatar-option" alt="Shark" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Squid.jpg" />
-                                <img src="Assets/Images/Avatars/Squid.jpg" class="avatar-option" alt="Squid" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Stingray.jpg" />
-                                <img src="Assets/Images/Avatars/Stingray.jpg" class="avatar-option" alt="Stingray" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Turtle.jpg" />
-                                <img src="Assets/Images/Avatars/Turtle.jpg" class="avatar-option" alt="Turtle" />
-                            </label>
-                            <label>
-                                <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Whale.jpg" />
-                                <img src="Assets/Images/Avatars/Whale.jpg" class="avatar-option" alt="Whale" />
-                            </label>
-                        </div>
+                <div class="profile-head">
+                    <div class="avatar-profile">
+                        <img id="currentAvatar" src="Assets/Images/Avatars/Clam.jpg" alt="Your avatar" width="96" height="96" class="user-avatar" />
+                        <button type="button" class="edit-avatar" id="editAvatarBtn" title="Change avatar" aria-label="Change avatar" aria-controls="avatarChangeContainer" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></button>
                     </div>
-                    
-                    <button type="submit">Save avatar</button>
-                </form>
-
-                <div id="avatarUpdateMessage"></div>
-            </div>
-
-            <h2>Upcoming bookings</h2>
-            <div id="upcomingBookings"></div>
-
-            <h2>Past bookings</h2>
-            <div id="bookingHistory"></div>
-
-            <div id="cancelPopup" class="cancel-popup hidden" role="dialog" aria-modal="true" aria-labelledby="cancelText">
-                <div class="popup-content">
-                    <p id="cancelText"></p>
-                    <button id="confirmCancel" class="popup-btn">Yes, cancel it</button>
-                    <button id="closePopup" class="popup-btn cancel">Keep it</button>
+                    <div id="userInfo"></div>
                 </div>
-            </div>
 
-            <button id="logoutBtn">Log out</button>
-        </section>
+                <div id="verifyNotice" class="notice-box hidden">
+                    <h2>Please verify your email</h2>
+                    <p>Check your inbox for the link we sent when you signed up. You can look around already, but you need to verify before you book a table.</p>
+                    <button type="button" id="resendVerificationBtn">Resend email</button>
+                    <p class="notice-result" id="resendVerificationResult"></p>
+                </div>
+            
+                <div id="avatarChangeContainer" class="hidden">
+                    <h2 class="avatar-heading">Change avatar</h2>
+                
+                    <form id="changeAvatarForm" action="Assets/PHP/update_avatar.php" method="POST">
+                        <div class="avatar-scroll-wrapper">
+                            <div class="avatar-selection">
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Clam.jpg" checked />
+                                    <img src="Assets/Images/Avatars/Clam.jpg" class="avatar-option" alt="Clam" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Cow.jpg" />
+                                    <img src="Assets/Images/Avatars/Cow.jpg" class="avatar-option" alt="Cow" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Crab.jpg" />
+                                    <img src="Assets/Images/Avatars/Crab.jpg" class="avatar-option" alt="Crab" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Dolphin.jpg" />
+                                    <img src="Assets/Images/Avatars/Dolphin.jpg" class="avatar-option" alt="Dolphin" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Nemo.jpg" />
+                                    <img src="Assets/Images/Avatars/Nemo.jpg" class="avatar-option" alt="Nemo" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Puffer.jpg" />
+                                    <img src="Assets/Images/Avatars/Puffer.jpg" class="avatar-option" alt="Puffer" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Seahorse.jpg" />
+                                    <img src="Assets/Images/Avatars/Seahorse.jpg" class="avatar-option" alt="Seahorse" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Sealion.jpg" />
+                                    <img src="Assets/Images/Avatars/Sealion.jpg" class="avatar-option" alt="Sealion" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Shark.jpg" />
+                                    <img src="Assets/Images/Avatars/Shark.jpg" class="avatar-option" alt="Shark" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Squid.jpg" />
+                                    <img src="Assets/Images/Avatars/Squid.jpg" class="avatar-option" alt="Squid" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Stingray.jpg" />
+                                    <img src="Assets/Images/Avatars/Stingray.jpg" class="avatar-option" alt="Stingray" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Turtle.jpg" />
+                                    <img src="Assets/Images/Avatars/Turtle.jpg" class="avatar-option" alt="Turtle" width="60" height="60" />
+                                </label>
+                                <label>
+                                    <input type="radio" name="newAvatar" value="Assets/Images/Avatars/Whale.jpg" />
+                                    <img src="Assets/Images/Avatars/Whale.jpg" class="avatar-option" alt="Whale" width="60" height="60" />
+                                </label>
+                            </div>
+                        </div>
+                    
+                        <button type="submit">Save avatar</button>
+                    </form>
+
+                    <div id="avatarUpdateMessage" role="status"></div>
+                </div>
+
+                <details class="account-edit">
+                    <summary>Change your name</summary>
+                    <form id="changeNameForm" action="Assets/PHP/update_name.php" method="POST" novalidate>
+                        <label for="newName">Name</label>
+                        <input type="text" id="newName" name="name" maxlength="100" autocomplete="name" required />
+                        <button type="submit">Save name</button>
+                    </form>
+                    <div id="nameUpdateMessage" role="status"></div>
+                </details>
+
+                <details class="account-edit">
+                    <summary>Change your password</summary>
+                    <form id="changePasswordForm" action="Assets/PHP/change_password.php" method="POST" novalidate>
+                        <label for="currentPassword">Current password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="currentPassword" name="current_password" autocomplete="current-password" required />
+                            <button type="button" id="toggleCurrentPassword" class="toggle-password" aria-label="Show password" aria-pressed="false"></button>
+                        </div>
+                        <label for="newPassword">New password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="newPassword" name="new_password" autocomplete="new-password" placeholder="At least 8 characters" required />
+                            <button type="button" id="toggleNewPassword" class="toggle-password" aria-label="Show password" aria-pressed="false"></button>
+                        </div>
+                        <button type="submit">Save password</button>
+                    </form>
+                    <div id="passwordUpdateMessage" role="status"></div>
+                </details>
+
+                <h2 id="upcomingHeading">Upcoming bookings</h2>
+                <div id="upcomingBookings"></div>
+
+                <h2>Past bookings</h2>
+                <div id="bookingHistory"></div>
+
+                <div id="cancelPopup" class="cancel-popup hidden" role="dialog" aria-modal="true" aria-labelledby="cancelTitle" aria-describedby="cancelText">
+                    <div class="popup-content">
+                        <h2 id="cancelTitle">Cancel this booking?</h2>
+                            <p id="cancelText"></p>
+                        <button type="button" id="confirmCancel" class="popup-btn">Yes, cancel it</button>
+                        <button type="button" id="closePopup" class="popup-btn cancel">Keep it</button>
+                    </div>
+                </div>
+
+                <button type="button" id="logoutBtn">Log out</button>
+            </section>
+        </main>
 
         <footer>
             <p>&copy; <span class="copyright-years">2025–2026</span> Three Frogs Boardgame Surabaya</p>
@@ -156,11 +196,11 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
         
-        <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Loading.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Verify.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Dashboard.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Loading.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Verify.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Dashboard.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-23"></script>
 
     </body>
 

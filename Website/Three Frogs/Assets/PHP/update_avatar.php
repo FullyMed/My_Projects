@@ -39,23 +39,7 @@ if (empty($newAvatar)) {
     exit;
 }
 
-$allowedAvatars = [
-    "Assets/Images/Avatars/Clam.jpg",
-    "Assets/Images/Avatars/Cow.jpg",
-    "Assets/Images/Avatars/Crab.jpg",
-    "Assets/Images/Avatars/Dolphin.jpg",
-    "Assets/Images/Avatars/Nemo.jpg",
-    "Assets/Images/Avatars/Puffer.jpg",
-    "Assets/Images/Avatars/Seahorse.jpg",
-    "Assets/Images/Avatars/Sealion.jpg",
-    "Assets/Images/Avatars/Shark.jpg",
-    "Assets/Images/Avatars/Squid.jpg",
-    "Assets/Images/Avatars/Stingray.jpg",
-    "Assets/Images/Avatars/Turtle.jpg",
-    "Assets/Images/Avatars/Whale.jpg"
-];
-
-if (!in_array($newAvatar, $allowedAvatars)) {
+if (!in_array($newAvatar, AVATARS, true)) {
     http_response_code(400);
     echo json_encode([
         "success" => false,

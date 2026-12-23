@@ -4,19 +4,22 @@
     <head>
 
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-        <title>Booking | Three Frogs Boardgame</title>
-        <meta name="description" content="Book a table at Three Frogs Boardgame in Surabaya." />
+        <title>Book a table | Three Frogs Boardgame</title>
+        <meta name="description" content="Book a table at Three Frogs Boardgame in Surabaya. We're open every day, 12:00 to 22:00, with four tables for up to eight people each." />
         <meta name="author" content="Maximilliano Felix" />
+        <meta name="theme-color" content="#0c2418" />
 
         <!-- Open Graph Meta Tags -->
         <meta property="og:site_name" content="Three Frogs" />
-        <meta property="og:title" content="Booking | Three Frogs Boardgame" />
-        <meta property="og:description" content="Book a table at Three Frogs Boardgame in Surabaya." />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Book a table | Three Frogs Boardgame" />
+        <meta property="og:description" content="Book a table at Three Frogs Boardgame in Surabaya. We're open every day, 12:00 to 22:00, with four tables for up to eight people each." />
         <meta property="og:url" content="https://threefrogsboardgame.com/Booking.html" />
         <meta property="og:image" content="https://threefrogsboardgame.com/Assets/Images/Three%20Frogs%20Boardgame.jpg" />
+        <meta property="og:image:alt" content="The entrance of Three Frogs Boardgame, with the green, yellow and orange frog statue by the door" />
+        <meta name="twitter:card" content="summary_large_image" />
         <link rel="canonical" href="https://threefrogsboardgame.com/Booking.html" />
         
         <!-- Favicon Support -->
@@ -26,8 +29,8 @@
         <link rel="apple-touch-icon" href="Assets/Images/favicon_io/apple-touch-icon.png" />
         <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
-    <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+        <!-- Stylesheet -->
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-23" />
         <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     </head>
@@ -37,68 +40,82 @@
         <header>
             <nav class="navbar">
                 <a href="index.html" class="logo"><img src="Assets/Images/logo-mark.png" alt="" width="36" height="36" />Three Frogs</a>
-                <button class="nav-toggle" id="navToggle" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
-                <ul class="nav-links" id="navLinks"></ul>
+                <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
+                <ul class="nav-links" id="navLinks">
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="Booking.html" aria-current="page">Booking</a></li>
+                    <li><a href="About.html">About</a></li>
+                </ul>
             </nav>
         </header>
 
-        <div id="bookingLoadingState" class="loading-state">
-            <span class="spinner" aria-hidden="true"></span>
-            One moment…
-        </div>
+        <main>
+            <noscript><p class="no-js">Booking a table needs JavaScript. Please turn it on in your browser and reload the page. You can also email us at <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@<wbr>threefrogsboardgame.com</a>.</p></noscript>
 
-        <div id="authPopup" class="popup hidden" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle">
-            <div class="popup-content">
-              <h2 id="authPopupTitle">Please log in first</h2>
-              <p>You need an account to book a table. It's free.</p>
-              <div class="popup-buttons">
-                <button type="button" id="authPopupLoginBtn">Log in</button>
-                <button type="button" id="authPopupSignupBtn">Sign up</button>
-              </div>
-              <p class="popup-leave"><a href="index.html">Back to the home page</a></p>
+            <div id="bookingLoadingState" class="loading-state">
+                <span class="spinner" aria-hidden="true"></span>
+                One moment…
             </div>
-        </div>
 
-        <div id="verifyNotice" class="notice-box hidden">
-            <h2>Please verify your email to book</h2>
-            <p>We sent a verification link to <strong id="verifyNoticeEmail"></strong> when you signed up. Open it, then come back to this page.</p>
-            <button type="button" id="resendVerificationBtn">Resend email</button>
-            <p class="notice-result" id="resendVerificationResult"></p>
-        </div>
-
-        <section class="booking-form hidden">
-            <h1>Book a table</h1>
-            <p class="booking-hint">We're open every day, 12:00–22:00. A table seats up to 8, and you can book up to 30 days ahead (3 upcoming bookings at a time).</p>
-
-            <form id="bookingForm">
-                <label for="name">Name for the booking</label>
-                <input type="text" id="name" maxlength="100" autocomplete="name" required />
-
-                <label for="email">Email</label>
-                <input type="email" id="email" required />
-
-                <label for="date">Date</label>
-                <input type="date" id="date" required />
-
-                <div class="field-row">
-                    <div>
-                        <label for="start-time">Start time</label>
-                        <input type="time" id="start-time" min="12:00" max="22:00" required />
-                    </div>
-                    <div>
-                        <label for="end-time">End time</label>
-                        <input type="time" id="end-time" min="12:00" max="22:00" required />
-                    </div>
+            <div id="authPopup" class="popup hidden" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle">
+                <div class="popup-content">
+                  <h2 id="authPopupTitle">Please log in first</h2>
+                  <p>You need an account to book a table. It's free.</p>
+                  <div class="popup-buttons">
+                    <button type="button" id="authPopupLoginBtn">Log in</button>
+                    <button type="button" id="authPopupSignupBtn">Sign up</button>
+                  </div>
+                  <p class="popup-leave"><a href="index.html">Back to the home page</a></p>
                 </div>
+            </div>
 
-                <label for="people">Number of people</label>
-                <input type="number" id="people" min="1" max="8" step="1" required />
+            <div id="verifyNotice" class="notice-box hidden">
+                <h1>Please verify your email to book</h1>
+                <p>We sent a verification link to <strong id="verifyNoticeEmail"></strong> when you signed up. Open it, then come back to this page.</p>
+                <button type="button" id="resendVerificationBtn">Resend email</button>
+                <p class="notice-result" id="resendVerificationResult"></p>
+            </div>
 
-                <button type="submit">Book table</button>
-            </form>
+            <section class="booking-form hidden">
+                <h1>Book a table</h1>
+                <p class="booking-hint">We're open every day, 12:00–22:00. A table seats up to 8, and you can book up to 30 days ahead (3 upcoming bookings at a time).</p>
 
-            <div id="bookingResult"></div>
-        </section>
+                <form id="bookingForm" method="post" novalidate>
+                    <label for="name">Name for the booking</label>
+                    <input type="text" id="name" maxlength="100" autocomplete="name" required />
+
+                    <label for="email">Email</label>
+                    <input type="email" id="email" autocomplete="email" required />
+
+                    <label for="date">Date</label>
+                    <input type="date" id="date" required />
+
+                    <!-- Booking.js fills this in once there's a date -->
+                    <div class="hours" role="group" aria-labelledby="bookingHoursHint">
+                        <p id="bookingHoursHint" aria-live="polite">Pick a date to see which hours still have a free table.</p>
+                        <ul id="bookingHours"></ul>
+                    </div>
+
+                    <div class="field-row">
+                        <div>
+                            <label for="start-time">Start time</label>
+                            <input type="time" id="start-time" min="12:00" max="22:00" required />
+                        </div>
+                        <div>
+                            <label for="end-time">End time</label>
+                            <input type="time" id="end-time" min="12:00" max="22:00" required />
+                        </div>
+                    </div>
+
+                    <label for="people">Number of people</label>
+                    <input type="number" id="people" min="1" max="8" step="1" inputmode="numeric" required />
+
+                    <button type="submit">Book table</button>
+                </form>
+
+                <div id="bookingResult" role="alert"></div>
+            </section>
+        </main>
 
         <footer>
             <p>&copy; <span class="copyright-years">2025–2026</span> Three Frogs Boardgame Surabaya</p>
@@ -107,11 +124,11 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
         
-        <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Loading.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Verify.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Booking.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Loading.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Verify.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Booking.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-23"></script>
 
     </body>
 

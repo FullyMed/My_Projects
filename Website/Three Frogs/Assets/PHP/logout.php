@@ -5,6 +5,18 @@ header("Content-Type: application/json");
 ini_set('display_errors', 0);
 error_reporting(E_ALL);
 
+// POST only: a link or a picture on another site could send a GET and log
+// someone out without them asking.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    header("Allow: POST");
+    echo json_encode([
+        "success" => false,
+        "error" => "Use the \"Log out\" button to log out."
+    ]);
+    exit;
+}
+
 if (!secure_session_start()) {
     http_response_code(500);
     echo json_encode([

@@ -4,20 +4,24 @@
     <head>
 
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
         <title>Boardgame Collection | Three Frogs Boardgame</title>
         <meta name="description" content="Browse over 200 board games at Three Frogs Boardgame in Surabaya." />
         <meta name="author" content="Maximilliano Felix" />
+        <meta name="theme-color" content="#0c2418" />
 
         <!-- Open Graph Meta Tags -->
         <meta property="og:site_name" content="Three Frogs" />
+        <meta property="og:type" content="website" />
         <meta property="og:title" content="Boardgame Collection | Three Frogs Boardgame" />
         <meta property="og:description" content="Browse over 200 board games at Three Frogs Boardgame in Surabaya." />
         <meta property="og:url" content="https://threefrogsboardgame.com/Collection.html" />
         <meta property="og:image" content="https://threefrogsboardgame.com/Assets/Images/Three%20Frogs%20Boardgame.jpg" />
-        <link rel="canonical" href="https://threefrogsboardgame.com/Collection.html" />
+        <meta property="og:image:alt" content="The entrance of Three Frogs Boardgame, with the green, yellow and orange frog statue by the door" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <!-- Only for people who are logged in, so there is nothing here for a search engine -->
+        <meta name="robots" content="noindex, follow" />
 
         <!-- Favicon Support -->
         <link rel="icon" type="image/png" sizes="32x32" href="Assets/Images/favicon_io/favicon-32x32.png" />
@@ -26,8 +30,8 @@
         <link rel="apple-touch-icon" href="Assets/Images/favicon_io/apple-touch-icon.png" />
         <link rel="manifest" href="Assets/Images/favicon_io/site.webmanifest" />
 
-    <!-- Stylesheet -->
-        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-22" />
+        <!-- Stylesheet -->
+        <link rel="stylesheet" href="Assets/CSS/Boardgame.css?v=2026-12-23" />
         <link rel="preload" href="Assets/Fonts/SchibstedGrotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     </head>
@@ -37,8 +41,12 @@
         <header>
             <nav class="navbar">
                 <a href="index.html" class="logo"><img src="Assets/Images/logo-mark.png" alt="" width="36" height="36" />Three Frogs</a>
-                <button class="nav-toggle" id="navToggle" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
-                <ul class="nav-links" id="navLinks"></ul>
+                <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-label="Open navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
+                <ul class="nav-links" id="navLinks">
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="Booking.html">Booking</a></li>
+                    <li><a href="About.html">About</a></li>
+                </ul>
             </nav>
         </header>
 
@@ -47,6 +55,8 @@
                 <h1>All our games</h1>
                 <p>Every game on our shelves. Search by name, or tell us how many of you there are and how long you've got.</p>
             </div>
+
+            <noscript><p class="no-js">The game list needs JavaScript. Please turn it on in your browser and reload the page. You can also email us at <a href="mailto:threefrogs@threefrogsboardgame.com">threefrogs@<wbr>threefrogsboardgame.com</a>.</p></noscript>
 
             <div class="search-filter-bar">
                 <label for="searchInput">Search
@@ -150,10 +160,10 @@
 
         <button id="scrollTopBtn" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
         
-        <script src="Assets/JS/Notify.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Games.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Boardgame.js?v=2026-12-22"></script>
-        <script src="Assets/JS/Navbar.js?v=2026-12-22"></script>
+        <script src="Assets/JS/Notify.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Games.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Boardgame.js?v=2026-12-23"></script>
+        <script src="Assets/JS/Navbar.js?v=2026-12-23"></script>
 
     </body>
 

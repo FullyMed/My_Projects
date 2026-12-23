@@ -18,8 +18,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     const formData = new FormData();
     formData.append("token", token);
-    const response = await fetch("Assets/PHP/verify_email.php", { method: "POST", body: formData });
-    const result = await response.json();
+    const result = await callServer("verify_email", formData);
 
     if (result.success) {
       show(`

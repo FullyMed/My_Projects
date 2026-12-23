@@ -300,7 +300,7 @@
       const link = `Collection.html?players=${players}&time=${time}`;
       count.innerHTML = loggedIn
         ? `${fits}. <a href="${link}">See them all in the collection</a>.`
-        : `${fits}. <a href="Login.html?next=Collection.html">Log in</a> to see all of them.`;
+        : `${fits}. <a href="Login.html?next=${encodeURIComponent(link)}">Log in</a> to see all of them.`;
     }
 
     form.addEventListener("change", update);

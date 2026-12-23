@@ -5,3 +5,6 @@ tests/.tmp/
 
 # Production database config for Hostinger (real password). Never commit it.
 db_config.hostinger.php
+
+# Built by tools/build-release.py
+release/

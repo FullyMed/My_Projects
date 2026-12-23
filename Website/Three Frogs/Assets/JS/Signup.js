@@ -1,101 +1,68 @@
-document.addEventListener("DOMContentLoaded", async () => {
-  let csrfToken = null;
-
-  // Function to check session via backend
-  async function checkSession() {
-    try {
-      const result = await fetchSession();
-      csrfToken = result.csrfToken || null;
-      return result.loggedIn ? result.user : null;
-    } catch (error) {
-      console.error("Session check failed:", error);
-      return null;
-    }
-  }
-
-  // Check if user is already logged in
-  const currentUser = await checkSession();
-  if (currentUser) {
-    window.location.href = "index.html";
-    return;
-  }
-
-  // Handle signup form submission
+document.addEventListener("DOMContentLoaded", () => {
   const signupForm = document.getElementById("signupForm");
   const resultBox = document.getElementById("signupResult");
+  const nameField = document.getElementById("signupName");
+  const emailField = document.getElementById("signupEmail");
+  const passwordField = document.getElementById("signupPassword");
+  let signingUp = false;
 
-  function validateEmail(email) {
-    const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return re.test(email);
-  }
-
-  if (signupForm) {
-    signupForm.addEventListener("submit", async function (e) {
-      e.preventDefault();
-
-      const email = document.getElementById("signupEmail").value;
-      if (!validateEmail(email)) {
-        resultBox.innerHTML = `<p class="form-error"><strong>That email address doesn't look right.</strong></p>`;
-        return;
-      }
-
-      const name = document.getElementById("signupName").value.trim().replace(/\s+/g, " ");
-      if (!name) {
-        resultBox.innerHTML = `<p class="form-error"><strong>Please enter your name.</strong></p>`;
-        return;
-      }
-      // Same rule as signup.php: letters (any language), spaces, ' ’ - .
-      if (!/^\p{L}[\p{L}\p{M} '’.\-]*$/u.test(name)) {
-        resultBox.innerHTML = `<p class="form-error"><strong>Names can use letters, spaces, apostrophes ('), hyphens (-) and periods (.), and have to start with a letter.</strong></p>`;
-        return;
-      }
-
-      const password = document.getElementById("signupPassword").value;
-      if (password.length < 8) {
-        resultBox.innerHTML = `<p class="form-error"><strong>Your password needs at least 8 characters.</strong></p>`;
-        return;
-      }
-
-      // Always re-fetch — see the matching comment in Login.js (parallel
-      // first-visit session checks can leave a token from a discarded session).
-      const submitBtn = signupForm.querySelector('button[type="submit"]');
-      setButtonLoading(submitBtn, "Signing up...");
-      await checkSession();
-
-      const formData = new FormData(signupForm);
-      if (csrfToken) formData.append("csrf_token", csrfToken);
-
-      try {
-        const response = await fetch("Assets/PHP/signup.php", {
-          method: "POST",
-          body: formData,
-        });
-
-        const result = await response.json();
-
-        if (result.success) {
-          const emailNote = result.verificationEmailSent
-            ? `We've sent a verification link to <strong>${escapeHtml(email)}</strong>. Open it before your first booking.`
-            : `Please verify your email before your first booking. You can ask for the link on your Dashboard.`;
-          resultBox.innerHTML = `
-            <h2>Welcome, ${escapeHtml(result.user.name)}!</h2>
-            <p>${emailNote}</p>
-            <p>Taking you to your dashboard…</p>
-          `;
-          setTimeout(() => window.location.href = "Dashboard.html", 3500);
-          signupForm.reset();
-        } else {
-          clearButtonLoading(submitBtn);
-          resultBox.innerHTML = `<p class="form-error"><strong>${escapeHtml(result.error || "We couldn't create your account. Please try again.")}</strong></p>`;
-        }
-      } catch (err) {
-        clearButtonLoading(submitBtn);
-        resultBox.innerHTML = `<p class="form-error"><strong>We couldn't reach the server. Please try again in a moment.</strong></p>`;
-        console.error("Signup error:", err);
-      }
-    });
-  }
-
-  // Show/hide password button (Notify.js)
   wirePasswordToggle("toggleSignupPassword", "signupPassword");
+
+  // Already logged in: nothing to do here
+  fetchSession()
+    .then(session => { if (session.loggedIn && !signingUp) window.location.href = "index.html"; })
+    .catch(err => console.error("Session check failed:", err));
+
+  signupForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    resultBox.replaceChildren();
+
+    const name = nameField.value.trim().replace(/\s+/g, " ");
+    if (!name) {
+      showResult(resultBox, "Please enter your name.", "error", nameField);
+      return;
+    }
+    if (!isGoodName(name)) {
+      showResult(resultBox, NAME_RULE, "error", nameField);
+      return;
+    }
+    const email = emailField.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showResult(resultBox, "That email address doesn't look right.", "error", emailField);
+      return;
+    }
+    if (passwordField.value.trim().length < 8) {
+      showResult(resultBox, "Your password needs at least 8 characters.", "error", passwordField);
+      return;
+    }
+
+    const submitBtn = signupForm.querySelector('button[type="submit"]');
+    setButtonLoading(submitBtn, "Signing up...");
+    signingUp = true;
+    try {
+      const session = await fetchSession({ fresh: true });
+      const formData = new FormData(signupForm);
+      formData.append("csrf_token", session.csrfToken);
+      const result = await callServer("signup", formData);
+      if (result.success) {
+        const emailNote = result.verificationEmailSent
+          ? `We've sent a verification link to <strong>${escapeHtml(email)}</strong>. Open it before your first booking.`
+          : `Please verify your email before your first booking. You can ask for the link on your Dashboard.`;
+        resultBox.innerHTML = `
+          <h2>Welcome, ${escapeHtml(result.user.name)}!</h2>
+          <p>${emailNote}</p>
+          <p>Taking you to your dashboard…</p>
+        `;
+        signupForm.reset();
+        setTimeout(() => { window.location.href = "Dashboard.html"; }, 3500);
+        return; // the button stays off: the account exists now
+      }
+      showResult(resultBox, result.error || "We couldn't create your account. Please try again.");
+    } catch (err) {
+      console.error("Signup error:", err);
+      showResult(resultBox, "We couldn't reach the server. Please try again in a moment.");
+    }
+    signingUp = false;
+    clearButtonLoading(submitBtn);
+  });
 });

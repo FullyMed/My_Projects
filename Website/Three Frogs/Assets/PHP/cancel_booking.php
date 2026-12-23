@@ -124,7 +124,9 @@ if ($cancelCount >= $cancelLimit) {
 
 $conn->begin_transaction();
 
-$deleteStmt = $conn->prepare("DELETE FROM bookings WHERE id = ? AND email = ?");
+// Still active: staff could have cancelled it a moment ago, and then the record
+// has to stay (and must not use up one of the customer's cancellations).
+$deleteStmt = $conn->prepare("DELETE FROM bookings WHERE id = ? AND email = ? AND status = 'active'");
 $deleteStmt->bind_param("is", $bookingId, $email);
 $deleteStmt->execute();
 $deleted = $deleteStmt->affected_rows;

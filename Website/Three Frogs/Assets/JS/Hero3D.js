@@ -649,7 +649,8 @@ export function startStory({ canvas, getProgress, getFrame, lite = false, onRead
     if (on && !rafId) { last = 0; rafId = requestAnimationFrame(frame); }
     if (!on && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   }
-  const sync = () => setRunning(visible && !document.hidden);
+  let lost = false;
+  const sync = () => setRunning(visible && !document.hidden && !lost);
   const io = new IntersectionObserver(entries => {
     visible = entries.some(e => e.isIntersecting);
     sync();
@@ -658,9 +659,15 @@ export function startStory({ canvas, getProgress, getFrame, lite = false, onRead
   document.addEventListener("visibilitychange", sync);
 
   canvas.addEventListener("webglcontextlost", e => {
-    e.preventDefault();
-    setRunning(false);
+    e.preventDefault(); // lets the browser give it back
+    lost = true;
+    sync();
     onFail(new Error("WebGL context lost"));
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    lost = false;
+    ready = false; // the next frame calls onReady() again
+    sync();
   });
 
   sync();
@@ -669,6 +676,7 @@ export function startStory({ canvas, getProgress, getFrame, lite = false, onRead
       setRunning(false);
       io.disconnect();
       resizeObserver.disconnect();
+      window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointer);
       document.removeEventListener("visibilitychange", sync);
       renderer.dispose();

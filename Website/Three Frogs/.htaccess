@@ -13,6 +13,13 @@
   RewriteCond %{HTTPS} off
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Our own notes, tests, tools and database files, in case they ever get uploaded
+  RewriteRule ^(tests|tools|release|Data)(/|$) - [F]
+
+  # CSS and JS links carry ?v=<date>, so that exact address never changes
+  RewriteCond %{QUERY_STRING} ^v=[0-9-]+$
+  RewriteRule \.(css|js)$ - [E=VERSIONED:1]
 </IfModule>
 
 # Custom error pages.
@@ -27,10 +34,33 @@ ErrorDocument 404 /404.html
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 </IfModule>
 
+# How long browsers may keep a file without asking again. Pages and PHP answers
+# are always checked, so a deploy shows up at once.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|xml|txt|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "no-cache"
+    Header set Cache-Control "public, max-age=31536000, immutable" env=VERSIONED
+  </FilesMatch>
+  # Three.js has its version in the file name
+  <FilesMatch "^three-[0-9.]+\.module\.min\.js$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.woff2$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "\.(jpe?g|png|webp|avif|ico|svg)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>
+
 # Self-hosted fonts get the right type, and text files (HTML, CSS, JS,
 # including the 760 KB Three.js file on the home page) go out compressed.
 <IfModule mod_mime.c>
   AddType font/woff2 .woff2
+  AddType application/manifest+json .webmanifest
 </IfModule>
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml
@@ -46,10 +76,10 @@ Options -Indexes
   Require all denied
 </FilesMatch>
 
-<FilesMatch "\.(xlsx|sql|log|md|env)$">
+<FilesMatch "\.(xlsx|sql|log|md|env|sh|py|mjs|template)$">
   Require all denied
 </FilesMatch>
 
-<FilesMatch "^(\.git|\.gitignore)">
+<FilesMatch "^\.(git|ht)">
   Require all denied
 </FilesMatch>

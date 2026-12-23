@@ -19,12 +19,9 @@ if (empty($token) || empty($newPassword)) {
     respond(400, ["success" => false, "error" => "Please open the full link from your email and enter a new password."]);
 }
 
-if (strlen($newPassword) < 8) {
-    respond(400, ["success" => false, "error" => "Your password needs at least 8 characters."]);
-}
-
-if (strlen($newPassword) > MAX_PASSWORD_BYTES) {
-    respond(400, ["success" => false, "error" => "That password is too long (" . MAX_PASSWORD_BYTES . " characters max)."]);
+$passwordProblem = password_problem($newPassword);
+if ($passwordProblem !== null) {
+    respond(400, ["success" => false, "error" => $passwordProblem]);
 }
 
 $ip = client_ip();

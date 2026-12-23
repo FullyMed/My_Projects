@@ -16,8 +16,25 @@
 
 // bcrypt only reads the first 72 bytes of a password, so a longer one would be
 // cut off without a word. New passwords are capped here (signup.php,
-// forgot_password.php); login.php still takes longer ones from older accounts.
+// forgot_password.php, change_password.php); login.php still takes longer ones from older accounts.
 const MAX_PASSWORD_BYTES = 72;
+
+// The pictures an account can pick from (Signup.html and Dashboard.html show them)
+const AVATARS = [
+    "Assets/Images/Avatars/Clam.jpg",
+    "Assets/Images/Avatars/Cow.jpg",
+    "Assets/Images/Avatars/Crab.jpg",
+    "Assets/Images/Avatars/Dolphin.jpg",
+    "Assets/Images/Avatars/Nemo.jpg",
+    "Assets/Images/Avatars/Puffer.jpg",
+    "Assets/Images/Avatars/Seahorse.jpg",
+    "Assets/Images/Avatars/Sealion.jpg",
+    "Assets/Images/Avatars/Shark.jpg",
+    "Assets/Images/Avatars/Squid.jpg",
+    "Assets/Images/Avatars/Stingray.jpg",
+    "Assets/Images/Avatars/Turtle.jpg",
+    "Assets/Images/Avatars/Whale.jpg"
+];
 
 function secure_session_start(): bool {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -27,6 +44,9 @@ function secure_session_start(): bool {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['SERVER_PORT'] ?? '') == 443)
         || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+
+    // Only accept session ids this server made, never one picked by someone else
+    ini_set('session.use_strict_mode', '1');
 
     session_set_cookie_params([
         'lifetime' => 0,
@@ -79,21 +99,58 @@ function text_field(array $source, string $key): string {
     return is_string($value) ? $value : '';
 }
 
-// Whether this session's login still counts. A password reset bumps
-// users.session_version (forgot_password.php), so every session that logged in
-// before it no longer matches and is ended here, on whatever device it is.
+// An account's name, tidied up ("Siti   Nur'aini" becomes "Siti Nur'aini").
+// Returns [name, null], or [null, what's wrong with it].
+// Letters from any language (incl. accents), plus spaces, apostrophes, hyphens
+// and periods between them, e.g. "Nur'aini", "Jean-Luc", "M. Rizky".
+// Keep in sync with isGoodName() in Notify.js and the hint in Signup.html.
+function clean_name(string $raw): array {
+    // Text that isn't valid UTF-8 (e.g. a client sending Latin-1) would make
+    // the /u patterns below return null
+    if (!mb_check_encoding($raw, 'UTF-8')) {
+        return [null, "That name has characters we can't accept."];
+    }
+    $name = trim(preg_replace('/\s+/u', ' ', $raw));
+    if ($name === '') {
+        return [null, "Please enter your name."];
+    }
+    if (mb_strlen($name) > 100) {
+        return [null, "That name is too long (100 characters max)."];
+    }
+    if (!preg_match("/^\p{L}[\p{L}\p{M} '’.\-]*$/u", $name)) {
+        return [null, "Names can use letters, spaces, apostrophes ('), hyphens (-) and periods (.), and have to start with a letter."];
+    }
+    return [$name, null];
+}
+
+// What's wrong with a new password, or null if it's fine.
+function password_problem(string $password): ?string {
+    if (strlen($password) < 8) {
+        return "Your password needs at least 8 characters.";
+    }
+    if (strlen($password) > MAX_PASSWORD_BYTES) {
+        return "That password is too long (" . MAX_PASSWORD_BYTES . " characters max).";
+    }
+    return null;
+}
+
+// Whether this session's login still counts. A new password bumps
+// users.session_version (forgot_password.php, change_password.php), so every
+// session that logged in before it no longer matches and is ended here, on
+// whatever device it is.
 // A deleted account ends its sessions too. Sessions from before this check
 // existed carry no version and count as 0, the column's default, so a deploy
-// doesn't log everyone out. Also refreshes the session's verified flag.
+// doesn't log everyone out. Also refreshes what the session knows about the
+// account, so a change on one device shows up on the others.
 function session_user_is_current(mysqli $conn): bool {
     if (empty($_SESSION['user']['email'])) {
         return false;
     }
 
-    $stmt = $conn->prepare("SELECT session_version, email_verified_at FROM users WHERE email = ?");
+    $stmt = $conn->prepare("SELECT session_version, email_verified_at, name, avatar, is_staff FROM users WHERE email = ?");
     $stmt->bind_param("s", $_SESSION['user']['email']);
     $stmt->execute();
-    $stmt->bind_result($version, $verifiedAt);
+    $stmt->bind_result($version, $verifiedAt, $name, $avatar, $isStaff);
     $found = $stmt->fetch();
     $stmt->close();
 
@@ -104,6 +161,9 @@ function session_user_is_current(mysqli $conn): bool {
     }
 
     $_SESSION['user']['verified'] = $verifiedAt !== null;
+    $_SESSION['user']['name'] = $name;
+    $_SESSION['user']['avatar'] = $avatar ?: AVATARS[0];
+    $_SESSION['user']['is_staff'] = (bool) $isStaff;
     return true;
 }
 
@@ -137,9 +197,12 @@ function record_attempt(mysqli $conn, string $action, string $identifier): void 
         $stmt->execute();
         $stmt->close();
 
-        // Occasional cheap garbage-collection so the table doesn't grow forever.
+        // Occasional cheap garbage-collection so the tables don't grow forever.
+        // Expired links stay a week, so opening one still says "expired".
         if (random_int(1, 100) === 1) {
             $conn->query("DELETE FROM rate_limits WHERE created_at < (NOW() - INTERVAL 1 DAY)");
+            $conn->query("DELETE FROM password_reset_tokens WHERE expires_at < (NOW() - INTERVAL 7 DAY)");
+            $conn->query("DELETE FROM email_verification_tokens WHERE expires_at < (NOW() - INTERVAL 7 DAY)");
         }
     } catch (mysqli_sql_exception $e) {
         error_log("record_attempt: " . $e->getMessage());
@@ -201,8 +264,9 @@ function send_site_email(string $to, string $subject, string $body): bool {
     $headers = implode("\r\n", [
         "From: Three Frogs <noreply@threefrogsboardgame.com>",
         "Reply-To: noreply@threefrogsboardgame.com",
+        "MIME-Version: 1.0",
         "Content-Type: text/plain; charset=UTF-8",
-        "X-Mailer: PHP/" . phpversion()
+        "Content-Transfer-Encoding: 8bit"
     ]);
     $sent = @mail($to, $subject, $body, $headers);
     if (!$sent) {

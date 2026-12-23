@@ -138,7 +138,12 @@
 
 /* Without JavaScript: the panels flow down one screen, under "Three" */
 html:not(.js) .story-panels { position: relative; inset: auto; width: auto; padding: calc(var(--navbar-height) + var(--word-h) + 2rem) var(--margin) calc(var(--word-h) + 4rem); display: block; }
-html:not(.js) .story-panel { margin-bottom: 3rem; }
+html:not(.js) .story-panel { max-width: min(34rem, 42vw); margin-bottom: 3rem; }
+@media (max-aspect-ratio: 11/10) {
+  html:not(.js) .story-still { display: block; position: static; padding: calc(var(--navbar-height) + var(--word-h) + 0.75rem) var(--margin) 0; }
+  html:not(.js) .story-panels { padding-top: 1.5rem; }
+  html:not(.js) .story-panel { max-width: none; }
+}
 
 /* ── The headline effect: each letter drops onto the table like a tile ── */
 .tile { display: inline-block; }

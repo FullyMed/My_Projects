@@ -14,22 +14,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const popupText = document.getElementById("staffCancelText");
   const reasonInput = document.getElementById("staffCancelReason");
   const confirmBtn = document.getElementById("staffConfirmCancel");
+  const keepBtn = document.getElementById("staffClosePopup");
 
-  let csrfToken = null;
   let bookings = [];
   let selected = null;
   let latestLoad = 0;
-
-  async function checkSession() {
-    const result = await fetchSession();
-    csrfToken = result.csrfToken || null;
-    return result.loggedIn ? result.user : null;
-  }
-
-  function prettyDate(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  }
 
   function goToLogin() {
     redirectWithMessage("Login.html", "login_required", "Staff.html");
@@ -37,7 +26,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let user;
   try {
-    user = await checkSession();
+    const session = await fetchSession();
+    user = session.loggedIn ? session.user : null;
   } catch (err) {
     console.error("Session check failed:", err);
     loadingState.textContent = "We couldn't reach the server. Please refresh the page in a moment.";
@@ -59,19 +49,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     hoursGrid.innerHTML = "";
     list.innerHTML = `<div class="loading-state"><span class="spinner" aria-hidden="true"></span>Loading bookings…</div>`;
 
-    const response = await fetch("Assets/PHP/staff_bookings.php", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: iso })
-    });
-    const result = await response.json();
+    const result = await callServer("staff_bookings", { date: iso });
     if (load !== latestLoad) return true;
 
-    if (response.status === 401) {
+    if (result.status === 401) {
       goToLogin();
       return true;
     }
-    if (response.status === 403) return false;
+    if (result.status === 403) return false;
     if (!result.success) {
       list.innerHTML = `<p>${escapeHtml(result.error || "We couldn't load the bookings.")}</p>`;
       return true;
@@ -82,10 +67,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     summary.textContent = `${prettyDate(iso)}: ${t.bookings} booking${t.bookings === 1 ? "" : "s"}, ${t.people} ${t.people === 1 ? "person" : "people"}`;
 
     hoursGrid.innerHTML = Object.entries(result.hourly).map(([hour, used]) => `
-      <div class="staff-hour${used >= result.tableCount ? " is-full" : ""}">
+      <li class="staff-hour${used >= result.tableCount ? " is-full" : ""}">
         ${escapeHtml(hour)}
         <strong>${used}/${result.tableCount}</strong>
-      </div>
+      </li>
     `).join("");
 
     list.innerHTML = bookings.length === 0
@@ -95,11 +80,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           const differentName = b.account_name && b.account_name !== b.name;
           return `
             <div class="booking-card${cancelled ? " is-cancelled" : ""}">
-              <p><strong>${escapeHtml(b.start_time)} - ${escapeHtml(b.end_time)}</strong> · ${escapeHtml(b.people)} ${Number(b.people) === 1 ? "person" : "people"}</p>
+              <p><strong>${escapeHtml(b.start_time)} to ${escapeHtml(b.end_time)}</strong> · ${escapeHtml(b.people)} ${Number(b.people) === 1 ? "person" : "people"}</p>
               <p><strong>Name:</strong> ${escapeHtml(b.name)}${differentName ? ` <span class="text-muted">(account: ${escapeHtml(b.account_name)})</span>` : ""}</p>
               <p><strong>Email:</strong> <a href="mailto:${escapeHtml(b.email)}">${escapeHtml(b.email)}</a></p>
               ${cancelled ? `<span class="status-badge">Cancelled by the café</span>` : ""}
-              ${!cancelled && b.not_ended ? `<button class="cancelBtn" data-id="${escapeHtml(b.id)}">Cancel booking</button>` : ""}
+              ${!cancelled && b.not_ended ? `<button type="button" class="cancelBtn" data-id="${escapeHtml(b.id)}" aria-label="Cancel booking for ${escapeHtml(b.name)} at ${escapeHtml(b.start_time)}">Cancel booking</button>` : ""}
             </div>
           `;
         }).join("");
@@ -141,51 +126,52 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!btn) return;
     selected = bookings.find(b => String(b.id) === btn.dataset.id);
     if (!selected) return;
-    popupText.textContent = `${selected.name}, ${selected.start_time} - ${selected.end_time} (${selected.people} ${selected.people === 1 ? "person" : "people"}). We'll email the customer, and it won't count toward their monthly cancellations.`;
+    popupText.textContent = `${selected.name}, ${selected.start_time} to ${selected.end_time} (${selected.people} ${selected.people === 1 ? "person" : "people"}). We'll email the customer, and it won't count toward their monthly cancellations.`;
     reasonInput.value = "";
-    openDialog(popup, document.getElementById("staffClosePopup"));
+    openDialog(popup, keepBtn);
   });
 
-  document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !popup.classList.contains("hidden")) {
-      closeDialog(popup);
-      selected = null;
-    }
-  });
-
-  document.getElementById("staffClosePopup").addEventListener("click", () => {
+  // While a cancellation is being sent the dialog stays: closing it would look
+  // like it had been called off.
+  function keepBooking() {
+    if (popup.classList.contains("hidden") || confirmBtn.disabled) return;
     closeDialog(popup);
     selected = null;
-  });
+  }
+  keepBtn.addEventListener("click", keepBooking);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") keepBooking(); });
 
   confirmBtn.addEventListener("click", async () => {
     if (!selected) return;
-    const bookingId = selected.id;
     setButtonLoading(confirmBtn, "Cancelling...");
+    keepBtn.disabled = true;
+    let message;
+    let type = "error";
     try {
-      await checkSession(); // fresh CSRF token
-      const response = await fetch("Assets/PHP/staff_cancel_booking.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: bookingId, reason: reasonInput.value, csrf_token: csrfToken })
-      });
-      const result = await response.json();
-      clearButtonLoading(confirmBtn);
-      closeDialog(popup);
-      selected = null;
-      if (result.success) {
-        showToast(result.emailSent
-          ? "Booking cancelled. We've emailed the customer."
-          : "Booking cancelled, but the email didn't go through. Please contact the customer yourself.",
-          result.emailSent ? "success" : "error");
+      const { token, error } = await tokenFor(user.email);
+      if (error) {
+        message = error;
       } else {
-        showToast(result.error || "Couldn't cancel the booking.", "error");
+        const result = await callServer("staff_cancel_booking", { id: selected.id, reason: reasonInput.value, csrf_token: token });
+        if (!result.success) {
+          message = result.error || "Couldn't cancel the booking.";
+        } else if (result.emailSent) {
+          message = "Booking cancelled. We've emailed the customer.";
+          type = "success";
+        } else {
+          message = "Booking cancelled, but the email didn't go through. Please contact the customer yourself.";
+        }
       }
-      safeLoad(shownDate());
     } catch (err) {
       console.error("Staff cancel error:", err);
-      clearButtonLoading(confirmBtn);
-      showToast("We couldn't reach the server. Please try again in a moment.", "error");
+      message = "We couldn't reach the server. Please try again in a moment.";
     }
+    clearButtonLoading(confirmBtn);
+    keepBtn.disabled = false;
+    closeDialog(popup);
+    selected = null;
+    showToast(message, type);
+    focusHeading(document.getElementById("staffHeading")); // the button that opened the dialog is about to go
+    safeLoad(shownDate());
   });
 });

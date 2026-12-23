@@ -1,11 +1,11 @@
 // ================================
 // "Resend verification email" button — shared by Dashboard.html and Booking.html.
-// Needs Notify.js (escapeHtml) and Loading.js loaded first.
+// Needs Notify.js and Loading.js loaded first.
 // ================================
 
-// getCsrfToken: async function returning a fresh CSRF token
-// onVerified:   called if the server says the email is already verified
-function wireResendVerification(button, resultEl, getCsrfToken, onVerified) {
+// email:      the account this page shows
+// onVerified: called if the server says the email is already verified
+function wireResendVerification(button, resultEl, email, onVerified) {
   if (!button) return;
 
   button.addEventListener("click", async () => {
@@ -13,23 +13,28 @@ function wireResendVerification(button, resultEl, getCsrfToken, onVerified) {
     resultEl.textContent = "";
 
     try {
+      const { token, error } = await tokenFor(email);
+      if (error) {
+        clearButtonLoading(button);
+        showResult(resultEl, error);
+        return;
+      }
       const formData = new FormData();
-      formData.append("csrf_token", await getCsrfToken());
-      const response = await fetch("Assets/PHP/resend_verification.php", { method: "POST", body: formData });
-      const result = await response.json();
+      formData.append("csrf_token", token);
+      const result = await callServer("resend_verification", formData);
       clearButtonLoading(button);
 
       if (result.success && result.alreadyVerified) {
-        if (onVerified) onVerified();
+        onVerified();
       } else if (result.success) {
-        resultEl.innerHTML = `<span class="form-success">Sent. Check your inbox (and spam folder) for the new link.</span>`;
+        showResult(resultEl, "Sent. Check your inbox (and spam folder) for the new link.", "success");
       } else {
-        resultEl.innerHTML = `<span class="form-error">${escapeHtml(result.error || "We couldn't send the email.")}</span>`;
+        showResult(resultEl, result.error || "We couldn't send the email. Please try again later.");
       }
     } catch (err) {
       console.error("Resend verification error:", err);
       clearButtonLoading(button);
-      resultEl.innerHTML = `<span class="form-error">We couldn't reach the server. Please try again in a moment.</span>`;
+      showResult(resultEl, "We couldn't reach the server. Please try again in a moment.");
     }
   });
 }

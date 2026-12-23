@@ -6,9 +6,9 @@ Site: threefrogsboardgame.com (offline since the domain lapsed; see step 0 below
 
 ---
 
-## Before you deploy (as of 2026-12-22)
+## Before you deploy (as of 2026-12-23)
 
-None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22, the "reset logs out every device" fix from 2026-10-24, the fix pass from 2026-12-17 and the redesign from 2026-12-22 (committed and pushed in `f1bad23`). All of it passes the local test suite (`bash tests/run-tests.sh`, 319 checks) and a run-through in the browser.
+None of the recent work is live yet. That includes the security hardening, the 404 page, loading states, legal pages, image compression, the fix, improvement, writing and design passes from 2026-09-29 to 2026-10-19, the asset version tags from 2026-10-22, the "reset logs out every device" fix from 2026-10-24, the fix pass from 2026-12-17, the redesign from 2026-12-22 (committed and pushed in `f1bad23`) and the check and improvement pass from 2026-12-23 (not committed yet). All of it passes `bash tests/run-tests.sh` (401 checks) and `bash tests/browser-tests.sh`.
 
 Do these production steps in order:
 
@@ -17,9 +17,9 @@ Do these production steps in order:
 - [ ] 2. Run `Data/schema.sql`. It only creates tables that are missing. If `password_reset_tokens` is missing today, forgot-password is broken on the live site right now.
 - [ ] 3. Run `Data/migrations/2026-10-15-verification-and-staff.sql` once. It adds the email-verified and staff columns and marks every existing account as verified. Running it a second time gives an error.
 - [ ] 3b. Run `Data/migrations/2026-10-24-session-version.sql` once, right after step 3. It adds `users.session_version`, which a password reset bumps to log the account out everywhere. Nobody gets logged out by running it. Running it a second time gives an error.
-- [ ] 4. Upload the changed files straight after step 3b (see [Deployment](#deployment)). The new PHP reads both migrations' columns on every logged-in request, so uploading first would break logged-in pages. The redesign adds new files and folders (`Assets/Fonts/`, `Assets/JS/vendor/`, `Games.js`, `Home.js`, `Hero3D.js`, `home.css`, two new images) and changes `.htaccess`, so upload those too. Leave out your local `Assets/PHP/db_config.php` and the `tests/` folder.
+- [ ] 4. Straight after step 3b, upload the release zip (see [Deployment](#deployment)). The new PHP reads both migrations' columns on every logged-in request, so uploading first would break logged-in pages.
 - [ ] 5. Make staff accounts with `UPDATE users SET is_staff = 1 WHERE email = '...';`. Staff log out and back in to see the "Staff" link.
-- [ ] 6. On the live site, check that all four emails arrive: verification (sign up a test account), booking confirmation, password reset, and café cancellation (from the Staff page). Check spam too. If they land there, the `noreply@threefrogsboardgame.com` sender may need SPF/DKIM set up in Hostinger. New accounts can't book until their verification email arrives, so this one matters.
+- [ ] 6. On the live site, check that all five emails arrive: verification (sign up a test account), booking confirmation, password reset, password changed (from the Dashboard), and café cancellation (from the Staff page). Check spam too. If they land there, the `noreply@threefrogsboardgame.com` sender may need SPF/DKIM set up in Hostinger. New accounts can't book until their verification email arrives, so this one matters.
 - [ ] 7. Ask a lawyer to review `Terms-of-Use.html` and `Privacy-Policy.html` before you treat them as final.
 
 After deploying, also try the site on a real phone, especially the 3D table on the home page and the game picker. So far it's only been tested at phone widths in a desktop browser.
@@ -27,6 +27,31 @@ After deploying, also try the site on a real phone, especially the 3D table on t
 ---
 
 ## What changed recently
+
+### Check and improvement pass (2026-12-23, not committed, not deployed)
+
+We read every file, tried to break every page in a real browser, fixed what broke and then improved the site and the way we work on it. The booking rules are the same and no database change is needed.
+
+Fixed:
+
+- On a slow connection, Sign up and "Forgot your password?" didn't work if you were quicker than the page.
+- Logging in halfway through a booking forgot how many people you'd picked, and the game picker's choice.
+- After logging out and in again in one tab, booking in another tab failed.
+- A Dashboard whose login had ended stayed stuck. It goes to the login page now.
+- Sign up and the avatar picker made the page wider than the screen.
+- Escape could hide a cancellation that was already being sent, and after cancelling the keyboard lost its place.
+- If staff and a customer cancelled the same booking at the same moment, the customer could lose one of their two cancellations.
+- A link on another site could log you out.
+- Without JavaScript, pages kept loading for ever. They now say what to do.
+
+New:
+
+- **Free tables per hour** on the Booking page. Pick a date, tap the hour you'll arrive, then a later one to stay longer.
+- **Change your name and password** on the Dashboard. A new password needs the current one, logs your other devices out and sends you an email about it.
+- **Collection filters stay** when you reload or share the link.
+- **Game covers are about a third of the size** (7.9 MB for all 218, down from 22.9 MB), and browsers keep files longer without showing old ones after a deploy.
+- **One zip to upload**: `python tools/build-release.py`.
+- **More checks, less waiting**: 401 checks in six suites that run at the same time, 32 checks of what visitors do in Chrome, and a look at 147 screens from 320px to 1920px. GitHub runs them too after a push (new, so its first run still has to prove itself).
 
 ### Redesign (2026-12-22, committed, not deployed)
 
@@ -140,7 +165,8 @@ New tooling: `Data/schema.sql` (every table, safe to re-run), optional `DB_PORT`
 | Backend | PHP 8 with MySQLi (OOP style) |
 | Database | MySQL (Hostinger) |
 | Hosting | Hostinger shared hosting |
-| Deployment | Manual file upload (no CI/CD) |
+| Checks | `tests/`, also run by GitHub Actions after a push |
+| Deployment | Manual upload of one zip (`tools/build-release.py`) |
 
 There's no build step, bundler or npm. Every page is a plain `.html` file, and Three.js is a single file loaded with `import()`.
 
@@ -148,7 +174,7 @@ There's no build step, bundler or npm. Every page is a plain `.html` file, and T
 
 ## Local setup
 
-You need XAMPP (Apache, PHP 8, MariaDB), Python 3 and Git Bash.
+You need XAMPP (Apache, PHP 8, MariaDB), Python 3 and Git Bash. Node.js and Google Chrome are needed for the browser checks, and ffmpeg for new game covers.
 
 1. Copy `Assets/PHP/db_config.example.php` to `Assets/PHP/db_config.php` and fill in your local credentials. The example also documents three optional settings: `DB_PORT`, `SITE_URL` and the test-database override. Git ignores this file, and it must never be committed.
 2. Create a database and run `Data/schema.sql` against it.
@@ -166,7 +192,18 @@ Run the tests after any change. It's one command, and it never touches your dev 
 bash tests/run-tests.sh
 ```
 
-It rebuilds a throwaway `threefrogs_test` database, starts its own Apache and mail catcher, runs the 319 checks in `tests/api_test.sh`, fails if PHP logged any warning, and cleans up afterwards.
+It runs six suites at the same time (code, pages, accounts, profile, bookings and staff: 401 checks in 30 to 40 seconds), each on a throwaway database of its own. It fails if PHP logged any warning, and cleans up afterwards. Add suite names to run only those, like `bash tests/run-tests.sh bookings staff`.
+
+After changing a page, a script or a style, also run the browser checks:
+
+```bash
+bash tests/browser-tests.sh --setup    # once per computer
+bash tests/browser-tests.sh
+```
+
+They do what visitors do (slow connections, two tabs, only a keyboard) and look at every page from 320px to 1920px for things that stick out, small buttons, weak contrast and console errors. Pictures of every screen land in `tests/.tmp/looks/`. Look through them after a design change.
+
+`.github/workflows/three-frogs.yml` runs both on GitHub after every push to `main` that touches this folder. It uses no secrets and deploys nothing.
 
 This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 
@@ -185,8 +222,9 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 ```
 /
 ├── .htaccess                       HTTPS redirect, security headers and CSP, ErrorDocument 404, file lockdown
-├── .gitignore                      Ignores db_config.php and tests/.tmp/
-├── robots.txt                      Disallows /Assets/PHP/, /Data/, /tests/, Staff.html, Verify-email.html
+├── .gitignore                      Ignores db_config.php, tests/.tmp/ and release/
+├── .gitattributes                  Keeps shell scripts on LF line endings
+├── robots.txt                      Disallows /Assets/PHP/, /Data/ and /tests/
 ├── sitemap.xml                     The public pages, for search engines
 ├── index.html                      Home: the 3D table story, the game picker, the shelf, booking and directions
 ├── Collection.html                 All games, A to Z (login required)
@@ -208,8 +246,8 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 │   │   └── home.css                Home page only
 │   ├── Fonts/                      Schibsted Grotesk (.woff2) and its licence, OFL.txt
 │   ├── JS/
-│   │   ├── Notify.js               escapeHtml, showToast, session check, café time, popups; loads first on every page
-│   │   ├── Navbar.js               Builds the navbar on every page and sets the footer year
+│   │   ├── Notify.js               escapeHtml, showToast, server calls, session check, café time, popups; loads first on every page
+│   │   ├── Navbar.js               Adds the account links to the navbar on every page and sets the footer year
 │   │   ├── Verify.js               The "Resend verification email" button (Dashboard and Booking)
 │   │   ├── Loading.js              Button loading states (setButtonLoading / clearButtonLoading)
 │   │   ├── Games.js                The 218 games and the search / players / time helpers
@@ -240,11 +278,15 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
 │   │   ├── resend_verification.php Sends a fresh verification link
 │   │   ├── staff_bookings.php      Staff: every booking on a date, plus tables in use per hour
 │   │   ├── staff_cancel_booking.php Staff: café cancellation and the email to the customer
+│   │   ├── availability.php        Free tables per opening hour for one date
 │   │   ├── booking.php
 │   │   ├── get_bookings.php
 │   │   ├── cancel_booking.php
-│   │   └── update_avatar.php
-│   └── Images/                     Game covers (jpg/png/webp/avif), UI images, hero-table.webp (the still 3D table) and ThreeFrogsPlace-1000.webp
+│   │   ├── update_avatar.php
+│   │   ├── update_name.php
+│   │   └── change_password.php
+│   └── Images/                     Original game covers (jpg/png/webp/avif), UI images, hero-table.webp (the still 3D table) and ThreeFrogsPlace-1000.webp
+│       ├── Covers/                 The small WebP covers the site shows, made by tools/make-covers.mjs
 │       └── Avatars/                The 13 avatars users can pick
 │
 └── Data/
@@ -253,10 +295,17 @@ This PC's setup (new laptop since 2026-12-07, checked 2026-12-11):
     ├── migrations/                 One-time column changes for older databases like production; run each once
     └── Three Frogs.xlsx            Offline spreadsheet of the game list
 
-tests/                              Blocked by tests/.htaccess; don't upload it to Hostinger
-├── run-tests.sh                    The whole end-to-end test run in one command (throwaway database)
+tools/                              Blocked from the web
+├── build-release.py                Makes release/three-frogs-<version>.zip, the files to upload
+├── bump-version.sh                 Gives every CSS and JS link a new ?v= tag
+└── make-covers.mjs                 Makes the small covers in Assets/Images/Covers/
+
+tests/                              Blocked from the web, and not in the release zip
+├── run-tests.sh                    The six suites in checks/, at the same time (throwaway databases)
+├── browser-tests.sh                The checks in browser/, in Chrome
 ├── dev-server.sh                   Local server on :8080 that catches emails
-├── api_test.sh                     The 319 checks
+├── checks/                         code, pages, accounts, profile, bookings, staff, and their helpers
+├── browser/                        behavior.mjs, looks.mjs and what they share
 ├── smtp_sink.py                    Saves outgoing emails as .eml files
 ├── lib.sh / httpd.conf.template    Shared helpers and the Apache config template
 └── .tmp/                           Generated and git-ignored: configs, logs, caught emails
@@ -274,7 +323,7 @@ Every page sends a POST to `Assets/PHP/check_session.php` when it loads. The ans
 { "loggedIn": true, "csrfToken": "...", "user": { "name": "...", "email": "...", "avatar": "...", "emailVerified": true, "isStaff": false } }
 ```
 
-`Navbar.js` builds the navbar from that answer. The HTML pages ship with an empty `<ul id="navLinks"></ul>`, and nobody should add static `<li>` items to it.
+`Navbar.js` adds the account part of the navbar from that answer: "Log in" and "Sign up", or your avatar and "Log out". Home, Booking and About are in the HTML of every page, so they work without JavaScript.
 
 ### Pages that need a login
 
@@ -325,6 +374,10 @@ Staff accounts (`users.is_staff = 1`, set in phpMyAdmin) get a "Staff" link in t
 
 "Cancel booking" marks a booking `cancelled_by_cafe` and emails the customer, with an optional reason. It doesn't count toward their 2 cancellations a month. The server checks the staff role in the database on every request, so granting or removing it takes effect straight away.
 
+### Changing your name or password
+
+The Dashboard has a box for each. A new name shows up on new bookings; the ones you already made keep the old name. A new password needs the current one (5 wrong tries in 15 minutes at most), logs the account out on every other device and sends an email about the change.
+
 ### Password reset
 
 Resetting takes two steps, and nobody can change a password without the emailed token:
@@ -336,7 +389,7 @@ Resetting takes two steps, and nobody can change a password without the emailed 
 
 The 218 games are a hard-coded JavaScript array, `BOARDGAMES` in `Games.js`, not database rows. The home page picker and shelf (`Home.js`) and the Collection page (`Boardgame.js`) both read it.
 
-To add a game, add an object to the `BOARDGAMES` array and put its cover image in `Assets/Images/`:
+To add a game, put its cover image in `Assets/Images/`, run `node tools/make-covers.mjs` to make the small copy, and add an object to the `BOARDGAMES` array:
 
 ```js
 {
@@ -344,7 +397,7 @@ To add a game, add an object to the `BOARDGAMES` array and put its cover image i
   category: "Strategy",       // must match an option in the Collection.html filter dropdown
   players: "2-4",             // or "3+", "2 or 4", "2"; the picker and filters read these shapes
   duration: "60-120 min",     // or "90+ min" or "30 min"
-  image: "Assets/Images/Game Name.jpg",
+  image: "Assets/Images/Covers/Game Name.webp",
   description: "...",
   tags: ["tag1", "tag2"]
 }
@@ -354,9 +407,11 @@ The picker's time groups come from `duration`: under half an hour when the longe
 
 Write the description the way the others read: one or two plain sentences about what you do in the game. Avoid "in this exciting ___ game".
 
-Resize new cover images to about 900px on the longest side before adding them. There's no build step or image pipeline, so whatever file you commit is what every visitor downloads. See [Image sizes](#image-sizes).
+Resize the original to about 900px on its longest side first, so the repo stays small. Visitors only download the copy in `Covers/`. See [Image sizes](#image-sizes).
 
 ### Image sizes
+
+The site shows small WebP copies of the covers from `Assets/Images/Covers/`: 7.9 MB for all 218, against 22.9 MB for the originals they're made from.
 
 Every image in `Assets/Images/` was resized to 900px on its longest side and recompressed, keeping the same file names and formats, so no code had to change. The folder went from about 96MB to about 24MB (75% smaller) with no visible loss at the sizes the site shows. `Avatars/`, `favicon_io/` and the `.avif` files were already small and weren't touched.
 
@@ -379,7 +434,7 @@ The cover templates in `Boardgame.js` and `Home.js` put `loading="lazy" decoding
 | avatar | VARCHAR | Relative path such as `Assets/Images/Avatars/Clam.jpg`, checked against a server-side whitelist |
 | email_verified_at | DATETIME NULL | `NULL` until the user opens the verification link or resets their password |
 | is_staff | TINYINT(1) | `1` means the account can use `Staff.html`; set by hand |
-| session_version | INT, default 0 | A password reset adds 1; sessions that logged in with an older number are logged out |
+| session_version | INT, default 0 | A password reset or change adds 1; sessions that logged in with an older number are logged out |
 
 ### `bookings`
 
@@ -441,7 +496,7 @@ Forgot-password needs this table. `Data/schema.sql` creates it.
 | Column | Type | Notes |
 |---|---|---|
 | id | INT PK AUTO_INCREMENT | |
-| action | VARCHAR(50) | e.g. `login_ip`, `login_email`, `signup_ip`, `reset_request_ip`, `verify_email_ip`, `resend_verification` |
+| action | VARCHAR(50) | e.g. `login_ip`, `login_email`, `change_password`, `signup_ip`, `reset_request_ip`, `verify_email_ip`, `resend_verification` |
 | identifier | VARCHAR(255) | The IP address or email being limited |
 | created_at | DATETIME | Set to `NOW()` for each attempt |
 
@@ -466,9 +521,12 @@ Every endpoint sets `Content-Type: application/json` and `ini_set('display_error
 | `verify_email.php` | POST (form: `token`) | No | Marks the account verified; each link works once, for 24 hours |
 | `resend_verification.php` | POST (form) | Yes | Emails a fresh verification link, up to 3 an hour |
 | `booking.php` | POST (JSON) | Yes, verified | Creates a booking. Checks the date and time rules, the 30-day window, the 3-booking limit, the 4 tables, the 8-person limit and overlaps with your own bookings, then emails a confirmation. |
+| `availability.php` | POST (JSON: `date`) | Yes | How many tables are free in each opening hour, and which hours are yours. Never says who booked the others. |
 | `get_bookings.php` | POST | Yes | Returns your upcoming bookings and the last 90 days (with `id` and `status`), plus how many cancellations you have left |
 | `cancel_booking.php` | POST (JSON: `id`) | Yes | Cancels one of your bookings that hasn't started, within the monthly limit |
 | `update_avatar.php` | POST (form) | Yes | Changes your avatar to one of the allowed images |
+| `update_name.php` | POST (form) | Yes | Changes your name, with the same rules as signup |
+| `change_password.php` | POST (form) | Yes | Checks the current password, saves the new one, logs your other devices out and emails you |
 | `staff_bookings.php` | POST (JSON: `date`) | Staff | Every booking on that date, tables in use per hour, and totals |
 | `staff_cancel_booking.php` | POST (JSON: `id`, `reason`) | Staff | Café cancellation; emails the customer |
 
@@ -478,16 +536,16 @@ Every endpoint sets `Content-Type: application/json` and `ini_set('display_error
 
 | Measure | Where |
 |---|---|
-| CSRF tokens on every request that changes data | `csrf_token()` and `verify_csrf_token()` in `Assets/PHP/security.php`. `login.php`, `signup.php`, `booking.php`, `cancel_booking.php`, `update_avatar.php`, `resend_verification.php` and `staff_cancel_booking.php` check them. |
-| Rate limiting against brute force and abuse | `rate_limit_exceeded()` and `record_attempt()` in `security.php`, using the `rate_limits` table. Used by `login.php`, `signup.php`, `request_reset.php`, `forgot_password.php`, `verify_email.php` and `resend_verification.php`. |
+| CSRF tokens on every request that changes data | `csrf_token()` and `verify_csrf_token()` in `Assets/PHP/security.php`. `login.php`, `signup.php`, `booking.php`, `cancel_booking.php`, `update_avatar.php`, `update_name.php`, `change_password.php`, `resend_verification.php` and `staff_cancel_booking.php` check them. |
+| Rate limiting against brute force and abuse | `rate_limit_exceeded()` and `record_attempt()` in `security.php`, using the `rate_limits` table. Used by `login.php`, `signup.php`, `request_reset.php`, `forgot_password.php`, `change_password.php`, `verify_email.php` and `resend_verification.php`. |
 | Hardened session cookies (`HttpOnly`, `Secure`, `SameSite=Lax`) | `secure_session_start()` in `security.php`, used everywhere instead of `session_start()` |
 | Session fixation protection | `login.php` and `signup.php` call `session_regenerate_id(true)` after logging the user in |
-| A password reset logs out every device | `forgot_password.php` bumps `users.session_version`; `session_user_is_current()` in `security.php` ends any session with an older number. `check_session.php` and every endpoint that needs a login call it. |
+| A new password logs out every other device | `forgot_password.php` and `change_password.php` bump `users.session_version`; `session_user_is_current()` in `security.php` ends any session with an older number. `check_session.php` and every endpoint that needs a login call it. |
 | No internal errors shown to users | Database errors go to the server log with `error_log()`, never into a JSON response |
 | Security headers, forced HTTPS, no directory listings | The root `.htaccess`. The CSP allows scripts and fonts from this site only (`script-src 'self'`, `font-src 'self'`). It also gives `.woff2` files the right type and compresses text files. It also sets `X-Frame-Options`, HSTS and more, and skips the HTTPS redirect when `HTTP_HOST` is `localhost` or `127.0.0.1` (with or without a port) for local development. |
-| Private files blocked from the web | `.htaccess` blocks `db_config.php`, `*.xlsx`, `*.sql`, `*.log`, `*.md` and `.git*`. `Data/.htaccess` blocks that whole folder. |
+| Private files blocked from the web | `.htaccess` blocks `db_config.php`, `*.xlsx`, `*.sql`, `*.log`, `*.md`, `.git*` and scripts, and the folders `tests/`, `tools/`, `release/` and `Data/`. |
 | Reverse-tabnabbing protection | Every `target="_blank"` link has `rel="noopener noreferrer"` |
-| No open redirect | Login's `?next=` only accepts bare page names like `Booking.html` (`safeNextPage()` in `Notify.js`) |
+| No open redirect | Login's `?next=` only accepts page names of this site like `Booking.html?people=4` (`safeNextPage()` in `Notify.js`) |
 | Staff role checked on the server | `staff_bookings.php` and `staff_cancel_booking.php` read `users.is_staff` from the database on every request |
 
 A new endpoint that changes data should follow the same pattern: `require_once("security.php")`, call `secure_session_start()`, and check the CSRF token before doing anything else. If it needs a login, its check is `!isset($_SESSION['user']) || empty($_SESSION['user']['email']) || !session_user_is_current($conn)`, after `db_connect.php`.
@@ -551,24 +609,19 @@ Collection cards fill as many 15rem-wide columns as fit the screen: one on a sma
 - Don't use `alert()`. Use `showToast()` from `Notify.js`, or `redirectWithMessage()` when you navigate, and `escapeHtml()` for any text you put into `innerHTML`.
 - Write visitor-facing text in the café's voice: friendly, plain, "we", sentence-case headings, and no em dashes.
 - Keep contrast at WCAG AA (`--color-accent-text` is the sun yellow for gold text on the dark ground), keep focus outlines visible, use SVG icons rather than emoji, and animate only `opacity` and `transform`. CLAUDE.md lists the full design rules.
-- Every `Assets/CSS/` and `Assets/JS/` link ends in the same `?v=YYYY-MM-DD` tag on every page. When you change any CSS or JS file, change the tag on all pages to that day's date.
+- Every `Assets/CSS/` and `Assets/JS/` link ends in the same `?v=YYYY-MM-DD` tag on every page. When you change any CSS or JS file, run `bash tools/bump-version.sh`.
 - No coloured bar down one side of a card; tell states apart with a badge or a tone step. Text that wraps keeps a line height of at least 1.3.
 - Use only real content: real games, the café's own photos, real hours and rules. No invented reviews, prices, events or numbers.
-- A new page loads `Notify.js` first and `Navbar.js` last, copies the footer (legal links and `.copyright-years`), and gets added to the page list in `tests/api_test.sh`.
+- A new page loads `Notify.js` first and `Navbar.js` last, copies the footer (legal links and `.copyright-years`), and gets added to the page lists in `tests/checks/pages.sh` and `tests/browser/looks.mjs`.
 
 ---
 
 ## Deployment
 
-1. Upload the changed files to Hostinger with FTP or the File Manager.
-2. There's no build step. The files in the repo are the files that run.
-3. `Assets/PHP/db_config.php` has to exist on the server with the production credentials. Git ignores it and you don't upload it from the repo; create or edit it on the server.
-4. Don't upload `tests/`. Its own `.htaccess` blocks it anyway.
-5. If a change adds database columns, run its `Data/migrations/` script in phpMyAdmin before you upload the PHP that uses them.
-6. If you changed any CSS or JS file, bump the `?v=` tag first so visitors get the new files instead of cached ones. One command does every page (Git Bash, from the project folder; put in today's date):
+1. If you changed any CSS or JS file, run `bash tools/bump-version.sh`. Browsers keep those files for a year, and the new `?v=` tag is what makes them fetch the new ones. For a second deploy on the same day, give it a name: `bash tools/bump-version.sh 2026-12-24-2`.
+2. Run `bash tests/run-tests.sh` and `bash tests/browser-tests.sh`.
+3. If the change adds database columns, run its `Data/migrations/` script in phpMyAdmin before you upload the PHP that uses them.
+4. Run `python tools/build-release.py`. It makes `release/three-frogs-<version>.zip` with only the files the site needs: no passwords, tests, tools, database files or docs.
+5. Upload the zip to the site's root folder in Hostinger's File Manager, unpack it there over the old files, and delete the zip.
 
-   ```bash
-   sed -i -E 's/\?v=[0-9-]+"/?v=2026-12-22"/g' *.html
-   ```
-
-   Then upload the HTML pages along with the changed CSS and JS. `bash tests/run-tests.sh` fails if any page has a different tag or none.
+There's no build step: the files in the zip are the files in the repo. `Assets/PHP/db_config.php` has to exist on the server with the production credentials. It's never in the zip or in Git, so create or edit it on the server.

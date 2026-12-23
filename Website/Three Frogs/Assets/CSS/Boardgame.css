@@ -143,6 +143,11 @@ strong { font-weight: 700; color: var(--ink); }
   border: 0;
 }
 
+/* The parts of the page the browser draws follow the colours too */
+::selection { background: var(--sun); color: var(--on-colour); }
+html { scrollbar-color: #3f6b55 var(--ground); accent-color: var(--sun); }
+input, textarea { caret-color: var(--sun); }
+
 /* One visible focus style everywhere: a sun-yellow ring */
 :focus-visible {
   outline: 3px solid var(--sun);
@@ -208,7 +213,8 @@ strong { font-weight: 700; color: var(--ink); }
   text-align: center;
 }
 
-.nav-loading { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.6rem 1rem; }
+/* About as wide as "Log in" and "Sign up", so the menu hardly moves when they arrive */
+.nav-loading { display: flex; align-items: center; justify-content: center; min-width: 11rem; min-height: 44px; }
 
 button.btn-loading { opacity: 0.85; cursor: not-allowed; pointer-events: none; }
 button.btn-loading .spinner { margin-right: 0.5rem; border-color: rgba(12, 36, 24, 0.3); border-top-color: var(--on-colour); }
@@ -274,7 +280,8 @@ header { position: sticky; top: 0; z-index: 200; }
 .nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
 .nav-links { list-style: none; display: flex; gap: 0.15rem; margin: 0; padding: 0; align-items: center; }
-.nav-links a {
+.nav-links a,
+.nav-links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -287,12 +294,15 @@ header { position: sticky; top: 0; z-index: 200; }
   touch-action: manipulation;
   transition: background-color var(--transition-fast), color var(--transition-fast);
 }
+.nav-links button { background: transparent; }
+.nav-links button:hover,
 .nav-links a:hover,
 .nav-links a[aria-current="page"] { color: var(--ink); background: var(--ground-2); }
 .nav-links a[href="Booking.html"] { background: var(--sun); color: var(--on-colour); margin: 0 0.35rem; }
 .nav-links a[href="Booking.html"]:hover { background: var(--sun-press); color: var(--on-colour); }
 .nav-links a[href="Booking.html"][aria-current="page"] { box-shadow: inset 0 0 0 3px var(--ink); } /* a ring, not a shadow: taste-skill-ignore */
-.nav-account { gap: 0.5rem; }
+.nav-links .nav-account { gap: 0.5rem; }
+.nav-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-avatar {
   width: 26px;
   height: 26px;
@@ -403,6 +413,7 @@ textarea:focus { border-color: var(--sun); box-shadow: 0 0 0 3px rgba(246, 196, 
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible { outline: none; }
+input[aria-invalid="true"] { border-color: var(--color-danger-text); }
 input[readonly] { background-color: var(--ground-3); border-color: var(--ground-3); color: var(--ink-soft); cursor: default; }
 
 /* appearance: none removes the native arrow, so draw one. Set
@@ -443,7 +454,7 @@ input[type="time"]::-webkit-calendar-picker-indicator { cursor: pointer; } /* co
 
 .booking-form h1,
 .login-container h1,
-.dashboard-container h1 { margin-bottom: 0.75rem; }
+.dashboard-container h1 { margin-bottom: 1.25rem; }
 
 .booking-form .booking-hint,
 .booking-form > p,
@@ -486,6 +497,33 @@ input[type="time"]::-webkit-calendar-picker-indicator { cursor: pointer; } /* co
 .field-row input { min-width: 0; }
 @media (max-width: 380px) { .field-row { grid-template-columns: 1fr; } }
 
+/* The hours of the chosen day on Booking: how many tables are free in each */
+.hours { margin-top: 1.1rem; }
+.hours p { margin: 0 0 0.6rem; color: var(--ink-soft); font-size: 0.9375rem; line-height: 1.45; }
+/* Five in a row, fewer when a time wouldn't fit in its button */
+.hours ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(3.5rem, (100% - 1.6rem) / 5), 1fr)); gap: 0.4rem; list-style: none; margin: 0; padding: 0; transition: opacity var(--transition-fast); }
+.hours ul[aria-busy="true"] { opacity: 0.5; }
+.hour {
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.3rem 0;
+  border-radius: 10px;
+  line-height: 1.25;
+}
+.hour:focus-visible { border-radius: 10px; }
+.hour-note { font-size: var(--step-small); font-weight: 500; color: var(--ink-soft); }
+.hour[aria-pressed="true"] { background: var(--sun); color: var(--on-colour); }
+.hour[aria-pressed="true"] .hour-note { color: var(--on-colour); }
+.hour:disabled { background: transparent; color: var(--ink-soft); font-weight: 500; cursor: not-allowed; }
+.hour:disabled:active { transform: none; }
+.hour:disabled .hour-time { text-decoration: line-through; }
+@media (hover: hover) and (pointer: fine) {
+  .hour[aria-pressed="true"]:hover { background: var(--sun-press); color: var(--on-colour); }
+  .hour:disabled:hover { background: transparent; color: var(--ink-soft); }
+}
+
 .register { margin-top: 1rem; color: var(--ink-soft); }
 .register p { margin: 0.25rem 0; }
 .register a { font-weight: 700; }
@@ -513,19 +551,12 @@ input[type="time"]::-webkit-calendar-picker-indicator { cursor: pointer; } /* co
 #loginResult:empty,
 #forgotResult:empty,
 #requestResult:empty,
-#errorMessage:empty,
-#avatarUpdateMessage:empty { display: none; }
+#avatarUpdateMessage:empty,
+#nameUpdateMessage:empty,
+#passwordUpdateMessage:empty { display: none; }
 
 .form-error { color: var(--color-danger-text); }
 .form-success { color: var(--color-success-text); }
-
-#errorMessage {
-  margin-top: 1rem;
-  padding: 0.85rem 1rem;
-  background: var(--color-danger-well);
-  border-radius: var(--radius);
-  color: var(--color-danger-text);
-}
 
 /* ----------------------------------------------------------------
    Password show/hide
@@ -565,7 +596,7 @@ input[type="time"]::-webkit-calendar-picker-indicator { cursor: pointer; } /* co
   scrollbar-color: var(--ground-3) transparent;
 }
 .avatar-selection { display: flex; gap: 0.6rem; padding: 0.25rem 0; flex-wrap: nowrap; width: max-content; }
-.avatar-selection label { display: flex; align-items: center; justify-content: center; min-width: 68px; min-height: 68px; margin: 0; cursor: pointer; }
+.avatar-selection label { position: relative; display: flex; align-items: center; justify-content: center; min-width: 68px; min-height: 68px; margin: 0; cursor: pointer; }
 .avatar-selection input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
 .avatar-option {
   display: block;
@@ -594,6 +625,8 @@ input[type="radio"]:focus-visible + .avatar-option { outline: 3px solid var(--in
   right: -2px;
   width: 34px;
   height: 34px;
+  min-height: 34px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -604,6 +637,7 @@ input[type="radio"]:focus-visible + .avatar-option { outline: 3px solid var(--in
   touch-action: manipulation;
   transition: transform var(--transition-fast);
 }
+.edit-avatar:hover { background: var(--sun-press); color: var(--on-colour); }
 .edit-avatar::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 .edit-avatar:active { transform: scale(0.94); }
 .edit-avatar:focus-visible { border-radius: 50%; }
@@ -615,7 +649,51 @@ input[type="radio"]:focus-visible + .avatar-option { outline: 3px solid var(--in
 #avatarChangeContainer { padding: 1rem 1.25rem 1.25rem; margin-bottom: 1rem; background: var(--ground-2); border-radius: var(--radius); }
 #avatarChangeContainer .avatar-heading { margin-top: 0; }
 #avatarChangeContainer button[type="submit"] { margin-top: 0.75rem; }
-#avatarUpdateMessage { margin-top: 0.75rem; }
+#avatarUpdateMessage,
+#nameUpdateMessage,
+#passwordUpdateMessage { margin-top: 0.75rem; }
+:is(#avatarUpdateMessage, #nameUpdateMessage, #passwordUpdateMessage) p { margin: 0; }
+
+/* "Change your name" and "Change your password": closed until you need them */
+.account-edit { margin-bottom: 0.6rem; background: var(--ground-2); border-radius: var(--radius); }
+.account-edit summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--radius);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.account-edit summary::-webkit-details-marker { display: none; }
+.account-edit summary:focus-visible { border-radius: var(--radius); outline-offset: -3px; }
+.account-edit summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border: solid var(--ink-soft);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--transition-fast);
+}
+.account-edit[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+@media (hover: hover) and (pointer: fine) {
+  .account-edit summary:hover { color: var(--sun); }
+}
+.account-edit form,
+.account-edit [role="status"]:not(:empty) { padding: 0 1.25rem; animation: riseIn 200ms var(--ease-out); }
+.account-edit > :last-child:not(:empty),
+.account-edit:has([role="status"]:empty) form { padding-bottom: 1.25rem; }
+.account-edit label { display: block; margin-top: 0.9rem; font-size: 1rem; font-weight: 700; }
+.account-edit input { display: block; width: 100%; min-height: 52px; margin-top: 0.4rem; padding: 0.75rem 0.9rem; }
+.account-edit .password-wrapper { margin-top: 0.4rem; }
+.account-edit .password-wrapper input { margin-top: 0; padding-right: 3.25rem; }
+.account-edit .toggle-password { top: 50%; }
+.account-edit button[type="submit"] { margin-top: 1.1rem; }
 
 .dashboard-container > h2 { margin-top: 2.5rem; }
 
@@ -683,7 +761,7 @@ input[type="radio"]:focus-visible + .avatar-option { outline: 3px solid var(--in
   background: var(--sun);
   color: var(--on-colour);
 }
-.notice-box h2 { margin: 0 0 0.4rem; font-size: var(--step-body); color: var(--on-colour); }
+.notice-box :is(h1, h2) { margin: 0 0 0.4rem; font-size: var(--step-body); color: var(--on-colour); }
 .notice-box p { margin: 0 0 0.75rem; }
 .notice-box strong { color: var(--on-colour); }
 .notice-box button { background: var(--on-colour); color: var(--ink); }
@@ -701,7 +779,7 @@ input[type="radio"]:focus-visible + .avatar-option { outline: 3px solid var(--in
 .staff-toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.25rem; }
 .staff-toolbar input[type="date"] { width: auto; min-height: 48px; padding: 0 0.9rem; }
 .staff-summary { color: var(--ink-soft); margin: 0 0 1rem; }
-.staff-hours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; margin: 0 0 1.75rem; }
+.staff-hours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; margin: 0 0 1.75rem; padding: 0; list-style: none; }
 .staff-hour {
   padding: 0.45rem 0.25rem;
   border-radius: 10px;
@@ -952,7 +1030,6 @@ input[type="radio"]:focus-visible + .avatar-option { outline: 3px solid var(--in
   bottom: max(1.5rem, env(safe-area-inset-bottom, 0px) + 1rem);
   right: max(1.5rem, env(safe-area-inset-right, 0px) + 1rem);
   z-index: 99;
-  display: none;
   width: 48px;
   height: 48px;
   min-height: 48px;
@@ -961,11 +1038,17 @@ input[type="radio"]:focus-visible + .avatar-option { outline: 3px solid var(--in
   background: var(--sun);
   border: 2px solid var(--on-colour); /* keeps its edge on the yellow home section */
   color: var(--on-colour);
+  /* Fades in once there's something to scroll back over */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 160ms ease, transform 160ms var(--ease-out), background-color 160ms ease, visibility 0s linear 160ms;
 }
+#scrollTopBtn.is-shown { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 @media (hover: hover) and (pointer: fine) {
   #scrollTopBtn:hover { background: var(--sun-press); color: var(--on-colour); }
 }
-#scrollTopBtn:active { transform: scale(0.94); }
+#scrollTopBtn.is-shown:active { transform: scale(0.94); }
 #scrollTopBtn svg { width: 20px; height: 20px; }
 #scrollTopBtn:focus-visible { border-radius: 50%; }
 
@@ -1030,7 +1113,9 @@ footer:not(.site-footer) { padding-right: max(var(--margin), 5rem); }
     pointer-events: auto;
     transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out), visibility 0s;
   }
-  .nav-links a { width: 100%; min-height: 52px; padding: 0.75rem 1.25rem; font-size: var(--step-lead); font-weight: 700; }
+  .nav-links a,
+  .nav-links button { width: 100%; min-height: 52px; padding: 0.75rem 1.25rem; justify-content: flex-start; font-size: var(--step-lead); font-weight: 700; }
+  .nav-name { max-width: none; }
   .nav-links a[href="Booking.html"] { margin: 0.25rem 0; justify-content: center; }
 
   .alphabet-nav { display: none; }
@@ -1039,4 +1124,24 @@ footer:not(.site-footer) { padding-right: max(var(--margin), 5rem); }
 @media (orientation: landscape) and (max-height: 500px) {
   .login-container,
   .booking-form { margin-top: 1rem; margin-bottom: 1.5rem; }
+}
+
+/* ----------------------------------------------------------------
+   Without JavaScript: the menu is simply open, nothing spins forever,
+   and the pages that can't work without it say so
+   ---------------------------------------------------------------- */
+.no-js { width: calc(100% - 2 * var(--margin)); max-width: 34rem; margin: clamp(2rem, 6vh, 4.5rem) auto; padding: 1.25rem 1.5rem; border-radius: var(--radius); background: var(--sun); color: var(--on-colour); }
+.no-js a { color: var(--on-colour); overflow-wrap: anywhere; }
+@media (scripting: none) {
+  .nav-toggle,
+  .loading-state,
+  #scrollTopBtn { display: none; }
+  .nav-links,
+  .nav-links li { display: flex; }
+  .nav-links { position: static; flex-direction: row; opacity: 1; transform: none; visibility: visible; pointer-events: auto; padding: 0; }
+  .nav-links a { width: auto; min-height: 44px; padding: 0.5rem; font-size: 0.95rem; }
+}
+/* On a phone the links need the room: the frog stands in for the name */
+@media (scripting: none) and (max-width: 480px) {
+  .logo { font-size: 0; }
 }
