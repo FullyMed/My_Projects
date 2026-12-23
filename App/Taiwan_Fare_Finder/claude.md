@@ -298,12 +298,12 @@ To change the design, edit `scripts/gen_icon.py`, then run it and the command ab
 
 Carried over between sessions. Read this before assuming the project is finished.
 
-### 2026-12-23 fix pass (not committed yet, Worker not deployed yet)
+### 2026-12-23 fix pass (committed in `697524f`, Worker deployed 2026-12-24)
 
 A full check of the app, the Worker and the docs. These were found and fixed, each with a test:
 - One failed download threw away every fare. A Compare with HSR, TRA and MRT showed nothing if only HSR failed.
 - Offline Compare in API mode showed nothing unless the exact same search was saved, even for metro fares that ship with the app.
-- When TDX stalled, the app gave up before the Worker sent its backup copy. **This one needs a Worker deploy.**
+- When TDX stalled, the app gave up before the Worker sent its backup copy. Deployed 2026-12-24.
 - A slow HSR timetable held back the HSR fare. Now the fare waits 4 seconds for it at most.
 - Tapping a setting right after opening the app saved the defaults over the real settings.
 - One damaged saved route, history entry or query hid the whole list.
@@ -314,14 +314,14 @@ A full check of the app, the Worker and the docs. These were found and fixed, ea
 - The status bar icons were white on the pale page in light mode (found on the emulator).
 - Compare lost a strip of its height on a sideways phone (found on the emulator).
 
-New: the GitHub Actions workflow (see "Commands"). It runs for the first time on the next push.
+New: the GitHub Actions workflow (see "Commands"). Its first run on GitHub passed.
 
 Checks: analyze, 103 Flutter tests, 15 Worker tests, `npm audit` with 0 problems, `wrangler deploy --dry-run`, a clean copy without the gitignored files, a web run against the live proxy, and the release APK on the emulator (live fares, airplane mode, dark mode, 200% text, Indonesian, landscape).
 
 Still to do:
-- Felix: deploy the Worker (`npx wrangler deploy` in `proxy/`, `npx.cmd` in PowerShell), then check `/health`.
-- Felix, or Claude once a TDX key is in the environment: `python scripts/update_stations.py fetch`, then `check`. TDX's light rail change was due on 2026-12-18.
-- Felix: `git rm --cached` for the three generated files under "Only Felix can do these".
+- ~~Deploy the Worker~~. Claude deployed it on 2026-12-24 at Felix's request (version `0102802d`; the one before was `af32a3dd`, for `npx wrangler rollback`). Checked live: `/health`, HSR fares and timetable, a fresh TRA table, and a 403 for anything else.
+- ~~Check the stations after TDX's light rail change~~. On 2026-12-24 every station, metro fare and TRA train time was compared with TDX, through its guest mode (no key, browser only, 20 calls a day), and nothing had changed since 2026-12-17, so the app's data wasn't rebuilt. The one gap: the Ankeng fares weren't compared price by price. Their source date and number of station pairs are the same as before.
+- Felix: commit the removal of the three generated files. Claude ran `git rm --cached` on 2026-12-24, so it's already staged.
 - Idea, not done: a first start could follow the phone's language. Today it always starts in English, on purpose (see "Localization").
 
 ### All stations and official metro fares (2026-12-17, committed, Worker deployed)
@@ -330,7 +330,7 @@ Plan: `docs/plans/2026-12-17-all-stations.md`. Data, TDX limits and credit rules
 
 Still to do:
 - ~~Redeploy the Worker~~. Claude deployed it on 2026-12-17 at Felix's request (version `af32a3dd`; the one before was `ae14ef38`, for `npx wrangler rollback`). Checked live: `/health` shows `"rateLimit": true`, HSR fares and timetable and a fresh TRA table come through, a repeat comes from the cache, and other requests get 403. App builds made before this change get no live TRA fares from it; none are published.
-- After 2026-12-18, run `fetch` and `check`: TDX announced new Danhai and Ankeng light rail data.
+- ~~After 2026-12-18, check the new Danhai and Ankeng light rail data~~. Done 2026-12-24, nothing changed (see above).
 - ~~A fresh install starts in Mock~~. It starts in API mode now (see "Fare data flow"). Checked in a web build with empty storage against the new Worker: Taipei to Hualien TRA NT$583, "Live".
 - ~~Bus estimates are poor for long trips~~. Fixed 2026-12-23: past 30 km they use coach price and speed.
 - Left out on purpose: the Maokong Gondola (TDX lists NT$180 for every trip), TRA 5998 南方小站, and four TRA stops with no price.
@@ -386,7 +386,7 @@ Only Felix can do these (Claude can explain the steps):
 6. Confirm category, age rating and price (suggested: Travel, Everyone/4+, Free).
 7. Register the iOS App ID `com.felix.taiwanfarefinder` (needs the Apple Developer account; an iOS build needs a Mac).
 8. Rotate the TDX client secret in the TDX portal, then `npx wrangler secret put TDX_CLIENT_SECRET` (see `SECURITY.md`).
-9. Stop tracking three generated files, then commit: `git rm --cached .flutter-plugins-dependencies android/.kotlin/errors/errors-1768552462455.log android/build/reports/problems/problems-report.html`. `.gitignore` covers all three.
+9. ~~Stop tracking three generated files~~ (staged 2026-12-24, Felix commits it).
 
 ### Details
 

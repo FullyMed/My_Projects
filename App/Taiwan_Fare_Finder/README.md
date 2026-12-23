@@ -192,9 +192,9 @@ A Play Store build also needs `android/key.properties` (gitignored) with `storeP
 - [ ] Set up Android release signing. Create the upload keystore and fill in `android/key.properties`.
 - [x] Run the app on an Android emulator. Done 2026-10-24 on a Pixel 6 (Android 14) with a release build. It caught a missing `INTERNET` permission that broke every live search in release builds, plus fixes for TalkBack, the place picker, 200% text and some Indonesian wording. See "Open items" in [`CLAUDE.md`](CLAUDE.md). It ran again on 2026-12-23 after the Flutter and Gradle upgrade.
 - [ ] Try it on a real Android phone and on iOS.
-- [ ] Three generated files are committed even though `.gitignore` lists them. Remove them from the index with `git rm --cached .flutter-plugins-dependencies android/.kotlin/errors/errors-1768552462455.log android/build/reports/problems/problems-report.html`.
-- [ ] Redeploy the proxy (changed 2026-12-23): `npx wrangler deploy` in `proxy/`, then check that `/health` shows `"rateLimit": true`. The new version stops waiting for a stalled TDX early enough to send its backup copy. The app works with the old one too. See [`proxy/README.md`](proxy/README.md).
-- [ ] After 2026-12-18, run `fetch` and `check` from `scripts/update_stations.py`. TDX said it was changing the Danhai and Ankeng light rail data that day.
+- [x] Stop tracking three generated files (2026-12-24). `.gitignore` covers them.
+- [x] Redeploy the proxy (done 2026-12-24). It now stops waiting for a stalled TDX early enough to send its backup copy. See [`proxy/README.md`](proxy/README.md).
+- [x] Check the stations and fares after TDX's light rail update. On 2026-12-24 every station, metro fare and TRA train time was compared with TDX, through its guest mode (no key, browser only, 20 calls a day), and nothing had changed since 2026-12-17, so the app's data wasn't rebuilt. The one gap: the Ankeng fares weren't compared price by price. Their source date and number of station pairs are the same as before.
 - [ ] Rotate the old TDX client secret and update the Worker secret (see [`SECURITY.md`](SECURITY.md)).
 - [x] Remove dead code (2026-10-24): the unused `TffFareTable` widget, the `api_not_ready` error nothing could trigger, seven strings no screen showed, and the stale `architecture.md`, `design_system.md` and `ui_components_notes.md`. `CLAUDE.md` and this README are the references.
 

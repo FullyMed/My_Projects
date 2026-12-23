@@ -54,7 +54,7 @@ Done:
 
 Still open:
 - [ ] Rotate the TDX client secret in the TDX portal, then update the Worker with `npx wrangler secret put TDX_CLIENT_SECRET`. An earlier value sat in plain text in a local file and a test APK, so treat it as exposed. This hasn't been confirmed as done.
-- [ ] Redeploy the Worker for the 2026-12-23 change (shorter waits for TDX). It changes no security rule.
+- [x] Redeploy the Worker for the 2026-12-23 change (done 2026-12-24). It waits less long for TDX and changes no security rule.
 - [x] Redeploy the Worker (done 2026-12-17, `/health` shows `"rateLimit": true`). The new version caps TDX calls at 5 a minute and refuses everything the app doesn't ask for. The one before it forwarded any `Rail/THSR/*` or `Rail/TRA/*` request, up to 120 a minute, so someone could have used up the monthly TDX quota.
 - [ ] Create an upload keystore, fill in `android/key.properties`, and keep the `.jks` file outside the repo.
 - [ ] Keep `build/symbols/` from every obfuscated build so you can read crash traces.
